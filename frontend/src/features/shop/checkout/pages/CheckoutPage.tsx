@@ -426,11 +426,17 @@ export function CheckoutPage() {
               <dt>{t('checkout:subtotal')}</dt>
               <dd className="tabular-nums">{formatMKD(summary.subtotal, locale)}</dd>
             </div>
+            {summary.discountTotal > 0 ? (
+              <div className="flex justify-between text-[var(--color-text-muted)]">
+                <dt>{t('checkout:discount')}</dt>
+                <dd className="tabular-nums">−{formatMKD(summary.discountTotal, locale)}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <dt>{t('checkout:deliveryFee')}</dt>
               <dd className="tabular-nums">{formatMKD(summary.deliveryFee, locale)}</dd>
             </div>
-            <div className="flex justify-between font-semibold">
+            <div className="flex justify-between border-t border-[var(--color-border)] pt-2 font-semibold">
               <dt>{t('common:total')}</dt>
               <dd className="tabular-nums">{formatMKD(summary.total, locale)}</dd>
             </div>

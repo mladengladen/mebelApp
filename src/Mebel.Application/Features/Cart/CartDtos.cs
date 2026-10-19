@@ -14,7 +14,11 @@ public sealed class CartLineRequest
 public sealed class PriceCartRequest
 {
     public List<CartLineRequest> Items { get; set; } = [];
-    public DeliveryMethod DeliveryMethod { get; set; } = DeliveryMethod.Delivery;
+    /// <summary>
+    /// Defaults to Pickup so cart pricing is subtotal-only until checkout
+    /// explicitly chooses Delivery (which applies Settings DeliveryFee).
+    /// </summary>
+    public DeliveryMethod DeliveryMethod { get; set; } = DeliveryMethod.Pickup;
 }
 
 public sealed record CartLineResponse(

@@ -9,7 +9,12 @@ import { useCart } from '../../lib/cart/CartContext'
 import { useAuth } from '../../lib/auth/AuthContext'
 import { apiFetch } from '../../lib/api/client'
 import { formatMKD } from '../../lib/formatMKD'
-import { priceCart, validateCart, type RemovedCartItem } from '../../features/shop/cart/api/cartApi'
+import {
+  CART_SUBTOTAL_DELIVERY_METHOD,
+  priceCart,
+  validateCart,
+  type RemovedCartItem,
+} from '../../features/shop/cart/api/cartApi'
 
 export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation(['common', 'checkout'])
@@ -18,7 +23,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const fetcher = user ? authFetch : apiFetch
   const navigate = useNavigate()
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
-  const [total, setTotal] = useState(0)
+  const [subtotal, setSubtotal] = useState(0)
+  const [discountTotal, setDiscountTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [ordering, setOrdering] = useState(false)
   const [removed, setRemoved] = useState<RemovedCartItem[] | null>(null)
@@ -36,7 +42,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
 
   useEffect(() => {
     if (!open || items.length === 0) {
-      setTotal(0)
+      setSubtotal(0)
+      setDiscountTotal(0)
       return
     }
     let cancelled = false
@@ -48,9 +55,11 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     }))
     void (async () => {
       try {
-        const priced = await priceCart(snapshot, 2, fetcher)
+        // Subtotal only — no delivery fee until checkout chooses Delivery vs Pickup.
+        const priced = await priceCart(snapshot, CART_SUBTOTAL_DELIVERY_METHOD, fetcher)
         if (cancelled) return
-        setTotal(priced.total)
+        setSubtotal(priced.subtotal)
+        setDiscountTotal(priced.discountTotal)
         replaceMeta(
           priced.lines.map((l) => ({
             variantId: l.variantId,
@@ -62,7 +71,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
           })),
         )
       } catch {
-        if (!cancelled) setTotal(0)
+        if (!cancelled) {
+          setSubtotal(0)
+          setDiscountTotal(0)
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -83,7 +95,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
           quantity: i.quantity,
           displayedFinalUnitPrice: i.finalPrice,
         })),
-        2,
+        CART_SUBTOTAL_DELIVERY_METHOD,
         fetcher,
       )
       if (!result.ok && result.removedItems.length > 0) {
@@ -168,12 +180,21 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
           )}
         </div>
         <div className="sticky bottom-0 border-t border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
-          <div className="mb-3 flex justify-between text-sm">
-            <span>{t('common:total')}</span>
-            <span className="font-semibold tabular-nums">
-              {loading ? <Spinner /> : formatMKD(total, locale)}
-            </span>
+          <div className="mb-1 space-y-1 text-sm">
+            {discountTotal > 0 ? (
+              <div className="flex justify-between text-[var(--color-text-muted)]">
+                <span>{t('checkout:discount')}</span>
+                <span className="tabular-nums">−{formatMKD(discountTotal, locale)}</span>
+              </div>
+            ) : null}
+            <div className="flex justify-between">
+              <span>{t('checkout:subtotal')}</span>
+              <span className="font-semibold tabular-nums">
+                {loading ? <Spinner /> : formatMKD(subtotal, locale)}
+              </span>
+            </div>
           </div>
+          <p className="mb-3 text-xs text-[var(--color-text-muted)]">{t('checkout:deliveryAtCheckout')}</p>
           <Button type="button" className="w-full" disabled={items.length === 0 || ordering || loading} onClick={() => void onOrder()}>
             {t('common:order')}
           </Button>

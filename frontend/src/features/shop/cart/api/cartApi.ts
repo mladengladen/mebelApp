@@ -54,9 +54,12 @@ export type CartValidateResponse = {
   errorCode: string | null
 }
 
+/** Pickup — cart drawer prices as subtotal only (delivery fee 0). Pass Delivery only from checkout. */
+export const CART_SUBTOTAL_DELIVERY_METHOD = 1
+
 export async function priceCart(
   items: CartLineRequest[],
-  deliveryMethod = 2,
+  deliveryMethod = CART_SUBTOTAL_DELIVERY_METHOD,
   fetcher: ApiFetcher = apiFetch,
 ): Promise<CartPriceResponse> {
   const res = await fetcher('/api/cart/price', {
@@ -70,7 +73,7 @@ export async function priceCart(
 
 export async function validateCart(
   items: CartLineRequest[],
-  deliveryMethod = 2,
+  deliveryMethod = CART_SUBTOTAL_DELIVERY_METHOD,
   fetcher: ApiFetcher = apiFetch,
 ): Promise<CartValidateResponse> {
   const res = await fetcher('/api/cart/validate', {
