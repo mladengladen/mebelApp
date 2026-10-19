@@ -1,5 +1,5 @@
 import { apiFetch } from '../../../../lib/api/client'
-import type { CartLineRequest, CartValidateResponse } from '../../cart/api/cartApi'
+import type { ApiFetcher, CartLineRequest, CartValidateResponse } from '../../cart/api/cartApi'
 
 export type PlaceOrderRequest = {
   items: CartLineRequest[]
@@ -55,8 +55,12 @@ export type PlaceOrderResponse = {
   errorCode: string | null
 }
 
-export async function placeOrder(body: PlaceOrderRequest, idempotencyKey: string): Promise<PlaceOrderResponse> {
-  const res = await apiFetch('/api/orders', {
+export async function placeOrder(
+  body: PlaceOrderRequest,
+  idempotencyKey: string,
+  fetcher: ApiFetcher = apiFetch,
+): Promise<PlaceOrderResponse> {
+  const res = await fetcher('/api/orders', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -66,25 +70,28 @@ export async function placeOrder(body: PlaceOrderRequest, idempotencyKey: string
   })
   const data = (await res.json().catch(() => null)) as PlaceOrderResponse | null
   if (!data) throw Object.assign(new Error('order_failed'), { status: res.status })
+  if (res.status === 401) {
+    throw Object.assign(new Error('unauthorized'), { status: 401, code: 'Unauthorized' })
+  }
   return data
 }
 
-export async function mockPay(providerRef: string): Promise<OrderSummary> {
-  const res = await apiFetch('/api/payments/mock/pay', {
+export async function mockPay(providerRef: string, fetcher: ApiFetcher = apiFetch): Promise<OrderSummary> {
+  const res = await fetcher('/api/payments/mock/pay', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ providerRef }),
   })
-  if (!res.ok) throw new Error('pay_failed')
+  if (!res.ok) throw Object.assign(new Error('pay_failed'), { status: res.status })
   return res.json()
 }
 
-export async function mockFail(providerRef: string): Promise<OrderSummary> {
-  const res = await apiFetch('/api/payments/mock/fail', {
+export async function mockFail(providerRef: string, fetcher: ApiFetcher = apiFetch): Promise<OrderSummary> {
+  const res = await fetcher('/api/payments/mock/fail', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ providerRef }),
   })
-  if (!res.ok) throw new Error('fail_failed')
+  if (!res.ok) throw Object.assign(new Error('fail_failed'), { status: res.status })
   return res.json()
 }

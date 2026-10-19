@@ -2,6 +2,7 @@ using Mebel.Application.Common.Constants;
 using Mebel.Application.Common.Exceptions;
 using Mebel.Application.Common.Options;
 using Mebel.Application.Features.Orders;
+using Mebel.Domain.Entities;
 using Mebel.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -30,7 +31,8 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
     public async Task<OrderSummaryDto> MarkPaidAsync(string providerRef, CancellationToken cancellationToken = default)
     {
         EnsureMockEnabled();
-        var payment = await LoadPaymentAsync(providerRef, cancellationToken);
+        _db.ChangeTracker.Clear();
+        var payment = await LoadPaymentForUpdateAsync(providerRef, cancellationToken);
         if (payment.Status == PaymentStatus.Paid)
         {
             return Map(payment.Order);
@@ -46,8 +48,6 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
         payment.UpdatedAt = now;
         payment.Order.PaymentStatus = PaymentStatus.Paid;
         payment.Order.UpdatedAt = now;
-        _db.Payments.Update(payment);
-        _db.Orders.Update(payment.Order);
         await _db.SaveChangesAsync(cancellationToken);
 
         var email = payment.Order.GuestEmail
@@ -62,18 +62,18 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
     public async Task<OrderSummaryDto> MarkFailedAsync(string providerRef, CancellationToken cancellationToken = default)
     {
         EnsureMockEnabled();
-        var payment = await LoadPaymentAsync(providerRef, cancellationToken);
+        _db.ChangeTracker.Clear();
+        var payment = await LoadPaymentForUpdateAsync(providerRef, cancellationToken);
         if (payment.Status is PaymentStatus.Failed or PaymentStatus.Paid
             || payment.Order.Status == OrderStatus.Canceled)
         {
             return Map(payment.Order);
         }
 
-        await CancelOrderAsync(payment.OrderId, "Card payment failed", cancellationToken);
-        payment = await LoadPaymentAsync(providerRef, cancellationToken);
+        // Cancel the already-tracked order graph — do not re-query/Update a second Order instance.
+        await CancelTrackedOrderAsync(payment.Order, "Card payment failed", cancellationToken);
         payment.Status = PaymentStatus.Failed;
         payment.UpdatedAt = _clock.GetUtcNow().UtcDateTime;
-        _db.Payments.Update(payment);
         await _db.SaveChangesAsync(cancellationToken);
         return Map(payment.Order);
     }
@@ -92,31 +92,43 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
 
         foreach (var id in ids)
         {
-            await CancelOrderAsync(id, "Payment timed out", cancellationToken);
-            var pendingPays = await _db.Payments
-                .Where(p => p.OrderId == id && p.Status == PaymentStatus.Pending)
-                .ToListAsync(cancellationToken);
-            foreach (var p in pendingPays)
+            _db.ChangeTracker.Clear();
+            var payment = await _db.Payments
+                .AsTracking()
+                .Include(p => p.Order)
+                .ThenInclude(o => o.Items)
+                .FirstOrDefaultAsync(
+                    p => p.OrderId == id && p.Provider == "Mock" && p.Status == PaymentStatus.Pending,
+                    cancellationToken);
+            if (payment is null)
             {
-                p.Status = PaymentStatus.Failed;
-                p.UpdatedAt = _clock.GetUtcNow().UtcDateTime;
+                var order = await _db.Orders.AsTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+                if (order is not null)
+                {
+                    await CancelTrackedOrderAsync(order, "Payment timed out", cancellationToken);
+                    await _db.SaveChangesAsync(cancellationToken);
+                }
+
+                continue;
             }
 
-            if (pendingPays.Count > 0)
-            {
-                await _db.SaveChangesAsync(cancellationToken);
-            }
+            await CancelTrackedOrderAsync(payment.Order, "Payment timed out", cancellationToken);
+            payment.Status = PaymentStatus.Failed;
+            payment.UpdatedAt = _clock.GetUtcNow().UtcDateTime;
+            await _db.SaveChangesAsync(cancellationToken);
         }
     }
 
-    private async Task CancelOrderAsync(int orderId, string note, CancellationToken cancellationToken)
+    private async Task CancelTrackedOrderAsync(Order order, string note, CancellationToken cancellationToken)
     {
-        var order = await _db.Orders
-            .Include(o => o.Items)
-            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
-        if (order is null || order.Status == OrderStatus.Canceled)
+        if (order.Status == OrderStatus.Canceled)
         {
             return;
+        }
+
+        if (!_db.Entry(order).Collection(o => o.Items).IsLoaded)
+        {
+            await _db.Entry(order).Collection(o => o.Items).LoadAsync(cancellationToken);
         }
 
         var now = _clock.GetUtcNow().UtcDateTime;
@@ -133,7 +145,7 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
         order.Status = OrderStatus.Canceled;
         order.PaymentStatus = order.PaymentStatus == PaymentStatus.Paid ? order.PaymentStatus : PaymentStatus.Failed;
         order.UpdatedAt = now;
-        order.History.Add(new Domain.Entities.OrderHistory
+        order.History.Add(new OrderHistory
         {
             OldStatus = old,
             NewStatus = OrderStatus.Canceled,
@@ -141,13 +153,13 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
             Note = note,
             CreatedAt = now
         });
-        _db.Orders.Update(order);
-        await _db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<Domain.Entities.Payment> LoadPaymentAsync(string providerRef, CancellationToken cancellationToken)
+    private async Task<Payment> LoadPaymentForUpdateAsync(string providerRef, CancellationToken cancellationToken)
     {
+        // Explicit tracking (DbContext defaults to NoTracking) — one graph, no dual Update().
         var payment = await _db.Payments
+            .AsTracking()
             .Include(p => p.Order)
             .ThenInclude(o => o.Items)
             .FirstOrDefaultAsync(p => p.Provider == "Mock" && p.ProviderRef == providerRef, cancellationToken);
@@ -172,7 +184,7 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
         return int.TryParse(raw, out var m) && m > 0 ? m : 30;
     }
 
-    private static OrderSummaryDto Map(Domain.Entities.Order order) => new(
+    private static OrderSummaryDto Map(Order order) => new(
         order.Id,
         order.OrderNumber,
         order.TrackingToken,

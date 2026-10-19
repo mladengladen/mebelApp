@@ -16,6 +16,10 @@
   "subtotal": "Subtotal",
   "deliveryFee": "Delivery fee",
   "selectSettlement": "Select -",
+  "accountEmailHint": "Orders for your account use this email.",
+  "buildingNumber": "Building number",
+  "blockEntrance": "Block / entrance",
+  "apartment": "Apartment",
   "removedTitle": "Some items were removed from your cart",
   "confirmationTitle": "Thank you",
   "confirmationBody": "We received your order. A confirmation email is on its way.",
@@ -46,6 +50,8 @@
     "InvalidPhone": "Enter a valid phone number.",
     "InvalidEmail": "Enter a valid email.",
     "SettlementNotFound": "Choose a valid settlement.",
-    "AddressRequired": "Settlement is required for delivery."
+    "AddressRequired": "Settlement is required for delivery.",
+    "Unauthorized": "Your session expired. Please log in again.",
+    "InvalidEmail": "A valid email is required."
   }
 }

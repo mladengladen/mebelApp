@@ -2,6 +2,8 @@ using Mebel.Application.Common.Constants;
 using Mebel.Application.Common.Interfaces;
 using Mebel.Application.Features.Cart;
 using Mebel.Application.Features.Orders;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -28,6 +30,16 @@ public sealed class OrdersController : ControllerBase
         [FromBody] PlaceOrderRequest request,
         CancellationToken cancellationToken)
     {
+        // Optional JWT: ensure Bearer principal is applied when present (guests still allowed).
+        if (!_user.IsAuthenticated && Request.Headers.ContainsKey("Authorization"))
+        {
+            var auth = await HttpContext.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
+            if (auth.Succeeded && auth.Principal is not null)
+            {
+                HttpContext.User = auth.Principal;
+            }
+        }
+
         Guid? key = null;
         if (Request.Headers.TryGetValue("Idempotency-Key", out var raw)
             && Guid.TryParse(raw.ToString(), out var parsed))

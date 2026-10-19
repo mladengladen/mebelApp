@@ -16,6 +16,10 @@
   "subtotal": "Меѓузбир",
   "deliveryFee": "Достава",
   "selectSettlement": "Изберете -",
+  "accountEmailHint": "Нарачките за вашата сметка ја користат оваа е-пошта.",
+  "buildingNumber": "Број на зграда",
+  "blockEntrance": "Блок / влез",
+  "apartment": "Стан",
   "removedTitle": "Некои артикли беа отстранети од кошничката",
   "confirmationTitle": "Ви благодариме",
   "confirmationBody": "Ја примивме нарачката. Потврдна е-пошта е на пат.",
@@ -46,6 +50,8 @@
     "InvalidPhone": "Внесете валиден телефон.",
     "InvalidEmail": "Внесете валидна е-пошта.",
     "SettlementNotFound": "Изберете валидно населено место.",
-    "AddressRequired": "Населено место е задолжително за достава."
+    "AddressRequired": "Населено место е задолжително за достава.",
+    "Unauthorized": "Сесијата истече. Најавете се повторно.",
+    "InvalidEmail": "Потребна е валидна е-пошта."
   }
 }

@@ -12,25 +12,47 @@ import { priceCart, type CartPriceResponse } from '../../cart/api/cartApi'
 import { placeOrder } from '../api/ordersApi'
 
 type Settlement = { id: number; name: string }
+type Address = {
+  id: number
+  firstName: string
+  lastName: string
+  phone: string
+  settlementId: number
+  street?: string | null
+  streetNumber?: string | null
+  buildingNumber?: string | null
+  blockEntrance?: string | null
+  apartment?: string | null
+  isDefault: boolean
+}
 
 const DELIVERY = 2
 const PICKUP = 1
 const CARD = 1
 const COD = 2
 
+function nationalPhone(raw: string | null | undefined): string {
+  if (!raw) return ''
+  const digits = raw.replace(/\D/g, '')
+  if (digits.startsWith('389') && digits.length > 3) return digits.slice(3)
+  if (digits.startsWith('0')) return digits.slice(1)
+  return digits
+}
+
 export function CheckoutPage() {
   const { t, i18n } = useTranslation(['checkout', 'common', 'auth'])
-  const { user, bootstrapping } = useAuth()
+  const { user, bootstrapping, authFetch } = useAuth()
   const { items, clear, removeMany } = useCart()
   const navigate = useNavigate()
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
+  const fetcher = user ? authFetch : apiFetch
 
-  const [gateDone, setGateDone] = useState(Boolean(user))
-  const [asGuest, setAsGuest] = useState(false)
+  const [gateDone, setGateDone] = useState(false)
   const [settlements, setSettlements] = useState<Settlement[]>([])
   const [summary, setSummary] = useState<CartPriceResponse | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [profileReady, setProfileReady] = useState(!user)
   const idemKey = useMemo(() => {
     const existing = sessionStorage.getItem('mebel_checkout_idem')
     if (existing) return existing
@@ -44,19 +66,25 @@ export function CheckoutPage() {
   const [terms, setTerms] = useState(false)
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
-  const [firstName, setFirstName] = useState(user?.firstName ?? '')
-  const [lastName, setLastName] = useState(user?.lastName ?? '')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [settlementId, setSettlementId] = useState(0)
   const [street, setStreet] = useState('')
   const [streetNumber, setStreetNumber] = useState('')
+  const [buildingNumber, setBuildingNumber] = useState('')
+  const [blockEntrance, setBlockEntrance] = useState('')
+  const [apartment, setApartment] = useState('')
 
+  // Logged-in users skip the guest/login gate once auth bootstrap finishes.
   useEffect(() => {
+    if (bootstrapping) return
     if (user) {
       setGateDone(true)
+      setEmail(user.email)
       setFirstName(user.firstName)
       setLastName(user.lastName)
     }
-  }, [user])
+  }, [user, bootstrapping])
 
   useEffect(() => {
     void (async () => {
@@ -64,10 +92,55 @@ export function CheckoutPage() {
       if (res.ok) {
         const list = (await res.json()) as Settlement[]
         setSettlements(list)
-        if (list[0]) setSettlementId(list[0].id)
+        setSettlementId((prev) => prev || list[0]?.id || 0)
       }
     })()
   }, [])
+
+  // Prefill profile phone + default address (order-only; does not write profile).
+  useEffect(() => {
+    if (bootstrapping || !user) {
+      setProfileReady(true)
+      return
+    }
+    let cancelled = false
+    void (async () => {
+      try {
+        const [profileRes, addrRes] = await Promise.all([
+          authFetch('/api/profile'),
+          authFetch('/api/addresses'),
+        ])
+        if (cancelled) return
+        if (profileRes.ok) {
+          const p = await profileRes.json()
+          setFirstName(p.firstName ?? user.firstName)
+          setLastName(p.lastName ?? user.lastName)
+          setPhone(nationalPhone(p.phone))
+          setEmail(p.email ?? user.email)
+        }
+        if (addrRes.ok) {
+          const addresses = (await addrRes.json()) as Address[]
+          const def = addresses.find((a) => a.isDefault) ?? addresses[0]
+          if (def) {
+            setFirstName(def.firstName || user.firstName)
+            setLastName(def.lastName || user.lastName)
+            setPhone(nationalPhone(def.phone))
+            setSettlementId(def.settlementId)
+            setStreet(def.street ?? '')
+            setStreetNumber(def.streetNumber ?? '')
+            setBuildingNumber(def.buildingNumber ?? '')
+            setBlockEntrance(def.blockEntrance ?? '')
+            setApartment(def.apartment ?? '')
+          }
+        }
+      } finally {
+        if (!cancelled) setProfileReady(true)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [user, bootstrapping, authFetch])
 
   useEffect(() => {
     if (items.length === 0) return
@@ -81,15 +154,16 @@ export function CheckoutPage() {
               displayedFinalUnitPrice: i.finalPrice,
             })),
             deliveryMethod,
+            fetcher,
           ),
         )
       } catch {
         setSummary(null)
       }
     })()
-  }, [items, deliveryMethod])
+  }, [items, deliveryMethod, fetcher])
 
-  if (bootstrapping) {
+  if (bootstrapping || (user && !profileReady)) {
     return (
       <div className="flex justify-center py-16">
         <Spinner />
@@ -101,7 +175,7 @@ export function CheckoutPage() {
     return <Navigate to="/" replace />
   }
 
-  if (!gateDone && !user) {
+  if (!user && !gateDone) {
     return (
       <div className="animate-fade-up mx-auto grid max-w-4xl gap-8 md:grid-cols-2">
         <div className="space-y-4">
@@ -110,10 +184,7 @@ export function CheckoutPage() {
           <Button
             type="button"
             className="w-full"
-            onClick={() => {
-              setAsGuest(true)
-              setGateDone(true)
-            }}
+            onClick={() => setGateDone(true)}
           >
             {t('checkout:continueAsGuest')}
           </Button>
@@ -149,6 +220,7 @@ export function CheckoutPage() {
           deliveryMethod,
           paymentMethod,
           termsAccepted: terms,
+          // Logged-in: omit guestEmail — server uses account email from JWT userId.
           guestEmail: user ? undefined : email,
           phone,
           phoneCountryPrefix: '+389',
@@ -157,9 +229,13 @@ export function CheckoutPage() {
           settlementId: deliveryMethod === DELIVERY ? settlementId : null,
           street: deliveryMethod === DELIVERY ? street : undefined,
           streetNumber: deliveryMethod === DELIVERY ? streetNumber : undefined,
+          buildingNumber: deliveryMethod === DELIVERY ? buildingNumber : undefined,
+          blockEntrance: deliveryMethod === DELIVERY ? blockEntrance : undefined,
+          apartment: deliveryMethod === DELIVERY ? apartment : undefined,
           preferredLanguage: locale,
         },
         idemKey,
+        fetcher,
       )
 
       if (!result.ok && result.validation?.removedItems?.length) {
@@ -190,8 +266,13 @@ export function CheckoutPage() {
       }
       clear()
       navigate(`/checkout/confirmation?order=${encodeURIComponent(result.order?.orderNumber ?? '')}`)
-    } catch {
-      setError(t('checkout:errors.generic'))
+    } catch (err) {
+      const status = (err as { status?: number }).status
+      setError(
+        status === 401
+          ? t('checkout:errors.Unauthorized', { defaultValue: t('checkout:errors.generic') })
+          : t('checkout:errors.generic'),
+      )
       sessionStorage.removeItem('mebel_checkout_idem')
     } finally {
       setPending(false)
@@ -216,7 +297,13 @@ export function CheckoutPage() {
         </fieldset>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          {(asGuest || !user) && (
+          {user ? (
+            <label className="block space-y-1 text-sm sm:col-span-2">
+              <span>{t('auth:email')}</span>
+              <Input type="email" value={email || user.email} readOnly disabled autoComplete="email" />
+              <span className="text-xs text-[var(--color-text-muted)]">{t('checkout:accountEmailHint')}</span>
+            </label>
+          ) : (
             <label className="block space-y-1 text-sm sm:col-span-2">
               <span>{t('auth:email')} *</span>
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
@@ -271,6 +358,18 @@ export function CheckoutPage() {
               <label className="block space-y-1 text-sm">
                 <span>{t('auth:streetNumber')}</span>
                 <Input value={streetNumber} onChange={(e) => setStreetNumber(e.target.value)} />
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span>{t('checkout:buildingNumber')}</span>
+                <Input value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span>{t('checkout:blockEntrance')}</span>
+                <Input value={blockEntrance} onChange={(e) => setBlockEntrance(e.target.value)} />
+              </label>
+              <label className="block space-y-1 text-sm sm:col-span-2">
+                <span>{t('checkout:apartment')}</span>
+                <Input value={apartment} onChange={(e) => setApartment(e.target.value)} />
               </label>
             </>
           ) : null}

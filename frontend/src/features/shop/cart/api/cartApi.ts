@@ -1,5 +1,7 @@
 import { apiFetch } from '../../../../lib/api/client'
 
+export type ApiFetcher = (input: string, init?: RequestInit) => Promise<Response>
+
 export type CartLineRequest = {
   variantId: number
   quantity: number
@@ -52,22 +54,30 @@ export type CartValidateResponse = {
   errorCode: string | null
 }
 
-export async function priceCart(items: CartLineRequest[], deliveryMethod = 2): Promise<CartPriceResponse> {
-  const res = await apiFetch('/api/cart/price', {
+export async function priceCart(
+  items: CartLineRequest[],
+  deliveryMethod = 2,
+  fetcher: ApiFetcher = apiFetch,
+): Promise<CartPriceResponse> {
+  const res = await fetcher('/api/cart/price', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ items, deliveryMethod }),
   })
-  if (!res.ok) throw new Error('cart_price_failed')
+  if (!res.ok) throw Object.assign(new Error('cart_price_failed'), { status: res.status })
   return res.json()
 }
 
-export async function validateCart(items: CartLineRequest[], deliveryMethod = 2): Promise<CartValidateResponse> {
-  const res = await apiFetch('/api/cart/validate', {
+export async function validateCart(
+  items: CartLineRequest[],
+  deliveryMethod = 2,
+  fetcher: ApiFetcher = apiFetch,
+): Promise<CartValidateResponse> {
+  const res = await fetcher('/api/cart/validate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ items, deliveryMethod }),
   })
-  if (!res.ok) throw new Error('cart_validate_failed')
+  if (!res.ok) throw Object.assign(new Error('cart_validate_failed'), { status: res.status })
   return res.json()
 }

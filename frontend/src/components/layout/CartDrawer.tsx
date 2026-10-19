@@ -6,12 +6,16 @@ import { EmptyState } from '../ui/EmptyState'
 import { Modal } from '../ui/Modal'
 import { Spinner } from '../ui/Spinner'
 import { useCart } from '../../lib/cart/CartContext'
+import { useAuth } from '../../lib/auth/AuthContext'
+import { apiFetch } from '../../lib/api/client'
 import { formatMKD } from '../../lib/formatMKD'
 import { priceCart, validateCart, type RemovedCartItem } from '../../features/shop/cart/api/cartApi'
 
 export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation(['common', 'checkout'])
   const { items, removeItem, setQuantity, removeMany, replaceMeta } = useCart()
+  const { user, authFetch } = useAuth()
+  const fetcher = user ? authFetch : apiFetch
   const navigate = useNavigate()
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
   const [total, setTotal] = useState(0)
@@ -44,7 +48,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     }))
     void (async () => {
       try {
-        const priced = await priceCart(snapshot)
+        const priced = await priceCart(snapshot, 2, fetcher)
         if (cancelled) return
         setTotal(priced.total)
         replaceMeta(
@@ -68,7 +72,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     }
     // cartKey captures variantId+qty only so price meta updates do not re-fetch forever.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
-  }, [open, cartKey, replaceMeta])
+  }, [open, cartKey, replaceMeta, fetcher])
 
   async function onOrder() {
     setOrdering(true)
@@ -79,6 +83,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
           quantity: i.quantity,
           displayedFinalUnitPrice: i.finalPrice,
         })),
+        2,
+        fetcher,
       )
       if (!result.ok && result.removedItems.length > 0) {
         removeMany(result.removedItems.map((r) => r.variantId))

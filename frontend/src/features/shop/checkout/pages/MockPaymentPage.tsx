@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../../components/ui/Button'
 import { useCart } from '../../../../lib/cart/CartContext'
+import { useAuth } from '../../../../lib/auth/AuthContext'
+import { apiFetch } from '../../../../lib/api/client'
 import { mockFail, mockPay } from '../api/ordersApi'
 
 export function MockPaymentPage() {
@@ -11,6 +13,8 @@ export function MockPaymentPage() {
   const ref = params.get('ref') ?? ''
   const navigate = useNavigate()
   const { clear } = useCart()
+  const { user, authFetch } = useAuth()
+  const fetcher = user ? authFetch : apiFetch
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -18,7 +22,7 @@ export function MockPaymentPage() {
     setPending(true)
     setError(null)
     try {
-      const order = await mockPay(ref)
+      const order = await mockPay(ref, fetcher)
       clear()
       navigate(`/checkout/confirmation?order=${encodeURIComponent(order.orderNumber)}`)
     } catch {
@@ -32,7 +36,7 @@ export function MockPaymentPage() {
     setPending(true)
     setError(null)
     try {
-      await mockFail(ref)
+      await mockFail(ref, fetcher)
       navigate('/checkout')
     } catch {
       setError(t('errors.generic'))
