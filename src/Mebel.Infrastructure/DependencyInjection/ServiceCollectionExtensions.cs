@@ -90,6 +90,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ICartService, CartService>();
         services.AddScoped<IGuestSessionService, GuestSessionService>();
         services.AddScoped<IOrderPlacementService, OrderPlacementService>();
+        services.AddScoped<IOrderQueryService, OrderQueryService>();
+        services.AddScoped<IOrderStatusService, OrderStatusService>();
         services.AddScoped<IPaymentCompletionService, PaymentCompletionService>();
         services.AddScoped<IOrderEmailSender, OrderEmailSender>();
         services.AddScoped<DatabaseSeeder>();

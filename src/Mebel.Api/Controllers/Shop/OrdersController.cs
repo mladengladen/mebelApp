@@ -4,6 +4,7 @@ using Mebel.Application.Features.Cart;
 using Mebel.Application.Features.Orders;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -14,12 +15,67 @@ namespace Mebel.Api.Controllers.Shop;
 public sealed class OrdersController : ControllerBase
 {
     private readonly IOrderPlacementService _orders;
+    private readonly IOrderQueryService _query;
+    private readonly IOrderStatusService _status;
     private readonly ICurrentUser _user;
 
-    public OrdersController(IOrderPlacementService orders, ICurrentUser user)
+    public OrdersController(
+        IOrderPlacementService orders,
+        IOrderQueryService query,
+        IOrderStatusService status,
+        ICurrentUser user)
     {
         _orders = orders;
+        _query = query;
+        _status = status;
         _user = user;
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<OrderListItemDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<OrderListItemDto>>> ListMine(CancellationToken cancellationToken)
+    {
+        await TryApplyBearerAsync();
+        var list = await _query.ListMineAsync(_user.UserId, GuestCookie(), cancellationToken);
+        return Ok(list);
+    }
+
+    [HttpGet("{id:int}")]
+    [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<OrderDetailDto>> GetMine(int id, CancellationToken cancellationToken)
+    {
+        await TryApplyBearerAsync();
+        var detail = await _query.GetMineAsync(id, _user.UserId, GuestCookie(), cancellationToken);
+        return detail is null ? NotFound() : Ok(detail);
+    }
+
+    [HttpPost("{id:int}/cancel")]
+    [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<OrderDetailDto>> CancelMine(int id, CancellationToken cancellationToken)
+    {
+        await TryApplyBearerAsync();
+        var result = await _status.CancelByCustomerAsync(id, _user.UserId, GuestCookie(), cancellationToken);
+        return Ok(result.Order);
+    }
+
+    [HttpGet("track/{token:guid}")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<OrderDetailDto>> Track(Guid token, CancellationToken cancellationToken)
+    {
+        var detail = await _query.GetByTrackingTokenAsync(token, cancellationToken);
+        return detail is null ? NotFound() : Ok(detail);
+    }
+
+    [HttpPost("track/{token:guid}/cancel")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(OrderDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<OrderDetailDto>> CancelByTrack(Guid token, CancellationToken cancellationToken)
+    {
+        var result = await _status.CancelByTrackingTokenAsync(token, cancellationToken);
+        return Ok(result.Order);
     }
 
     [HttpPost]
@@ -30,15 +86,7 @@ public sealed class OrdersController : ControllerBase
         [FromBody] PlaceOrderRequest request,
         CancellationToken cancellationToken)
     {
-        // Optional JWT: ensure Bearer principal is applied when present (guests still allowed).
-        if (!_user.IsAuthenticated && Request.Headers.ContainsKey("Authorization"))
-        {
-            var auth = await HttpContext.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
-            if (auth.Succeeded && auth.Principal is not null)
-            {
-                HttpContext.User = auth.Principal;
-            }
-        }
+        await TryApplyBearerAsync();
 
         Guid? key = null;
         if (Request.Headers.TryGetValue("Idempotency-Key", out var raw)
@@ -47,8 +95,7 @@ public sealed class OrdersController : ControllerBase
             key = parsed;
         }
 
-        var guestCookie = Request.Cookies[CookieNames.GuestSession];
-        var result = await _orders.PlaceAsync(request, key, _user.UserId, guestCookie, cancellationToken);
+        var result = await _orders.PlaceAsync(request, key, _user.UserId, GuestCookie(), cancellationToken);
 
         if (!string.IsNullOrEmpty(result.GuestSessionRawToken) && result.GuestSessionExpiresAt is DateTime exp)
         {
@@ -83,6 +130,20 @@ public sealed class OrdersController : ControllerBase
         }
 
         return Ok(body);
+    }
+
+    private string? GuestCookie() => Request.Cookies[CookieNames.GuestSession];
+
+    private async Task TryApplyBearerAsync()
+    {
+        if (!_user.IsAuthenticated && Request.Headers.ContainsKey("Authorization"))
+        {
+            var auth = await HttpContext.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
+            if (auth.Succeeded && auth.Principal is not null)
+            {
+                HttpContext.User = auth.Principal;
+            }
+        }
     }
 }
 

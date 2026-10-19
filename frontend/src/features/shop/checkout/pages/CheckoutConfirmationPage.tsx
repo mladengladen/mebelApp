@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../../../lib/auth/AuthContext'
 
 export function CheckoutConfirmationPage() {
-  const { t } = useTranslation('checkout')
+  const { t } = useTranslation(['checkout', 'common'])
   const [params] = useSearchParams()
   const order = params.get('order')
   const { user } = useAuth()
@@ -25,9 +25,14 @@ export function CheckoutConfirmationPage() {
           </Link>
         </p>
       ) : null}
-      <Link to="/" className="inline-flex min-h-11 items-center">
-        {t('backHome')}
-      </Link>
+      <div className="flex flex-wrap gap-4">
+        <Link to="/orders" className="inline-flex min-h-11 items-center text-[var(--color-accent)]">
+          {t('common:myOrders')}
+        </Link>
+        <Link to="/" className="inline-flex min-h-11 items-center">
+          {t('backHome')}
+        </Link>
+      </div>
     </div>
   )
 }

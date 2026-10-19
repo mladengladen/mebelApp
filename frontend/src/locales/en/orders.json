@@ -1,0 +1,54 @@
+{
+  "title": "My Orders",
+  "emptyTitle": "No orders yet",
+  "emptyGuest": "Orders placed as a guest in this browser appear here. If you cleared cookies or the session expired, use the tracking link from your email.",
+  "emptyCustomer": "When you place an order, it will show up here.",
+  "browseArticles": "Browse articles",
+  "orderNumber": "Order",
+  "placedAt": "Placed",
+  "status": "Status",
+  "payment": "Payment",
+  "delivery": "Delivery",
+  "items": "Items",
+  "qty": "Qty",
+  "history": "History",
+  "subtotal": "Subtotal",
+  "deliveryFee": "Delivery fee",
+  "total": "Total",
+  "cancel": "Cancel order",
+  "cancelConfirmTitle": "Cancel this order?",
+  "cancelConfirmBody": "Stock will be restored. This cannot be undone.",
+  "cancelConfirm": "Yes, cancel",
+  "cancelKeep": "Keep order",
+  "cancelDeadline": "You can cancel until {{time}}",
+  "backToList": "Back to My Orders",
+  "trackTitle": "Order tracking",
+  "trackNotFound": "This tracking link is invalid or the order was not found.",
+  "shipTo": "Ship to",
+  "contact": "Contact",
+  "statuses": {
+    "1": "In process",
+    "2": "Processed",
+    "3": "Completed",
+    "4": "Canceled"
+  },
+  "paymentStatuses": {
+    "1": "Pending",
+    "2": "Paid",
+    "3": "Failed"
+  },
+  "deliveryMethods": {
+    "1": "Store pickup",
+    "2": "Delivery"
+  },
+  "paymentMethods": {
+    "1": "Card",
+    "2": "Cash on delivery"
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "OrderNotFound": "Order was not found.",
+    "CancelNotAllowed": "This order cannot be canceled.",
+    "CancellationWindowPassed": "The cancellation window has passed."
+  }
+}

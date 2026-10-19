@@ -15,6 +15,9 @@ import { CheckoutPage } from '../features/shop/checkout/pages/CheckoutPage'
 import { CheckoutConfirmationPage } from '../features/shop/checkout/pages/CheckoutConfirmationPage'
 import { MockPaymentPage } from '../features/shop/checkout/pages/MockPaymentPage'
 import { LegalPage } from '../features/shop/legal/LegalPage'
+import { MyOrdersPage } from '../features/shop/orders/pages/MyOrdersPage'
+import { OrderDetailPage } from '../features/shop/orders/pages/OrderDetailPage'
+import { OrderTrackingPage } from '../features/shop/orders/pages/OrderTrackingPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -24,7 +27,9 @@ export function AppRoutes() {
         <Route index element={<HomePage />} />
         <Route path="articles" element={<CatalogPage />} />
         <Route path="articles/:slug" element={<ArticleDetailsPage />} />
-        <Route path="orders" element={<PlaceholderPage titleKey="myOrders" />} />
+        <Route path="orders" element={<MyOrdersPage />} />
+        <Route path="orders/track/:token" element={<OrderTrackingPage />} />
+        <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="checkout/confirmation" element={<CheckoutConfirmationPage />} />
         <Route path="payments/mock" element={<MockPaymentPage />} />

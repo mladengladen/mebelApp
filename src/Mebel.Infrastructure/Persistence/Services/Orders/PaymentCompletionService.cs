@@ -13,17 +13,20 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
 {
     private readonly AppDbContext _db;
     private readonly IOrderEmailSender _emails;
+    private readonly IOrderStatusService _status;
     private readonly PaymentOptions _payment;
     private readonly TimeProvider _clock;
 
     public PaymentCompletionService(
         AppDbContext db,
         IOrderEmailSender emails,
+        IOrderStatusService status,
         IOptions<PaymentOptions> payment,
         TimeProvider clock)
     {
         _db = db;
         _emails = emails;
+        _status = status;
         _payment = payment.Value;
         _clock = clock;
     }
@@ -35,7 +38,7 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
         var payment = await LoadPaymentForUpdateAsync(providerRef, cancellationToken);
         if (payment.Status == PaymentStatus.Paid)
         {
-            return Map(payment.Order);
+            return OrderMapping.ToSummary(payment.Order);
         }
 
         if (payment.Status != PaymentStatus.Pending || payment.Order.Status != OrderStatus.InProcess)
@@ -55,8 +58,8 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
                         .Where(u => u.Id == payment.Order.UserId)
                         .Select(u => u.Email)
                         .FirstAsync(cancellationToken);
-        _emails.SendOrderConfirmation(Map(payment.Order), email, payment.Order.PreferredLanguage);
-        return Map(payment.Order);
+        _emails.SendOrderConfirmation(OrderMapping.ToSummary(payment.Order), email, payment.Order.PreferredLanguage);
+        return OrderMapping.ToSummary(payment.Order);
     }
 
     public async Task<OrderSummaryDto> MarkFailedAsync(string providerRef, CancellationToken cancellationToken = default)
@@ -67,15 +70,14 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
         if (payment.Status is PaymentStatus.Failed or PaymentStatus.Paid
             || payment.Order.Status == OrderStatus.Canceled)
         {
-            return Map(payment.Order);
+            return OrderMapping.ToSummary(payment.Order);
         }
 
-        // Cancel the already-tracked order graph — do not re-query/Update a second Order instance.
-        await CancelTrackedOrderAsync(payment.Order, "Card payment failed", cancellationToken);
+        await _status.CancelTrackedOrderBySystemAsync(payment.Order, "Card payment failed", cancellationToken);
         payment.Status = PaymentStatus.Failed;
         payment.UpdatedAt = _clock.GetUtcNow().UtcDateTime;
         await _db.SaveChangesAsync(cancellationToken);
-        return Map(payment.Order);
+        return OrderMapping.ToSummary(payment.Order);
     }
 
     public async Task CancelTimedOutPendingCardOrdersAsync(CancellationToken cancellationToken = default)
@@ -105,59 +107,22 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
                 var order = await _db.Orders.AsTracking().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
                 if (order is not null)
                 {
-                    await CancelTrackedOrderAsync(order, "Payment timed out", cancellationToken);
+                    await _status.CancelTrackedOrderBySystemAsync(order, "Payment timed out", cancellationToken);
                     await _db.SaveChangesAsync(cancellationToken);
                 }
 
                 continue;
             }
 
-            await CancelTrackedOrderAsync(payment.Order, "Payment timed out", cancellationToken);
+            await _status.CancelTrackedOrderBySystemAsync(payment.Order, "Payment timed out", cancellationToken);
             payment.Status = PaymentStatus.Failed;
             payment.UpdatedAt = _clock.GetUtcNow().UtcDateTime;
             await _db.SaveChangesAsync(cancellationToken);
         }
     }
 
-    private async Task CancelTrackedOrderAsync(Order order, string note, CancellationToken cancellationToken)
-    {
-        if (order.Status == OrderStatus.Canceled)
-        {
-            return;
-        }
-
-        if (!_db.Entry(order).Collection(o => o.Items).IsLoaded)
-        {
-            await _db.Entry(order).Collection(o => o.Items).LoadAsync(cancellationToken);
-        }
-
-        var now = _clock.GetUtcNow().UtcDateTime;
-        foreach (var item in order.Items)
-        {
-            await _db.ArticleVariants
-                .Where(v => v.Id == item.VariantId)
-                .ExecuteUpdateAsync(
-                    s => s.SetProperty(v => v.Stock, v => v.Stock + item.Quantity),
-                    cancellationToken);
-        }
-
-        var old = order.Status;
-        order.Status = OrderStatus.Canceled;
-        order.PaymentStatus = order.PaymentStatus == PaymentStatus.Paid ? order.PaymentStatus : PaymentStatus.Failed;
-        order.UpdatedAt = now;
-        order.History.Add(new OrderHistory
-        {
-            OldStatus = old,
-            NewStatus = OrderStatus.Canceled,
-            ChangedByUserId = null,
-            Note = note,
-            CreatedAt = now
-        });
-    }
-
     private async Task<Payment> LoadPaymentForUpdateAsync(string providerRef, CancellationToken cancellationToken)
     {
-        // Explicit tracking (DbContext defaults to NoTracking) — one graph, no dual Update().
         var payment = await _db.Payments
             .AsTracking()
             .Include(p => p.Order)
@@ -183,27 +148,4 @@ public sealed class PaymentCompletionService : IPaymentCompletionService
             .FirstOrDefaultAsync(cancellationToken);
         return int.TryParse(raw, out var m) && m > 0 ? m : 30;
     }
-
-    private static OrderSummaryDto Map(Order order) => new(
-        order.Id,
-        order.OrderNumber,
-        order.TrackingToken,
-        order.Status,
-        order.PaymentStatus,
-        order.PaymentMethod,
-        order.DeliveryMethod,
-        order.Subtotal,
-        order.DiscountTotal,
-        order.DeliveryFee,
-        order.Total,
-        order.VatRatePercent,
-        order.VatAmount,
-        order.Currency,
-        order.Items.Select(i => new OrderItemSummaryDto(
-            i.VariantId,
-            string.IsNullOrWhiteSpace(i.ArticleNameEn) ? i.ArticleName : i.ArticleNameEn!,
-            i.Sku,
-            i.Quantity,
-            i.FinalUnitPrice,
-            i.LineTotal)).ToList());
 }
