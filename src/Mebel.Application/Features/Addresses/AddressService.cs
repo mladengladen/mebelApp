@@ -9,12 +9,18 @@ public sealed class AddressService : IAddressService
 {
     private readonly IAddressRepository _addresses;
     private readonly ISettlementRepository _settlements;
+    private readonly IUserRepository _users;
     private readonly IUnitOfWork _uow;
 
-    public AddressService(IAddressRepository addresses, ISettlementRepository settlements, IUnitOfWork uow)
+    public AddressService(
+        IAddressRepository addresses,
+        ISettlementRepository settlements,
+        IUserRepository users,
+        IUnitOfWork uow)
     {
         _addresses = addresses;
         _settlements = settlements;
+        _users = users;
         _uow = uow;
     }
 
@@ -26,6 +32,7 @@ public sealed class AddressService : IAddressService
 
     public async Task<AddressResponse> CreateAsync(int userId, UpsertAddressRequest request, CancellationToken cancellationToken = default)
     {
+        await FillContactFromProfileAsync(userId, request, cancellationToken);
         var settlement = await RequireSettlementAsync(request.SettlementId, cancellationToken);
         if (request.IsDefault)
         {
@@ -41,6 +48,7 @@ public sealed class AddressService : IAddressService
 
     public async Task<AddressResponse> UpdateAsync(int userId, int addressId, UpsertAddressRequest request, CancellationToken cancellationToken = default)
     {
+        await FillContactFromProfileAsync(userId, request, cancellationToken);
         var address = await _addresses.GetByIdForUserAsync(addressId, userId, cancellationToken)
             ?? throw new NotFoundException();
         var settlement = await RequireSettlementAsync(request.SettlementId, cancellationToken);
@@ -70,6 +78,37 @@ public sealed class AddressService : IAddressService
         await _addresses.ClearDefaultAsync(userId, cancellationToken);
         address.IsDefault = true;
         await _uow.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task FillContactFromProfileAsync(int userId, UpsertAddressRequest request, CancellationToken cancellationToken)
+    {
+        var user = await _users.GetByIdAsync(userId, cancellationToken)
+            ?? throw new NotFoundException();
+
+        if (string.IsNullOrWhiteSpace(request.FirstName))
+        {
+            request.FirstName = user.FirstName;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.LastName))
+        {
+            request.LastName = user.LastName;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Phone))
+        {
+            request.Phone = user.Phone ?? string.Empty;
+        }
+
+        if (string.IsNullOrWhiteSpace(request.FirstName)
+            || string.IsNullOrWhiteSpace(request.LastName)
+            || string.IsNullOrWhiteSpace(request.Phone))
+        {
+            throw new BusinessException(
+                "AddressContactIncomplete",
+                "Add a phone number on your profile before saving an address.",
+                400);
+        }
     }
 
     private async Task<Settlement> RequireSettlementAsync(int settlementId, CancellationToken cancellationToken)

@@ -7,9 +7,10 @@ public sealed class UpsertAddressRequestValidator : AbstractValidator<UpsertAddr
 {
     public UpsertAddressRequestValidator()
     {
-        RuleFor(x => x.FirstName).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.LastName).NotEmpty().MaximumLength(100);
-        RuleFor(x => x.Phone).NotEmpty().MaximumLength(30);
+        // Contact fields may be omitted; AddressService fills them from the user profile.
+        RuleFor(x => x.FirstName).MaximumLength(100).When(x => !string.IsNullOrWhiteSpace(x.FirstName));
+        RuleFor(x => x.LastName).MaximumLength(100).When(x => !string.IsNullOrWhiteSpace(x.LastName));
+        RuleFor(x => x.Phone).MaximumLength(30).When(x => !string.IsNullOrWhiteSpace(x.Phone));
         RuleFor(x => x.AdditionalPhone).MaximumLength(30).When(x => x.AdditionalPhone is not null);
         RuleFor(x => x.SettlementId).GreaterThan(0);
         RuleFor(x => x.Label).MaximumLength(50).When(x => x.Label is not null);

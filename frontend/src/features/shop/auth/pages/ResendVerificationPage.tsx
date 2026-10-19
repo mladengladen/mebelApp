@@ -9,18 +9,29 @@ export function ResendVerificationPage() {
   const { t } = useTranslation('auth')
   const [email, setEmail] = useState('')
   const [done, setDone] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setPending(true)
-    await apiFetch('/api/auth/resend-verification', {
+    setError(null)
+    const res = await apiFetch('/api/auth/resend-verification', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
     })
-    setDone(true)
     setPending(false)
+    if (res.status === 429) {
+      setError(t('errors.RateLimited'))
+      return
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      setError(err.code === 'RateLimited' ? t('errors.RateLimited') : t('errors.generic'))
+      return
+    }
+    setDone(true)
   }
 
   if (done) {
@@ -41,6 +52,11 @@ export function ResendVerificationPage() {
           <span>{t('email')}</span>
           <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
+        {error ? (
+          <p className="text-sm text-[var(--color-danger)]" role="alert">
+            {error}
+          </p>
+        ) : null}
         <Button type="submit" className="w-full" disabled={pending}>
           {t('resendSubmit')}
         </Button>

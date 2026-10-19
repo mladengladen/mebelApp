@@ -1,6 +1,8 @@
 using FluentValidation;
 using Mebel.Application.Common.Options;
 using Mebel.Application.Features.Addresses;
+using Mebel.Application.Common.Interfaces;
+using Mebel.Application.Common.Security;
 using Mebel.Application.Features.Auth;
 using Mebel.Application.Features.Profile;
 using Microsoft.Extensions.Configuration;
@@ -13,6 +15,8 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddValidatorsFromAssembly(typeof(ServiceCollectionExtensions).Assembly);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IAuthAttemptGate, AuthAttemptGate>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IProfileService, ProfileService>();
         services.AddScoped<IAddressService, AddressService>();

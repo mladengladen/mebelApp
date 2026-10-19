@@ -69,25 +69,50 @@ try
     builder.Services.AddRateLimiter(options =>
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-        options.AddFixedWindowLimiter("login", o =>
+        options.OnRejected = async (context, token) =>
         {
-            o.PermitLimit = rateLimits.LoginPerMinute;
-            o.Window = TimeSpan.FromMinutes(1);
-            o.QueueLimit = 0;
-        });
-        options.AddFixedWindowLimiter("forgot", o =>
-        {
-            o.PermitLimit = rateLimits.ForgotPasswordPerMinute;
-            o.Window = TimeSpan.FromMinutes(1);
-            o.QueueLimit = 0;
-        });
-        options.AddFixedWindowLimiter("resend", o =>
-        {
-            o.PermitLimit = rateLimits.ResendVerificationPerMinute;
-            o.Window = TimeSpan.FromMinutes(1);
-            o.QueueLimit = 0;
-        });
+            context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            context.HttpContext.Response.ContentType = "application/json";
+            await context.HttpContext.Response.WriteAsync(
+                """{"code":"RateLimited","message":"Too many requests. Please wait and try again.","params":null}""",
+                token);
+        };
+
+        // Partition by client IP so limits are enforced per caller (not a no-op partition).
+        options.AddPolicy("login", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientKey(httpContext),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = rateLimits.LoginPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+        options.AddPolicy("forgot", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientKey(httpContext),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = rateLimits.ForgotPasswordPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+        options.AddPolicy("resend", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientKey(httpContext),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = rateLimits.ResendVerificationPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
     });
+
+    static string GetClientKey(HttpContext httpContext)
+        => httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     var appOptions = builder.Configuration.GetSection(AppOptions.SectionName).Get<AppOptions>() ?? new AppOptions();
     builder.Services.AddCors(options =>

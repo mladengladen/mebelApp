@@ -5,6 +5,7 @@ using Mebel.Application.Features.Auth;
 using Mebel.Application.Features.Auth.Dtos;
 using Mebel.Domain.Entities;
 using Mebel.Domain.Enums;
+using Mebel.Application.Common.Security;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -21,10 +22,17 @@ public sealed class AuthServiceTests
     private readonly FakeJwt _jwt = new();
     private readonly FakeAuthEmail _emails = new();
     private readonly FakeTimeProvider _clock = new(DateTimeOffset.Parse("2026-10-19T12:00:00Z"));
+    private readonly AuthAttemptGate _attemptGate;
+
+    public AuthServiceTests()
+    {
+        _attemptGate = new AuthAttemptGate(_clock);
+    }
 
     private AuthService CreateSut(
         AuthLockoutOptions? lockout = null,
-        RefreshTokenOptions? refresh = null)
+        RefreshTokenOptions? refresh = null,
+        RateLimitOptions? rateLimits = null)
     {
         return new AuthService(
             _users,
@@ -34,12 +42,18 @@ public sealed class AuthServiceTests
             _tokenHasher,
             _jwt,
             _emails,
+            _attemptGate,
             _clock,
             Options.Create(new JwtOptions { SigningKey = "test-signing-key-at-least-32-chars!!", AccessTokenMinutes = 15, RefreshTokenDays = 14 }),
             Options.Create(lockout ?? new AuthLockoutOptions { MaxFailedAttempts = 3, LockoutMinutes = 15 }),
             Options.Create(refresh ?? new RefreshTokenOptions { ReuseGraceSeconds = 30 }),
             Options.Create(new TokenLifetimeOptions { EmailVerificationHours = 24, PasswordResetHours = 2 }),
             Options.Create(new LocalizationOptions()),
+            Options.Create(rateLimits ?? new RateLimitOptions
+            {
+                ResendVerificationPerEmailPerMinute = 1,
+                ForgotPasswordPerEmailPerMinute = 1
+            }),
             NullLogger<AuthService>.Instance);
     }
 
@@ -131,6 +145,36 @@ public sealed class AuthServiceTests
         }));
         Assert.Equal(AuthErrorCodes.EmailAlreadyRegistered, dup.Code);
         Assert.Equal("mix@example.com", _users.Items.Single().Email);
+    }
+
+    [Fact]
+    public async Task ResendVerification_WhenCalledRapidly_IsThrottledBeforeEmail()
+    {
+        var sut = CreateSut(rateLimits: new RateLimitOptions { ResendVerificationPerEmailPerMinute = 1 });
+        await sut.RegisterAsync(new RegisterRequest
+        {
+            FirstName = "A",
+            LastName = "B",
+            Email = "throttle@example.com",
+            Password = "Password1!"
+        });
+        Assert.Equal(1, _emails.VerificationCount);
+
+        await sut.ResendVerificationAsync("throttle@example.com");
+        Assert.Equal(2, _emails.VerificationCount);
+
+        var throttled = await Assert.ThrowsAsync<BusinessException>(() =>
+            sut.ResendVerificationAsync("throttle@example.com"));
+        Assert.Equal(AuthErrorCodes.RateLimited, throttled.Code);
+        Assert.Equal(429, throttled.StatusCode);
+        Assert.Equal(2, _emails.VerificationCount);
+
+        // Still throttled a few seconds later within the same minute window.
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        var still = await Assert.ThrowsAsync<BusinessException>(() =>
+            sut.ResendVerificationAsync("Throttle@Example.com"));
+        Assert.Equal(AuthErrorCodes.RateLimited, still.Code);
+        Assert.Equal(2, _emails.VerificationCount);
     }
 
     private User SeedVerifiedUser(string email, string password)
@@ -230,8 +274,10 @@ public sealed class AuthServiceTests
 
     private sealed class FakeAuthEmail : IAuthEmailSender
     {
-        public void SendEmailVerification(string toEmail, string firstName, string rawToken, string language) { }
-        public void SendPasswordReset(string toEmail, string firstName, string rawToken, string language) { }
+        public int VerificationCount { get; private set; }
+        public int ResetCount { get; private set; }
+        public void SendEmailVerification(string toEmail, string firstName, string rawToken, string language) => VerificationCount++;
+        public void SendPasswordReset(string toEmail, string firstName, string rawToken, string language) => ResetCount++;
     }
 
     private sealed class FakeTimeProvider : TimeProvider

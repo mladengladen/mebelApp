@@ -20,12 +20,14 @@ public sealed class AuthService : IAuthService
     private readonly ITokenHasher _tokenHasher;
     private readonly IJwtTokenService _jwt;
     private readonly IAuthEmailSender _emails;
+    private readonly IAuthAttemptGate _attemptGate;
     private readonly TimeProvider _clock;
     private readonly JwtOptions _jwtOptions;
     private readonly AuthLockoutOptions _lockout;
     private readonly RefreshTokenOptions _refreshOptions;
     private readonly TokenLifetimeOptions _tokenLifetime;
     private readonly LocalizationOptions _localization;
+    private readonly RateLimitOptions _rateLimits;
     private readonly ILogger<AuthService> _logger;
 
     public AuthService(
@@ -36,12 +38,14 @@ public sealed class AuthService : IAuthService
         ITokenHasher tokenHasher,
         IJwtTokenService jwt,
         IAuthEmailSender emails,
+        IAuthAttemptGate attemptGate,
         TimeProvider clock,
         IOptions<JwtOptions> jwtOptions,
         IOptions<AuthLockoutOptions> lockout,
         IOptions<RefreshTokenOptions> refreshOptions,
         IOptions<TokenLifetimeOptions> tokenLifetime,
         IOptions<LocalizationOptions> localization,
+        IOptions<RateLimitOptions> rateLimits,
         ILogger<AuthService> logger)
     {
         _users = users;
@@ -51,12 +55,14 @@ public sealed class AuthService : IAuthService
         _tokenHasher = tokenHasher;
         _jwt = jwt;
         _emails = emails;
+        _attemptGate = attemptGate;
         _clock = clock;
         _jwtOptions = jwtOptions.Value;
         _lockout = lockout.Value;
         _refreshOptions = refreshOptions.Value;
         _tokenLifetime = tokenLifetime.Value;
         _localization = localization.Value;
+        _rateLimits = rateLimits.Value;
         _logger = logger;
     }
 
@@ -111,6 +117,19 @@ public sealed class AuthService : IAuthService
     public async Task ResendVerificationAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalized = EmailNormalizer.Normalize(email);
+
+        // Per-email gate before any token work or Hangfire enqueue.
+        if (!_attemptGate.TryAcquire(
+                $"resend:{normalized}",
+                _rateLimits.ResendVerificationPerEmailPerMinute,
+                TimeSpan.FromMinutes(1)))
+        {
+            throw new BusinessException(
+                AuthErrorCodes.RateLimited,
+                "Too many verification emails. Please wait before trying again.",
+                429);
+        }
+
         var user = await _users.GetByEmailForUpdateAsync(normalized, cancellationToken);
         if (user is null || user.IsDeleted || !user.IsActive || user.EmailVerified)
         {
@@ -232,6 +251,18 @@ public sealed class AuthService : IAuthService
     public async Task ForgotPasswordAsync(string email, CancellationToken cancellationToken = default)
     {
         var normalized = EmailNormalizer.Normalize(email);
+
+        if (!_attemptGate.TryAcquire(
+                $"forgot:{normalized}",
+                _rateLimits.ForgotPasswordPerEmailPerMinute,
+                TimeSpan.FromMinutes(1)))
+        {
+            throw new BusinessException(
+                AuthErrorCodes.RateLimited,
+                "Too many password reset requests. Please wait before trying again.",
+                429);
+        }
+
         var user = await _users.GetByEmailForUpdateAsync(normalized, cancellationToken);
         if (user is null || user.IsDeleted || !user.IsActive)
         {

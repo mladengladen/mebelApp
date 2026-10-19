@@ -13,4 +13,5 @@ public static class AuthErrorCodes
     public const string CsrfHeaderMissing = "CsrfHeaderMissing";
     public const string ValidationFailed = "ValidationFailed";
     public const string Unauthorized = "Unauthorized";
+    public const string RateLimited = "RateLimited";
 }
