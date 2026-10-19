@@ -2,8 +2,10 @@ import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../../components/ui/Button'
 import { Input } from '../../../../components/ui/Input'
+import { PhoneInput } from '../../../../components/ui/PhoneInput'
 import { useAuth } from '../../../../lib/auth/AuthContext'
 import { Spinner } from '../../../../components/ui/Spinner'
+import { DEFAULT_DIAL_CODE, isLikelyE164, splitPhone } from '../../../../lib/phone/countryDialCodes'
 
 type Address = {
   id: number
@@ -27,7 +29,8 @@ export function ProfilePage() {
   const { authFetch, user, logout } = useAuth()
   const [firstName, setFirstName] = useState(user?.firstName ?? '')
   const [lastName, setLastName] = useState(user?.lastName ?? '')
-  const [phone, setPhone] = useState('')
+  const [phoneDial, setPhoneDial] = useState(DEFAULT_DIAL_CODE)
+  const [phoneNational, setPhoneNational] = useState('')
   const [language, setLanguage] = useState(user?.preferredLanguage ?? 'en')
   const [addresses, setAddresses] = useState<Address[]>([])
   const [settlements, setSettlements] = useState<Settlement[]>([])
@@ -73,7 +76,9 @@ export function ProfilePage() {
         const p = await profileRes.json()
         setFirstName(p.firstName)
         setLastName(p.lastName)
-        setPhone(p.phone ?? '')
+        const split = splitPhone(p.phone ?? '')
+        setPhoneDial(split.dial)
+        setPhoneNational(split.national)
         setLanguage(p.preferredLanguage)
       }
       if (addrRes.ok) setAddresses(await addrRes.json())
@@ -88,12 +93,22 @@ export function ProfilePage() {
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault()
+    if (phoneNational.trim() && !isLikelyE164(phoneDial, phoneNational)) {
+      showToast('error', t('errors.InvalidPhone'))
+      return
+    }
     setProfileSaving(true)
     setProfileJustSaved(false)
     const res = await authFetch('/api/profile', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ firstName, lastName, phone: phone || null, preferredLanguage: language }),
+      body: JSON.stringify({
+        firstName,
+        lastName,
+        phone: phoneNational.trim() ? phoneNational : null,
+        phoneCountryPrefix: phoneDial,
+        preferredLanguage: language,
+      }),
     })
     setProfileSaving(false)
     if (res.ok) {
@@ -102,7 +117,11 @@ export function ProfilePage() {
       if (savedTimer.current) window.clearTimeout(savedTimer.current)
       savedTimer.current = window.setTimeout(() => setProfileJustSaved(false), 2000)
     } else {
-      showToast('error', t('errors.generic'))
+      const err = await res.json().catch(() => ({}))
+      showToast(
+        'error',
+        err.code === 'InvalidPhone' ? t('errors.InvalidPhone') : t('errors.generic'),
+      )
     }
   }
 
@@ -213,10 +232,15 @@ export function ProfilePage() {
           <span>{t('lastName')}</span>
           <Input value={lastName} onChange={(e) => setLastName(e.target.value)} required />
         </label>
-        <label className="block space-y-1 text-sm">
+        <div className="space-y-1 text-sm">
           <span>{t('phone')}</span>
-          <Input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" />
-        </label>
+          <PhoneInput
+            dial={phoneDial}
+            national={phoneNational}
+            onDialChange={setPhoneDial}
+            onNationalChange={setPhoneNational}
+          />
+        </div>
         <label className="block space-y-1 text-sm">
           <span>{t('language')}</span>
           <select

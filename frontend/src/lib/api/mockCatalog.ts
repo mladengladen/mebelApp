@@ -281,6 +281,7 @@ export function tryMockApi(input: string, init: RequestInit = {}): Response | nu
       sellerCompanyName: 'Mebel',
       sellerTaxNumber: '',
       sellerAddress: 'Skopje',
+      allowStorePickup: true,
     })
   }
 

@@ -29,7 +29,8 @@ public sealed class SettingsSeeder
             [SettingKeys.SellerAddress] = "Skopje, North Macedonia",
             [SettingKeys.StoreAddress] = "Ul. Partizanski Odredi 1, Skopje",
             [SettingKeys.ContactEmail] = "contact@mebel.local",
-            [SettingKeys.ContactPhone] = "+38970123456"
+            [SettingKeys.ContactPhone] = "+38970123456",
+            [SettingKeys.AllowStorePickup] = "true",
         };
 
         var existing = await _db.Settings.Select(s => s.Key).ToListAsync(cancellationToken);

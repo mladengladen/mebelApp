@@ -17,4 +17,5 @@ public static class OrderErrorCodes
     public const string PaymentNotFound = "PaymentNotFound";
     public const string PaymentAlreadyFinalized = "PaymentAlreadyFinalized";
     public const string MockPaymentDisabled = "MockPaymentDisabled";
+    public const string StorePickupDisabled = "StorePickupDisabled";
 }

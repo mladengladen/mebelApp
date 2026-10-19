@@ -10,4 +10,5 @@ public sealed record PublicSettingsResponse(
     string ContactPhone,
     string SellerCompanyName,
     string SellerTaxNumber,
-    string SellerAddress);
+    string SellerAddress,
+    bool AllowStorePickup);

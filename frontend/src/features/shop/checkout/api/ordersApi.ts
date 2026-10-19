@@ -17,7 +17,6 @@ export type PlaceOrderRequest = {
   buildingNumber?: string
   blockEntrance?: string
   apartment?: string
-  additionalPhone?: string
   note?: string
   preferredLanguage?: string
 }

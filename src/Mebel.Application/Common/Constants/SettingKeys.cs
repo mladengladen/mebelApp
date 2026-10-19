@@ -18,4 +18,6 @@ public static class SettingKeys
     public const string StoreAddress = "StoreAddress";
     public const string ContactEmail = "ContactEmail";
     public const string ContactPhone = "ContactPhone";
+    /// <summary>When true/1, checkout offers store pickup; otherwise delivery only.</summary>
+    public const string AllowStorePickup = "AllowStorePickup";
 }

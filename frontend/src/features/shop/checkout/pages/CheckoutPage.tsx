@@ -3,11 +3,13 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../../components/ui/Button'
 import { Input } from '../../../../components/ui/Input'
+import { PhoneInput } from '../../../../components/ui/PhoneInput'
 import { Spinner } from '../../../../components/ui/Spinner'
 import { useAuth } from '../../../../lib/auth/AuthContext'
 import { useCart } from '../../../../lib/cart/CartContext'
 import { formatMKD } from '../../../../lib/formatMKD'
 import { apiFetch } from '../../../../lib/api/client'
+import { DEFAULT_DIAL_CODE, isLikelyE164, splitPhone } from '../../../../lib/phone/countryDialCodes'
 import { priceCart, type CartPriceResponse } from '../../cart/api/cartApi'
 import { placeOrder } from '../api/ordersApi'
 
@@ -17,7 +19,6 @@ type Address = {
   firstName?: string | null
   lastName?: string | null
   phone?: string | null
-  additionalPhone?: string | null
   settlementId: number
   street?: string | null
   streetNumber?: string | null
@@ -34,18 +35,14 @@ type ProfileDto = {
   phone?: string | null
 }
 
+type PublicSettings = {
+  allowStorePickup?: boolean
+}
+
 const DELIVERY = 2
 const PICKUP = 1
 const CARD = 1
 const COD = 2
-
-function nationalPhone(raw: string | null | undefined): string {
-  if (!raw) return ''
-  const digits = raw.replace(/\D/g, '')
-  if (digits.startsWith('389') && digits.length > 3) return digits.slice(3)
-  if (digits.startsWith('0')) return digits.slice(1)
-  return digits
-}
 
 function pickText(...values: Array<string | null | undefined>): string {
   for (const v of values) {
@@ -64,10 +61,10 @@ export function CheckoutPage() {
 
   const [gateDone, setGateDone] = useState(false)
   const [settlements, setSettlements] = useState<Settlement[]>([])
+  const [allowStorePickup, setAllowStorePickup] = useState(true)
   const [summary, setSummary] = useState<CartPriceResponse | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // Stay false until guest gate is ready or authenticated prefill finishes.
   const [checkoutReady, setCheckoutReady] = useState(false)
   const idemKey = useMemo(() => {
     const existing = sessionStorage.getItem('mebel_checkout_idem')
@@ -81,8 +78,8 @@ export function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState(COD)
   const [terms, setTerms] = useState(false)
   const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
-  const [additionalPhone, setAdditionalPhone] = useState('')
+  const [phoneDial, setPhoneDial] = useState(DEFAULT_DIAL_CODE)
+  const [phoneNational, setPhoneNational] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [settlementId, setSettlementId] = useState(0)
@@ -94,8 +91,17 @@ export function CheckoutPage() {
 
   useEffect(() => {
     void (async () => {
-      const res = await apiFetch('/api/settlements')
-      if (res.ok) setSettlements((await res.json()) as Settlement[])
+      const [settRes, settingsRes] = await Promise.all([
+        apiFetch('/api/settlements'),
+        apiFetch('/api/public-settings'),
+      ])
+      if (settRes.ok) setSettlements((await settRes.json()) as Settlement[])
+      if (settingsRes.ok) {
+        const s = (await settingsRes.json()) as PublicSettings
+        const allowed = s.allowStorePickup !== false
+        setAllowStorePickup(allowed)
+        if (!allowed) setDeliveryMethod(DELIVERY)
+      }
     })()
   }, [])
 
@@ -104,10 +110,9 @@ export function CheckoutPage() {
     if (bootstrapping) return
 
     if (!user) {
-      // Guest: start empty; do not invent delivery method or touch profile.
       setEmail('')
-      setPhone('')
-      setAdditionalPhone('')
+      setPhoneDial(DEFAULT_DIAL_CODE)
+      setPhoneNational('')
       setFirstName('')
       setLastName('')
       setSettlementId(0)
@@ -133,12 +138,10 @@ export function CheckoutPage() {
         ])
         if (cancelled) return
 
-        // Baseline from JWT user, then enrich from profile + default address.
         let nextEmail = user.email
         let nextFirst = pickText(user.firstName)
         let nextLast = pickText(user.lastName)
-        let nextPhone = ''
-        let nextAdditional = ''
+        let nextPhoneRaw = ''
         let nextSettlement = 0
         let nextStreet = ''
         let nextStreetNumber = ''
@@ -151,7 +154,7 @@ export function CheckoutPage() {
           nextEmail = pickText(p.email, nextEmail)
           nextFirst = pickText(p.firstName, nextFirst)
           nextLast = pickText(p.lastName, nextLast)
-          nextPhone = pickText(nationalPhone(p.phone), nextPhone)
+          nextPhoneRaw = pickText(p.phone, nextPhoneRaw)
         }
 
         if (addrRes.ok) {
@@ -160,8 +163,7 @@ export function CheckoutPage() {
           if (def) {
             nextFirst = pickText(def.firstName, nextFirst)
             nextLast = pickText(def.lastName, nextLast)
-            nextPhone = pickText(nationalPhone(def.phone), nextPhone)
-            nextAdditional = pickText(nationalPhone(def.additionalPhone), nextAdditional)
+            nextPhoneRaw = pickText(def.phone, nextPhoneRaw)
             nextSettlement = def.settlementId || nextSettlement
             nextStreet = pickText(def.street, nextStreet)
             nextStreetNumber = pickText(def.streetNumber, nextStreetNumber)
@@ -172,11 +174,12 @@ export function CheckoutPage() {
         }
 
         if (cancelled) return
+        const split = splitPhone(nextPhoneRaw)
         setEmail(nextEmail)
         setFirstName(nextFirst)
         setLastName(nextLast)
-        setPhone(nextPhone)
-        setAdditionalPhone(nextAdditional)
+        setPhoneDial(split.dial)
+        setPhoneNational(split.national)
         setSettlementId(nextSettlement)
         setStreet(nextStreet)
         setStreetNumber(nextStreetNumber)
@@ -192,6 +195,12 @@ export function CheckoutPage() {
       cancelled = true
     }
   }, [user, bootstrapping, authFetch])
+
+  useEffect(() => {
+    if (!allowStorePickup && deliveryMethod === PICKUP) {
+      setDeliveryMethod(DELIVERY)
+    }
+  }, [allowStorePickup, deliveryMethod])
 
   useEffect(() => {
     if (items.length === 0) return
@@ -232,11 +241,7 @@ export function CheckoutPage() {
         <div className="space-y-4">
           <h1 className="text-2xl font-semibold">{t('checkout:guestContinue')}</h1>
           <p className="text-sm text-[var(--color-text-muted)]">{t('checkout:guestHint')}</p>
-          <Button
-            type="button"
-            className="w-full"
-            onClick={() => setGateDone(true)}
-          >
+          <Button type="button" className="w-full" onClick={() => setGateDone(true)}>
             {t('checkout:continueAsGuest')}
           </Button>
         </div>
@@ -260,6 +265,12 @@ export function CheckoutPage() {
     e.preventDefault()
     setPending(true)
     setError(null)
+    if (!isLikelyE164(phoneDial, phoneNational)) {
+      setError(t('checkout:errors.InvalidPhone'))
+      setPending(false)
+      return
+    }
+    const method = allowStorePickup ? deliveryMethod : DELIVERY
     try {
       const result = await placeOrder(
         {
@@ -268,22 +279,20 @@ export function CheckoutPage() {
             quantity: i.quantity,
             displayedFinalUnitPrice: i.finalPrice,
           })),
-          deliveryMethod,
+          deliveryMethod: method,
           paymentMethod,
           termsAccepted: terms,
-          // Logged-in: omit guestEmail — server uses account email from JWT userId.
           guestEmail: user ? undefined : email,
-          phone,
-          phoneCountryPrefix: '+389',
-          additionalPhone: additionalPhone || undefined,
+          phone: phoneNational,
+          phoneCountryPrefix: phoneDial,
           firstName,
           lastName,
-          settlementId: deliveryMethod === DELIVERY ? settlementId : null,
-          street: deliveryMethod === DELIVERY ? street : undefined,
-          streetNumber: deliveryMethod === DELIVERY ? streetNumber : undefined,
-          buildingNumber: deliveryMethod === DELIVERY ? buildingNumber : undefined,
-          blockEntrance: deliveryMethod === DELIVERY ? blockEntrance : undefined,
-          apartment: deliveryMethod === DELIVERY ? apartment : undefined,
+          settlementId: method === DELIVERY ? settlementId : null,
+          street: method === DELIVERY ? street : undefined,
+          streetNumber: method === DELIVERY ? streetNumber : undefined,
+          buildingNumber: method === DELIVERY ? buildingNumber : undefined,
+          blockEntrance: method === DELIVERY ? blockEntrance : undefined,
+          apartment: method === DELIVERY ? apartment : undefined,
           preferredLanguage: locale,
         },
         idemKey,
@@ -342,10 +351,12 @@ export function CheckoutPage() {
             <input type="radio" checked={deliveryMethod === DELIVERY} onChange={() => setDeliveryMethod(DELIVERY)} />
             {t('checkout:delivery')}
           </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="radio" checked={deliveryMethod === PICKUP} onChange={() => setDeliveryMethod(PICKUP)} />
-            {t('checkout:pickup')}
-          </label>
+          {allowStorePickup ? (
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="radio" checked={deliveryMethod === PICKUP} onChange={() => setDeliveryMethod(PICKUP)} />
+              {t('checkout:pickup')}
+            </label>
+          ) : null}
         </fieldset>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -361,37 +372,16 @@ export function CheckoutPage() {
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
             </label>
           )}
-          <label className="block space-y-1 text-sm sm:col-span-2">
+          <div className="space-y-1 text-sm sm:col-span-2">
             <span>{t('auth:phone')} *</span>
-            <div className="flex gap-2">
-              <span className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-sm">
-                +389
-              </span>
-              <Input
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                inputMode="tel"
-                autoComplete="tel-national"
-                className="flex-1"
-              />
-            </div>
-          </label>
-          <label className="block space-y-1 text-sm sm:col-span-2">
-            <span>{t('checkout:additionalPhone')}</span>
-            <div className="flex gap-2">
-              <span className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-sm">
-                +389
-              </span>
-              <Input
-                value={additionalPhone}
-                onChange={(e) => setAdditionalPhone(e.target.value)}
-                inputMode="tel"
-                autoComplete="tel-national"
-                className="flex-1"
-              />
-            </div>
-          </label>
+            <PhoneInput
+              dial={phoneDial}
+              national={phoneNational}
+              onDialChange={setPhoneDial}
+              onNationalChange={setPhoneNational}
+              required
+            />
+          </div>
           <label className="block space-y-1 text-sm">
             <span>{t('auth:firstName')} *</span>
             <Input required value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" />

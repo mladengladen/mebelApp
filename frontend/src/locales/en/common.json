@@ -32,6 +32,27 @@
   "consentPreferences": "Preferences",
   "consentAnalytics": "Analytics",
   "savePreferences": "Save",
-  "cookieSettings": "Cookie settings"
+  "cookieSettings": "Cookie settings",
+  "phoneCountryCode": "Country code",
+  "dialCodes": {
+    "MK": "North Macedonia (+389)",
+    "RS": "Serbia (+381)",
+    "ME": "Montenegro (+382)",
+    "XK": "Kosovo (+383)",
+    "AL": "Albania (+355)",
+    "BG": "Bulgaria (+359)",
+    "GR": "Greece (+30)",
+    "TR": "Türkiye (+90)",
+    "HR": "Croatia (+385)",
+    "BA": "Bosnia and Herzegovina (+387)",
+    "SI": "Slovenia (+386)",
+    "HU": "Hungary (+36)",
+    "AT": "Austria (+43)",
+    "DE": "Germany (+49)",
+    "IT": "Italy (+39)",
+    "FR": "France (+33)",
+    "GB": "United Kingdom (+44)",
+    "US": "United States / Canada (+1)"
+  }
 }
 

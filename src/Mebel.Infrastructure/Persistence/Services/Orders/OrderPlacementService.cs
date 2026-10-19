@@ -72,6 +72,15 @@ public sealed class OrderPlacementService : IOrderPlacementService
             throw new BusinessException(OrderErrorCodes.TermsNotAccepted, "You must accept the Terms of Sale.", 400);
         }
 
+        if (request.DeliveryMethod == DeliveryMethod.Pickup
+            && !await IsStorePickupAllowedAsync(cancellationToken))
+        {
+            throw new BusinessException(
+                OrderErrorCodes.StorePickupDisabled,
+                "Store pickup is not available.",
+                400);
+        }
+
         if (_bot.Enabled)
         {
             var ok = await _botCheck.VerifyAsync(request.BotToken ?? string.Empty, cancellationToken);
@@ -392,6 +401,25 @@ public sealed class OrderPlacementService : IOrderPlacementService
         {
             throw new BusinessException(OrderErrorCodes.TooManyOpenOrders, "Too many open orders.", 429);
         }
+    }
+
+    private async Task<bool> IsStorePickupAllowedAsync(CancellationToken cancellationToken)
+    {
+        var raw = await _db.Settings.AsNoTracking()
+            .Where(s => s.Key == SettingKeys.AllowStorePickup)
+            .Select(s => s.Value)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return true;
+        }
+
+        return raw.Trim() switch
+        {
+            "1" => true,
+            "0" => false,
+            _ => bool.TryParse(raw, out var b) ? b : true,
+        };
     }
 
     private async Task<string> NextOrderNumberAsync(DateTime utcNow, CancellationToken cancellationToken)

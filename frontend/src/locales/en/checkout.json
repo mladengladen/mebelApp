@@ -19,7 +19,6 @@
   "deliveryAtCheckout": "Delivery calculated at checkout",
   "selectSettlement": "Select -",
   "accountEmailHint": "Orders for your account use this email.",
-  "additionalPhone": "Additional phone",
   "buildingNumber": "Building number",
   "blockEntrance": "Block / entrance",
   "apartment": "Apartment",
@@ -55,6 +54,6 @@
     "SettlementNotFound": "Choose a valid settlement.",
     "AddressRequired": "Settlement is required for delivery.",
     "Unauthorized": "Your session expired. Please log in again.",
-    "InvalidEmail": "A valid email is required."
+    "StorePickupDisabled": "Store pickup is not available. Choose delivery."
   }
 }

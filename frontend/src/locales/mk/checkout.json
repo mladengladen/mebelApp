@@ -19,7 +19,6 @@
   "deliveryAtCheckout": "Доставата се пресметува при нарачка",
   "selectSettlement": "Изберете -",
   "accountEmailHint": "Нарачките за вашата сметка ја користат оваа е-пошта.",
-  "additionalPhone": "Дополнителен телефон",
   "buildingNumber": "Број на зграда",
   "blockEntrance": "Блок / влез",
   "apartment": "Стан",
@@ -55,6 +54,6 @@
     "SettlementNotFound": "Изберете валидно населено место.",
     "AddressRequired": "Населено место е задолжително за достава.",
     "Unauthorized": "Сесијата истече. Најавете се повторно.",
-    "InvalidEmail": "Потребна е валидна е-пошта."
+    "StorePickupDisabled": "Подигање од продавница не е достапно. Изберете достава."
   }
 }

@@ -1,5 +1,6 @@
 using Mebel.Application.Common.Constants;
 using Mebel.Application.Common.Exceptions;
+using Mebel.Application.Common.Helpers;
 using Mebel.Application.Common.Interfaces;
 using Mebel.Application.Common.Options;
 using Mebel.Application.Features.Profile.Dtos;
@@ -32,7 +33,21 @@ public sealed class ProfileService : IProfileService
         var user = await _users.GetByIdForUpdateAsync(userId, cancellationToken) ?? throw new NotFoundException();
         user.FirstName = request.FirstName.Trim();
         user.LastName = request.LastName.Trim();
-        user.Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+        if (string.IsNullOrWhiteSpace(request.Phone))
+        {
+            user.Phone = null;
+        }
+        else
+        {
+            var phone = PhoneNormalizer.Normalize(request.Phone, request.PhoneCountryPrefix ?? "+389");
+            if (!PhoneNormalizer.IsValidInternational(phone))
+            {
+                throw new BusinessException("InvalidPhone", "Phone number is invalid.", 400);
+            }
+
+            user.Phone = phone;
+        }
+
         var lang = request.PreferredLanguage.Trim().ToLowerInvariant();
         user.PreferredLanguage = _localization.SupportedCultures.Contains(lang, StringComparer.OrdinalIgnoreCase)
             ? lang

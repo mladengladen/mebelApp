@@ -22,7 +22,7 @@ public sealed class PublicSettingsService : IPublicSettingsService
 
     public async Task<PublicSettingsResponse> GetAsync(CancellationToken cancellationToken = default)
     {
-        return (await _cache.GetOrCreateAsync("public-settings", async entry =>
+        return (await _cache.GetOrCreateAsync("public-settings-v2", async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(_cacheOptions.PublicSettingsMinutes);
             var keys = new[]
@@ -36,7 +36,8 @@ public sealed class PublicSettingsService : IPublicSettingsService
                 SettingKeys.ContactPhone,
                 SettingKeys.SellerCompanyName,
                 SettingKeys.SellerTaxNumber,
-                SettingKeys.SellerAddress
+                SettingKeys.SellerAddress,
+                SettingKeys.AllowStorePickup,
             };
             var rows = await _db.Settings.AsNoTracking()
                 .Where(s => keys.Contains(s.Key))
@@ -52,10 +53,26 @@ public sealed class PublicSettingsService : IPublicSettingsService
                 Get(rows, SettingKeys.ContactPhone),
                 Get(rows, SettingKeys.SellerCompanyName),
                 Get(rows, SettingKeys.SellerTaxNumber),
-                Get(rows, SettingKeys.SellerAddress));
+                Get(rows, SettingKeys.SellerAddress),
+                ParseBool(rows, SettingKeys.AllowStorePickup, defaultValue: true));
         }))!;
     }
 
     private static string Get(IReadOnlyDictionary<string, string> rows, string key)
         => rows.TryGetValue(key, out var value) ? value : string.Empty;
+
+    private static bool ParseBool(IReadOnlyDictionary<string, string> rows, string key, bool defaultValue)
+    {
+        if (!rows.TryGetValue(key, out var value) || string.IsNullOrWhiteSpace(value))
+        {
+            return defaultValue;
+        }
+
+        return value.Trim() switch
+        {
+            "1" => true,
+            "0" => false,
+            _ => bool.TryParse(value, out var b) ? b : defaultValue,
+        };
+    }
 }

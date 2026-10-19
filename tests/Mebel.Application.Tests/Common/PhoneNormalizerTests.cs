@@ -14,10 +14,20 @@ public sealed class PhoneNormalizerTests
         Assert.Equal(expected, PhoneNormalizer.Normalize(input));
     }
 
+    [Theory]
+    [InlineData("641234567", "+381", "+381641234567")]
+    [InlineData("+4915123456789", "+49", "+4915123456789")]
+    [InlineData("015123456789", "+49", "+4915123456789")]
+    public void Normalize_OtherCountryPrefixes(string input, string prefix, string expected)
+    {
+        Assert.Equal(expected, PhoneNormalizer.Normalize(input, prefix));
+    }
+
     [Fact]
     public void IsValidInternational_RejectsShort()
     {
         Assert.False(PhoneNormalizer.IsValidInternational("+3891"));
         Assert.True(PhoneNormalizer.IsValidInternational("+38970123456"));
+        Assert.True(PhoneNormalizer.IsValidInternational("+4915123456789"));
     }
 }
