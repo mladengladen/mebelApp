@@ -6,19 +6,23 @@ import enAuth from '../locales/en/auth.json'
 import mkAuth from '../locales/mk/auth.json'
 import enCatalog from '../locales/en/catalog.json'
 import mkCatalog from '../locales/mk/catalog.json'
+import enCheckout from '../locales/en/checkout.json'
+import mkCheckout from '../locales/mk/checkout.json'
+import enLegal from '../locales/en/legal.json'
+import mkLegal from '../locales/mk/legal.json'
 
 const supported = (import.meta.env.VITE_SUPPORTED_LANGUAGES ?? 'en,mk').split(',')
 const fallback = import.meta.env.VITE_DEFAULT_LANGUAGE ?? 'en'
 
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { common: enCommon, auth: enAuth, catalog: enCatalog },
-    mk: { common: mkCommon, auth: mkAuth, catalog: mkCatalog },
+    en: { common: enCommon, auth: enAuth, catalog: enCatalog, checkout: enCheckout, legal: enLegal },
+    mk: { common: mkCommon, auth: mkAuth, catalog: mkCatalog, checkout: mkCheckout, legal: mkLegal },
   },
   lng: localStorage.getItem('mebel_lang') ?? fallback,
   fallbackLng: fallback,
   supportedLngs: supported,
-  ns: ['common', 'auth', 'catalog'],
+  ns: ['common', 'auth', 'catalog', 'checkout', 'legal'],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
 })

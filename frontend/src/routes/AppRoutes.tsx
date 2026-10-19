@@ -11,6 +11,10 @@ import { ResendVerificationPage } from '../features/shop/auth/pages/ResendVerifi
 import { ProfilePage } from '../features/shop/profile/pages/ProfilePage'
 import { CatalogPage } from '../features/shop/catalog/CatalogPage'
 import { ArticleDetailsPage } from '../features/shop/article/ArticleDetailsPage'
+import { CheckoutPage } from '../features/shop/checkout/pages/CheckoutPage'
+import { CheckoutConfirmationPage } from '../features/shop/checkout/pages/CheckoutConfirmationPage'
+import { MockPaymentPage } from '../features/shop/checkout/pages/MockPaymentPage'
+import { LegalPage } from '../features/shop/legal/LegalPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -21,13 +25,16 @@ export function AppRoutes() {
         <Route path="articles" element={<CatalogPage />} />
         <Route path="articles/:slug" element={<ArticleDetailsPage />} />
         <Route path="orders" element={<PlaceholderPage titleKey="myOrders" />} />
+        <Route path="checkout" element={<CheckoutPage />} />
+        <Route path="checkout/confirmation" element={<CheckoutConfirmationPage />} />
+        <Route path="payments/mock" element={<MockPaymentPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="verify-email" element={<VerifyEmailPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="resend-verification" element={<ResendVerificationPage />} />
-        <Route path="legal/:page" element={<PlaceholderPage titleKey="placeholderPage" />} />
+        <Route path="legal/:page" element={<LegalPage />} />
         <Route element={<RequireAuth />}>
           <Route path="profile" element={<ProfilePage />} />
         </Route>

@@ -21,5 +21,17 @@
   "placeholderPage": "Coming in a later phase.",
   "profile": "Profile",
   "logout": "Log out",
-  "register": "Register"
+  "register": "Register",
+  "loading": "Loading…",
+  "cookieBanner": "We use cookies for essential shop features. You can accept all, reject non-essential, or manage preferences.",
+  "acceptAll": "Accept all",
+  "rejectNonEssential": "Reject non-essential",
+  "managePreferences": "Manage preferences",
+  "cookiePreferences": "Cookie preferences",
+  "consentNecessary": "Strictly necessary",
+  "consentPreferences": "Preferences",
+  "consentAnalytics": "Analytics",
+  "savePreferences": "Save",
+  "cookieSettings": "Cookie settings"
 }
+

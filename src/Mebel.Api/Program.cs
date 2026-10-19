@@ -109,6 +109,16 @@ try
                     QueueLimit = 0,
                     AutoReplenishment = true
                 }));
+        options.AddPolicy("order", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientKey(httpContext),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = rateLimits.OrderPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
     });
 
     static string GetClientKey(HttpContext httpContext)

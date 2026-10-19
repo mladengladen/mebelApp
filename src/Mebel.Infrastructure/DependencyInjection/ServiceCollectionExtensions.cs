@@ -16,6 +16,12 @@ using Mebel.Application.Features.Catalog;
 using Mebel.Application.Features.Pricing;
 using Mebel.Infrastructure.Persistence.Services;
 using Mebel.Infrastructure.Persistence.Services.Catalog;
+using Mebel.Infrastructure.Persistence.Services.Cart;
+using Mebel.Infrastructure.Persistence.Services.Orders;
+using Mebel.Infrastructure.Persistence.Services.GuestSessions;
+using Mebel.Application.Features.Cart;
+using Mebel.Application.Features.Orders;
+using Mebel.Application.Features.GuestSessions;
 using Mebel.Infrastructure.Auth;
 using Mebel.Infrastructure.Persistence.Repositories;
 using Mebel.Infrastructure.Translation;
@@ -70,6 +76,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEmailQueue, HangfireEmailQueue>();
         services.AddScoped<SendEmailJob>();
         services.AddScoped<CleanupJob>();
+        services.AddScoped<PaymentTimeoutJob>();
         services.AddScoped<IPaymentService, MockPaymentService>();
         services.AddScoped<IBotCheck, NoOpBotCheck>();
         services.AddScoped<IFileStorage, LocalFileStorage>();
@@ -80,6 +87,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISettlementsQueryService, SettlementsQueryService>();
         services.AddScoped<IPricingService, PricingService>();
         services.AddScoped<ICatalogService, CatalogService>();
+        services.AddScoped<ICartService, CartService>();
+        services.AddScoped<IGuestSessionService, GuestSessionService>();
+        services.AddScoped<IOrderPlacementService, OrderPlacementService>();
+        services.AddScoped<IPaymentCompletionService, PaymentCompletionService>();
+        services.AddScoped<IOrderEmailSender, OrderEmailSender>();
         services.AddScoped<DatabaseSeeder>();
 
         return services;
@@ -93,5 +105,9 @@ public static class ServiceCollectionExtensions
             "cleanup",
             job => job.ExecuteAsync(CancellationToken.None),
             cleanup.Cron);
+        RecurringJob.AddOrUpdate<PaymentTimeoutJob>(
+            "payment-timeout",
+            job => job.ExecuteAsync(CancellationToken.None),
+            "*/5 * * * *");
     }
 }

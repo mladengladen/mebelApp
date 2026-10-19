@@ -15,6 +15,13 @@ export function Footer() {
           <Link to="/legal/cookies">{t('cookies')}</Link>
           <Link to="/legal/terms">{t('terms')}</Link>
           <Link to="/legal/returns">{t('returns')}</Link>
+          <button
+            type="button"
+            className="text-left underline-offset-2 hover:underline"
+            onClick={() => window.dispatchEvent(new Event('mebel:open-cookie-settings'))}
+          >
+            {t('cookieSettings')}
+          </button>
         </nav>
       </div>
     </footer>

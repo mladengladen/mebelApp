@@ -21,5 +21,17 @@
   "placeholderPage": "Доаѓа во подоцнежна фаза.",
   "profile": "Профил",
   "logout": "Одјава",
-  "register": "Регистрација"
+  "register": "Регистрација",
+  "loading": "Се вчитува…",
+  "cookieBanner": "Користиме колачиња за основни функции. Може да прифатите сè, да одбиете несуштински или да управувате со преференции.",
+  "acceptAll": "Прифати сè",
+  "rejectNonEssential": "Одбиј несуштински",
+  "managePreferences": "Управувај",
+  "cookiePreferences": "Преференции за колачиња",
+  "consentNecessary": "Задолжителни",
+  "consentPreferences": "Преференции",
+  "consentAnalytics": "Аналитика",
+  "savePreferences": "Зачувај",
+  "cookieSettings": "Поставки за колачиња"
 }
+

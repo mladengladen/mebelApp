@@ -1,0 +1,73 @@
+import { apiFetch } from '../../../../lib/api/client'
+
+export type CartLineRequest = {
+  variantId: number
+  quantity: number
+  displayedFinalUnitPrice?: number | null
+}
+
+export type PriceDto = {
+  originalPrice: number
+  finalPrice: number
+  discountAmount: number
+  discountPercent: number | null
+  hasPromotion: boolean
+  promotionId: number | null
+}
+
+export type CartLineResponse = {
+  variantId: number
+  quantity: number
+  articleName: string
+  articleSlug: string
+  imageUrl?: string | null
+  unitPrice: PriceDto
+  lineTotal: number
+  stockState: string
+  stockLeft: number | null
+}
+
+export type CartPriceResponse = {
+  lines: CartLineResponse[]
+  subtotal: number
+  discountTotal: number
+  deliveryFee: number
+  total: number
+  vatRatePercent: number
+  vatAmount: number
+  minimumOrderAmount: number
+  meetsMinimumOrder: boolean
+}
+
+export type RemovedCartItem = {
+  variantId: number
+  articleName: string
+  reasonCode: string
+}
+
+export type CartValidateResponse = {
+  ok: boolean
+  removedItems: RemovedCartItem[]
+  cart: CartPriceResponse | null
+  errorCode: string | null
+}
+
+export async function priceCart(items: CartLineRequest[], deliveryMethod = 2): Promise<CartPriceResponse> {
+  const res = await apiFetch('/api/cart/price', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items, deliveryMethod }),
+  })
+  if (!res.ok) throw new Error('cart_price_failed')
+  return res.json()
+}
+
+export async function validateCart(items: CartLineRequest[], deliveryMethod = 2): Promise<CartValidateResponse> {
+  const res = await apiFetch('/api/cart/validate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items, deliveryMethod }),
+  })
+  if (!res.ok) throw new Error('cart_validate_failed')
+  return res.json()
+}

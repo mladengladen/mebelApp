@@ -1,17 +1,23 @@
-import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
+import { Modal } from '../ui/Modal'
+import { Spinner } from '../ui/Spinner'
 import { useCart } from '../../lib/cart/CartContext'
 import { formatMKD } from '../../lib/formatMKD'
+import { priceCart, validateCart, type RemovedCartItem } from '../../features/shop/cart/api/cartApi'
 
 export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, i18n } = useTranslation('common')
-  const { items, removeItem, setQuantity } = useCart()
+  const { t, i18n } = useTranslation(['common', 'checkout'])
+  const { items, removeItem, setQuantity, removeMany, replaceMeta } = useCart()
+  const navigate = useNavigate()
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
-  // Display-only total until Phase 4 server pricing endpoint.
-  const total = items.reduce((sum, i) => sum + i.finalPrice * i.quantity, 0)
+  const [total, setTotal] = useState(0)
+  const [loading, setLoading] = useState(false)
+  const [ordering, setOrdering] = useState(false)
+  const [removed, setRemoved] = useState<RemovedCartItem[] | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -22,21 +28,89 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
 
+  const cartKey = items.map((i) => `${i.variantId}:${i.quantity}`).join('|')
+
+  useEffect(() => {
+    if (!open || items.length === 0) {
+      setTotal(0)
+      return
+    }
+    let cancelled = false
+    setLoading(true)
+    const snapshot = items.map((i) => ({
+      variantId: i.variantId,
+      quantity: i.quantity,
+      displayedFinalUnitPrice: i.finalPrice,
+    }))
+    void (async () => {
+      try {
+        const priced = await priceCart(snapshot)
+        if (cancelled) return
+        setTotal(priced.total)
+        replaceMeta(
+          priced.lines.map((l) => ({
+            variantId: l.variantId,
+            quantity: l.quantity,
+            articleName: l.articleName,
+            articleSlug: l.articleSlug,
+            finalPrice: l.unitPrice.finalPrice,
+            imageUrl: l.imageUrl,
+          })),
+        )
+      } catch {
+        if (!cancelled) setTotal(0)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+    // cartKey captures variantId+qty only so price meta updates do not re-fetch forever.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
+  }, [open, cartKey, replaceMeta])
+
+  async function onOrder() {
+    setOrdering(true)
+    try {
+      const result = await validateCart(
+        items.map((i) => ({
+          variantId: i.variantId,
+          quantity: i.quantity,
+          displayedFinalUnitPrice: i.finalPrice,
+        })),
+      )
+      if (!result.ok && result.removedItems.length > 0) {
+        removeMany(result.removedItems.map((r) => r.variantId))
+        setRemoved(result.removedItems)
+        return
+      }
+      if (!result.ok) {
+        setRemoved([{ variantId: 0, articleName: '', reasonCode: result.errorCode ?? 'generic' }])
+        return
+      }
+      onClose()
+      navigate('/checkout')
+    } finally {
+      setOrdering(false)
+    }
+  }
+
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[var(--z-drawer)]" role="dialog" aria-modal="true" aria-label={t('cart')}>
-      <button type="button" className="absolute inset-0 bg-[var(--color-overlay)]" aria-label={t('close')} onClick={onClose} />
+    <div className="fixed inset-0 z-[var(--z-drawer)]" role="dialog" aria-modal="true" aria-label={t('common:cart')}>
+      <button type="button" className="absolute inset-0 bg-[var(--color-overlay)]" aria-label={t('common:close')} onClick={onClose} />
       <aside className="animate-drawer-in absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-[var(--color-bg-elevated)] shadow-[var(--shadow-md)]">
         <div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
-          <h2 className="text-lg font-semibold">{t('cart')}</h2>
+          <h2 className="text-lg font-semibold">{t('common:cart')}</h2>
           <Button variant="ghost" type="button" onClick={onClose}>
-            {t('close')}
+            {t('common:close')}
           </Button>
         </div>
-        <div className="flex-1 overflow-auto px-4 py-4">
+        <div className="flex-1 overflow-auto px-4 py-4" aria-live="polite">
           {items.length === 0 ? (
-            <EmptyState title={t('cartEmpty')} description={t('cartEmptyHint')} />
+            <EmptyState title={t('common:cartEmpty')} description={t('common:cartEmptyHint')} />
           ) : (
             <ul className="space-y-4">
               {items.map((item) => (
@@ -47,14 +121,20 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                     <div className="h-16 w-16 rounded-[var(--radius-md)] bg-[var(--color-surface)]" />
                   )}
                   <div className="flex-1 space-y-1">
-                    <Link to={`/articles/${item.articleSlug}`} className="font-medium" onClick={onClose}>
-                      {item.articleName}
-                    </Link>
-                    <p className="text-sm tabular-nums">{formatMKD(item.finalPrice, locale)}</p>
+                    {item.articleSlug ? (
+                      <Link to={`/articles/${item.articleSlug}`} className="font-medium" onClick={onClose}>
+                        {item.articleName ?? `#${item.variantId}`}
+                      </Link>
+                    ) : (
+                      <p className="font-medium">{item.articleName ?? `#${item.variantId}`}</p>
+                    )}
+                    <p className="text-sm tabular-nums">
+                      {item.finalPrice != null ? formatMKD(item.finalPrice, locale) : '—'}
+                    </p>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        className="min-h-9 min-w-9 rounded border border-[var(--color-border)]"
+                        className="min-h-11 min-w-11 rounded border border-[var(--color-border)]"
                         onClick={() => setQuantity(item.variantId, item.quantity - 1)}
                       >
                         −
@@ -62,13 +142,17 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                       <span className="tabular-nums">{item.quantity}</span>
                       <button
                         type="button"
-                        className="min-h-9 min-w-9 rounded border border-[var(--color-border)]"
+                        className="min-h-11 min-w-11 rounded border border-[var(--color-border)]"
                         onClick={() => setQuantity(item.variantId, item.quantity + 1)}
                       >
                         +
                       </button>
-                      <button type="button" className="ml-auto text-sm text-[var(--color-text-muted)]" onClick={() => removeItem(item.variantId)}>
-                        {t('close')}
+                      <button
+                        type="button"
+                        className="ml-auto text-sm text-[var(--color-text-muted)]"
+                        onClick={() => removeItem(item.variantId)}
+                      >
+                        {t('common:close')}
                       </button>
                     </div>
                   </div>
@@ -79,14 +163,34 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         </div>
         <div className="sticky bottom-0 border-t border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
           <div className="mb-3 flex justify-between text-sm">
-            <span>{t('total')}</span>
-            <span className="font-semibold tabular-nums">{formatMKD(total, locale)}</span>
+            <span>{t('common:total')}</span>
+            <span className="font-semibold tabular-nums">
+              {loading ? <Spinner /> : formatMKD(total, locale)}
+            </span>
           </div>
-          <Button type="button" className="w-full" disabled>
-            {t('order')}
+          <Button type="button" className="w-full" disabled={items.length === 0 || ordering || loading} onClick={() => void onOrder()}>
+            {t('common:order')}
           </Button>
         </div>
       </aside>
+
+      <Modal
+        open={removed != null}
+        title={t('checkout:removedTitle')}
+        onClose={() => setRemoved(null)}
+      >
+        <ul className="mb-4 space-y-2 text-sm">
+          {removed?.map((r) => (
+            <li key={`${r.variantId}-${r.reasonCode}`}>
+              {r.articleName ? <strong>{r.articleName}</strong> : null}{' '}
+              {t(`checkout:removeReasons.${r.reasonCode}`, { defaultValue: t('checkout:removeReasons.generic') })}
+            </li>
+          ))}
+        </ul>
+        <Button type="button" className="w-full" onClick={() => setRemoved(null)}>
+          {t('common:close')}
+        </Button>
+      </Modal>
     </div>
   )
 }
