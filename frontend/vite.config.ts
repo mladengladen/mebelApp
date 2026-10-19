@@ -15,6 +15,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Allow Cloudflare quick tunnels (and similar) for phone preview
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: 'http://localhost:5080',
