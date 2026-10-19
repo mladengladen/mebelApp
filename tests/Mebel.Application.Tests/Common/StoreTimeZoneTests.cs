@@ -20,6 +20,7 @@ public sealed class StoreTimeZoneTests
         // Europe/Skopje is UTC+2 in summer (e.g. July).
         var tz = StoreTimeZone.Resolve("Europe/Skopje");
         var utc = StoreTimeZone.StartOfLocalDayUtc(new DateOnly(2026, 7, 15), tz);
+        Assert.Equal(new DateOnly(2026, 7, 15), StoreTimeZone.ToLocalDate(utc, tz));
         Assert.Equal(new DateTime(2026, 7, 14, 22, 0, 0, DateTimeKind.Utc), utc);
     }
 }

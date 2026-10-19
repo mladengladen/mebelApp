@@ -23,8 +23,10 @@ using Mebel.Infrastructure.Persistence.Services.GuestSessions;
 using Mebel.Application.Features.Cart;
 using Mebel.Application.Features.Orders;
 using Mebel.Application.Features.Returns;
+using Mebel.Application.Features.Analytics;
 using Mebel.Application.Features.GuestSessions;
 using Mebel.Infrastructure.Persistence.Services.Returns;
+using Mebel.Infrastructure.Persistence.Services.Analytics;
 using Mebel.Infrastructure.Auth;
 using Mebel.Infrastructure.Persistence.Repositories;
 using Mebel.Infrastructure.Translation;
@@ -107,6 +109,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IReturnRequestService, ReturnRequestService>();
         services.AddScoped<IAdminReturnService, AdminReturnService>();
         services.AddScoped<IReturnEmailSender, ReturnEmailSender>();
+        services.AddScoped<IAdminAnalyticsService, AdminAnalyticsService>();
         services.AddScoped<IPaymentCompletionService, PaymentCompletionService>();
         services.AddScoped<IOrderEmailSender, OrderEmailSender>();
         services.AddScoped<DatabaseSeeder>();

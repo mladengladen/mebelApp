@@ -29,6 +29,7 @@ import { AdminPromotionsPage } from '../features/admin/pages/AdminPromotionsPage
 import { AdminPromotionEditPage } from '../features/admin/pages/AdminPromotionEditPage'
 import { AdminReturnsPage } from '../features/admin/pages/AdminReturnsPage'
 import { AdminReturnDetailPage } from '../features/admin/pages/AdminReturnDetailPage'
+import { AdminAnalysisPage } from '../features/admin/pages/AdminAnalysisPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -56,6 +57,7 @@ export function AppRoutes() {
         </Route>
         <Route element={<RequireAuth roles={['Admin']} />}>
           <Route path="admin" element={<AdminHomePage />} />
+          <Route path="admin/analysis" element={<AdminAnalysisPage />} />
           <Route path="admin/settings" element={<AdminSettingsPage />} />
           <Route path="admin/orders" element={<AdminOrdersPage />} />
           <Route path="admin/orders/:id" element={<AdminOrderDetailPage />} />

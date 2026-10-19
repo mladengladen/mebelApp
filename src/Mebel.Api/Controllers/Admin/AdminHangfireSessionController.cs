@@ -30,7 +30,8 @@ public sealed class AdminHangfireSessionController : ControllerBase
             new CookieOptions
             {
                 HttpOnly = true,
-                Secure = true,
+                // SameAsRequest: Secure on HTTPS, still settable on local HTTP.
+                Secure = Request.IsHttps,
                 SameSite = SameSiteMode.Lax,
                 Path = "/hangfire",
                 MaxAge = TimeSpan.FromMinutes(_options.DashboardCookieMinutes)

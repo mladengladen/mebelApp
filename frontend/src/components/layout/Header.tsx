@@ -4,12 +4,27 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button'
 import { Badge } from '../ui/Badge'
 import { useAuth } from '../../lib/auth/AuthContext'
+import { openHangfireDashboard } from '../../features/admin/api/adminAnalyticsApi'
 
 export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCart: () => void }) {
   const { t, i18n } = useTranslation(['common', 'admin'])
-  const { user, logout, bootstrapping } = useAuth()
+  const { user, logout, bootstrapping, authFetch } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [jobsBusy, setJobsBusy] = useState(false)
   const isAdmin = user?.role === 'Admin'
+
+  async function onOpenJobs() {
+    if (jobsBusy) return
+    setJobsBusy(true)
+    try {
+      await openHangfireDashboard(authFetch)
+    } catch {
+      /* home page surfaces Hangfire errors; header is best-effort */
+    } finally {
+      setJobsBusy(false)
+      setMenuOpen(false)
+    }
+  }
 
   return (
     <header className="sticky top-0 z-[var(--z-header)] border-b border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-bg-elevated)_92%,transparent)] backdrop-blur-md">
@@ -45,6 +60,12 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
                     {t('admin:adminHome')}
                   </Link>
                   <Link
+                    to="/admin/analysis"
+                    className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
+                  >
+                    {t('admin:analysisNav')}
+                  </Link>
+                  <Link
                     to="/admin/orders"
                     className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
                   >
@@ -68,6 +89,14 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
                   >
                     {t('admin:promotionsNav')}
                   </Link>
+                  <button
+                    type="button"
+                    className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)] disabled:opacity-60"
+                    disabled={jobsBusy}
+                    onClick={() => void onOpenJobs()}
+                  >
+                    {t('admin:jobsNav')}
+                  </button>
                   <Link
                     to="/admin/settings"
                     className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
@@ -134,6 +163,9 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
                   <Link to="/admin" onClick={() => setMenuOpen(false)}>
                     {t('admin:adminHome')}
                   </Link>
+                  <Link to="/admin/analysis" onClick={() => setMenuOpen(false)}>
+                    {t('admin:analysisNav')}
+                  </Link>
                   <Link to="/admin/orders" onClick={() => setMenuOpen(false)}>
                     {t('admin:ordersNav')}
                   </Link>
@@ -152,6 +184,9 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
                   <Link to="/admin/categories" onClick={() => setMenuOpen(false)}>
                     {t('admin:categoriesNav')}
                   </Link>
+                  <button type="button" disabled={jobsBusy} onClick={() => void onOpenJobs()}>
+                    {t('admin:jobsNav')}
+                  </button>
                   <Link to="/admin/settings" onClick={() => setMenuOpen(false)}>
                     {t('admin:settings')}
                   </Link>
