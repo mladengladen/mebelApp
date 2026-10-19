@@ -21,6 +21,12 @@ import { AdminHomePage } from '../features/admin/pages/AdminHomePage'
 import { AdminSettingsPage } from '../features/admin/pages/AdminSettingsPage'
 import { AdminOrdersPage } from '../features/admin/pages/AdminOrdersPage'
 import { AdminOrderDetailPage } from '../features/admin/pages/AdminOrderDetailPage'
+import { AdminColorsPage, AdminSizesPage, AdminAnglesPage } from '../features/admin/pages/AdminOptionsPage'
+import { AdminCategoriesPage } from '../features/admin/pages/AdminCategoriesPage'
+import { AdminArticlesPage } from '../features/admin/pages/AdminArticlesPage'
+import { AdminArticleEditPage } from '../features/admin/pages/AdminArticleEditPage'
+import { AdminPromotionsPage } from '../features/admin/pages/AdminPromotionsPage'
+import { AdminPromotionEditPage } from '../features/admin/pages/AdminPromotionEditPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -51,6 +57,14 @@ export function AppRoutes() {
           <Route path="admin/settings" element={<AdminSettingsPage />} />
           <Route path="admin/orders" element={<AdminOrdersPage />} />
           <Route path="admin/orders/:id" element={<AdminOrderDetailPage />} />
+          <Route path="admin/colors" element={<AdminColorsPage />} />
+          <Route path="admin/sizes" element={<AdminSizesPage />} />
+          <Route path="admin/angles" element={<AdminAnglesPage />} />
+          <Route path="admin/categories" element={<AdminCategoriesPage />} />
+          <Route path="admin/articles" element={<AdminArticlesPage />} />
+          <Route path="admin/articles/:id" element={<AdminArticleEditPage />} />
+          <Route path="admin/promotions" element={<AdminPromotionsPage />} />
+          <Route path="admin/promotions/:id" element={<AdminPromotionEditPage />} />
         </Route>
       </Route>
     </Routes>

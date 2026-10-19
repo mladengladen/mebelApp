@@ -124,6 +124,16 @@ try
                     QueueLimit = 0,
                     AutoReplenishment = true
                 }));
+        options.AddPolicy("translate", httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                GetClientKey(httpContext),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = rateLimits.TranslatePerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
     });
 
     static string GetClientKey(HttpContext httpContext)
