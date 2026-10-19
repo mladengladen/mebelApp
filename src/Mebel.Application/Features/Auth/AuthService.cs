@@ -97,16 +97,38 @@ public sealed class AuthService : IAuthService
 
     public async Task VerifyEmailAsync(string rawToken, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(rawToken))
+        {
+            throw new BusinessException(AuthErrorCodes.InvalidOrExpiredToken, "The verification link is invalid or has expired.");
+        }
+
         var now = _clock.GetUtcNow().UtcDateTime;
-        var hash = _tokenHasher.Hash(rawToken);
+        var hash = _tokenHasher.Hash(rawToken.Trim());
         var token = await _tokens.FindByHashForUpdateAsync(hash, UserTokenType.EmailVerify, cancellationToken);
-        if (token is null || token.UsedAt is not null || token.ExpiresAt <= now)
+        if (token is null)
         {
             throw new BusinessException(AuthErrorCodes.InvalidOrExpiredToken, "The verification link is invalid or has expired.");
         }
 
         var user = await _users.GetByIdForUpdateAsync(token.UserId, cancellationToken)
             ?? throw new BusinessException(AuthErrorCodes.InvalidOrExpiredToken, "The verification link is invalid or has expired.");
+
+        // Idempotent: second click / React StrictMode double-mount should still succeed once verified.
+        if (user.EmailVerified)
+        {
+            if (token.UsedAt is null)
+            {
+                token.UsedAt = now;
+                await _uow.SaveChangesAsync(cancellationToken);
+            }
+
+            return;
+        }
+
+        if (token.UsedAt is not null || token.ExpiresAt <= now)
+        {
+            throw new BusinessException(AuthErrorCodes.InvalidOrExpiredToken, "The verification link is invalid or has expired.");
+        }
 
         token.UsedAt = now;
         user.EmailVerified = true;

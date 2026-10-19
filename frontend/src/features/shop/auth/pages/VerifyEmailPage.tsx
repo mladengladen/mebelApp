@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiFetch } from '../../../../lib/api/client'
@@ -8,13 +8,31 @@ export function VerifyEmailPage() {
   const { t } = useTranslation('auth')
   const [params] = useSearchParams()
   const [status, setStatus] = useState<'pending' | 'ok' | 'error'>('pending')
+  const ran = useRef(false)
 
   useEffect(() => {
+    // Prefer result from GET /api/auth/verify-email redirect (email link path).
+    const result = params.get('status')
+    if (result === 'ok') {
+      setStatus('ok')
+      return
+    }
+    if (result === 'error') {
+      setStatus('error')
+      return
+    }
+
+    // Legacy / fallback: SPA POST with ?token=
     const token = params.get('token')
     if (!token) {
       setStatus('error')
       return
     }
+
+    // Guard StrictMode double-invoke (backend is also idempotent after first success).
+    if (ran.current) return
+    ran.current = true
+
     void (async () => {
       const res = await apiFetch('/api/auth/verify-email', {
         method: 'POST',

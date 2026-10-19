@@ -10,6 +10,9 @@ import {
 } from 'react'
 import { apiFetch } from '../api/client'
 
+/** Local hint that a refresh cookie may exist (cookie itself is HttpOnly). */
+const SESSION_HINT_KEY = 'mebel_session'
+
 export type AuthUser = {
   id: number
   email: string
@@ -52,6 +55,23 @@ function mapUser(raw: Record<string, unknown>): AuthUser {
   }
 }
 
+function hasSessionHint(): boolean {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function setSessionHint(on: boolean) {
+  try {
+    if (on) localStorage.setItem(SESSION_HINT_KEY, '1')
+    else localStorage.removeItem(SESSION_HINT_KEY)
+  } catch {
+    /* ignore quota / private mode */
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [accessToken, setAccessToken] = useState<string | null>(null)
@@ -63,12 +83,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tokenRef.current = token
     setAccessToken(token)
     setUser(nextUser)
+    setSessionHint(true)
   }, [])
 
   const clearSession = useCallback(() => {
     tokenRef.current = null
     setAccessToken(null)
     setUser(null)
+    setSessionHint(false)
   }, [])
 
   const refresh = useCallback(async () => {
@@ -79,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const res = await apiFetch('/api/auth/refresh', { method: 'POST' })
         if (!res.ok) {
+          // Anonymous / expired cookie — silent; no user-facing error on public pages.
           clearSession()
           return null
         }
@@ -103,7 +126,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers.set('Authorization', `Bearer ${token}`)
       }
       let res = await apiFetch(input, { ...init, headers })
-      if (res.status === 401 && !input.includes('/api/auth/refresh') && !input.includes('/api/auth/login')) {
+      // Only attempt refresh when we already had (or expect) a session — never for anonymous probes.
+      const mayRefresh =
+        Boolean(tokenRef.current || hasSessionHint()) &&
+        !input.includes('/api/auth/refresh') &&
+        !input.includes('/api/auth/login')
+      if (res.status === 401 && mayRefresh) {
         const next = await refresh()
         if (next) {
           headers.set('Authorization', `Bearer ${next}`)
@@ -117,7 +145,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void (async () => {
-      await refresh()
+      // Do not hit /api/auth/refresh on every public page load when logged out
+      // (avoids BusinessException → VS debugger break → broken verify-email).
+      if (hasSessionHint()) {
+        await refresh()
+      }
       setBootstrapping(false)
     })()
   }, [refresh])
@@ -161,8 +193,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(async () => {
-    await apiFetch('/api/auth/logout', { method: 'POST' })
-    clearSession()
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST' })
+    } finally {
+      clearSession()
+    }
   }, [clearSession])
 
   const value = useMemo(

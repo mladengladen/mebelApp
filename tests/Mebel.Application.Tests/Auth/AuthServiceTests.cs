@@ -177,6 +177,29 @@ public sealed class AuthServiceTests
         Assert.Equal(2, _emails.VerificationCount);
     }
 
+    [Fact]
+    public async Task VerifyEmail_IsIdempotent_WhenCalledTwiceWithSameToken()
+    {
+        var sut = CreateSut();
+        await sut.RegisterAsync(new RegisterRequest
+        {
+            FirstName = "A",
+            LastName = "B",
+            Email = "verify@example.com",
+            Password = "Password1!"
+        });
+        var raw = _emails.LastVerificationToken;
+        Assert.False(string.IsNullOrEmpty(raw));
+        Assert.False(_users.Items.Single().EmailVerified);
+
+        await sut.VerifyEmailAsync(raw);
+        Assert.True(_users.Items.Single().EmailVerified);
+
+        // Second call (StrictMode / double-click) must not throw.
+        await sut.VerifyEmailAsync(raw);
+        Assert.True(_users.Items.Single().EmailVerified);
+    }
+
     private User SeedVerifiedUser(string email, string password)
     {
         var user = new User
@@ -276,7 +299,12 @@ public sealed class AuthServiceTests
     {
         public int VerificationCount { get; private set; }
         public int ResetCount { get; private set; }
-        public void SendEmailVerification(string toEmail, string firstName, string rawToken, string language) => VerificationCount++;
+        public string? LastVerificationToken { get; private set; }
+        public void SendEmailVerification(string toEmail, string firstName, string rawToken, string language)
+        {
+            VerificationCount++;
+            LastVerificationToken = rawToken;
+        }
         public void SendPasswordReset(string toEmail, string firstName, string rawToken, string language) => ResetCount++;
     }
 

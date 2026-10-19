@@ -1,5 +1,6 @@
 using FluentValidation;
 using Mebel.Application.Common.Constants;
+using Mebel.Application.Common.Exceptions;
 using Mebel.Application.Common.Options;
 using Mebel.Application.Features.Auth;
 using Mebel.Application.Features.Auth.Dtos;
@@ -16,6 +17,7 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _auth;
     private readonly JwtOptions _jwt;
+    private readonly AppOptions _app;
     private readonly IValidator<RegisterRequest> _registerValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<ResetPasswordRequest> _resetValidator;
@@ -25,6 +27,7 @@ public sealed class AuthController : ControllerBase
     public AuthController(
         IAuthService auth,
         IOptions<JwtOptions> jwt,
+        IOptions<AppOptions> app,
         IValidator<RegisterRequest> registerValidator,
         IValidator<LoginRequest> loginValidator,
         IValidator<ResetPasswordRequest> resetValidator,
@@ -33,6 +36,7 @@ public sealed class AuthController : ControllerBase
     {
         _auth = auth;
         _jwt = jwt.Value;
+        _app = app.Value;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
         _resetValidator = resetValidator;
@@ -47,6 +51,24 @@ public sealed class AuthController : ControllerBase
         await _registerValidator.ValidateAndThrowAsync(request, cancellationToken);
         await _auth.RegisterAsync(request, cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Email link target (GET, no CSRF). Proxied via Vite /api → verifies then redirects to the SPA result page.
+    /// </summary>
+    [HttpGet("verify-email")]
+    [ProducesResponseType(StatusCodes.Status302Found)]
+    public async Task<IActionResult> VerifyEmailGet([FromQuery] string token, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _auth.VerifyEmailAsync(token, cancellationToken);
+            return Redirect(AuthFrontendLinks.VerifyEmailResult(_app.FrontendBaseUrl, success: true));
+        }
+        catch (BusinessException)
+        {
+            return Redirect(AuthFrontendLinks.VerifyEmailResult(_app.FrontendBaseUrl, success: false));
+        }
     }
 
     [HttpPost("verify-email")]
@@ -79,9 +101,22 @@ public sealed class AuthController : ControllerBase
 
     [HttpPost("refresh")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<LoginResponse>> Refresh(CancellationToken cancellationToken)
     {
         var raw = Request.Cookies[CookieNames.RefreshToken];
+        // Missing cookie is the normal anonymous case — return 401 JSON without throwing
+        // (avoids VS "user-unhandled" break on BusinessException on every page load).
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return StatusCode(StatusCodes.Status401Unauthorized, new
+            {
+                code = AuthErrorCodes.RefreshTokenInvalid,
+                message = "Refresh token is missing.",
+                @params = (object?)null
+            });
+        }
+
         var result = await _auth.RefreshAsync(raw, cancellationToken);
         SetRefreshCookie(result.RefreshTokenRaw, result.RefreshExpiresAtUtc);
         return Ok(new LoginResponse(result.AccessToken, result.User));
