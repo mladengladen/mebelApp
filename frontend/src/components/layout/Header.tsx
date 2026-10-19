@@ -6,9 +6,10 @@ import { Badge } from '../ui/Badge'
 import { useAuth } from '../../lib/auth/AuthContext'
 
 export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCart: () => void }) {
-  const { t, i18n } = useTranslation('common')
+  const { t, i18n } = useTranslation(['common', 'admin'])
   const { user, logout, bootstrapping } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const isAdmin = user?.role === 'Admin'
 
   return (
     <header className="sticky top-0 z-[var(--z-header)] border-b border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-bg-elevated)_92%,transparent)] backdrop-blur-md">
@@ -38,6 +39,19 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
           </Link>
           {!bootstrapping && user ? (
             <>
+              {isAdmin ? (
+                <>
+                  <Link to="/admin" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
+                    {t('admin:adminHome')}
+                  </Link>
+                  <Link
+                    to="/admin/settings"
+                    className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
+                  >
+                    {t('admin:settings')}
+                  </Link>
+                </>
+              ) : null}
               <Link to="/profile" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
                 {t('profile')}
               </Link>
@@ -91,6 +105,16 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
           </Link>
           {!bootstrapping && user ? (
             <>
+              {isAdmin ? (
+                <>
+                  <Link to="/admin" onClick={() => setMenuOpen(false)}>
+                    {t('admin:adminHome')}
+                  </Link>
+                  <Link to="/admin/settings" onClick={() => setMenuOpen(false)}>
+                    {t('admin:settings')}
+                  </Link>
+                </>
+              ) : null}
               <Link to="/profile" onClick={() => setMenuOpen(false)}>
                 {t('profile')}
               </Link>

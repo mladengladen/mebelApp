@@ -12,19 +12,37 @@ import enLegal from '../locales/en/legal.json'
 import mkLegal from '../locales/mk/legal.json'
 import enOrders from '../locales/en/orders.json'
 import mkOrders from '../locales/mk/orders.json'
+import enAdmin from '../locales/en/admin.json'
+import mkAdmin from '../locales/mk/admin.json'
 
 const supported = (import.meta.env.VITE_SUPPORTED_LANGUAGES ?? 'en,mk').split(',')
 const fallback = import.meta.env.VITE_DEFAULT_LANGUAGE ?? 'en'
 
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { common: enCommon, auth: enAuth, catalog: enCatalog, checkout: enCheckout, legal: enLegal, orders: enOrders },
-    mk: { common: mkCommon, auth: mkAuth, catalog: mkCatalog, checkout: mkCheckout, legal: mkLegal, orders: mkOrders },
+    en: {
+      common: enCommon,
+      auth: enAuth,
+      catalog: enCatalog,
+      checkout: enCheckout,
+      legal: enLegal,
+      orders: enOrders,
+      admin: enAdmin,
+    },
+    mk: {
+      common: mkCommon,
+      auth: mkAuth,
+      catalog: mkCatalog,
+      checkout: mkCheckout,
+      legal: mkLegal,
+      orders: mkOrders,
+      admin: mkAdmin,
+    },
   },
   lng: localStorage.getItem('mebel_lang') ?? fallback,
   fallbackLng: fallback,
   supportedLngs: supported,
-  ns: ['common', 'auth', 'catalog', 'checkout', 'legal', 'orders'],
+  ns: ['common', 'auth', 'catalog', 'checkout', 'legal', 'orders', 'admin'],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
 })

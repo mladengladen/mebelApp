@@ -1,7 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { HomePage } from '../features/shop/home/HomePage'
-import { PlaceholderPage } from '../features/shop/PlaceholderPage'
 import { LoginPage } from '../features/shop/auth/pages/LoginPage'
 import { RegisterPage } from '../features/shop/auth/pages/RegisterPage'
 import { VerifyEmailPage } from '../features/shop/auth/pages/VerifyEmailPage'
@@ -18,6 +17,8 @@ import { LegalPage } from '../features/shop/legal/LegalPage'
 import { MyOrdersPage } from '../features/shop/orders/pages/MyOrdersPage'
 import { OrderDetailPage } from '../features/shop/orders/pages/OrderDetailPage'
 import { OrderTrackingPage } from '../features/shop/orders/pages/OrderTrackingPage'
+import { AdminHomePage } from '../features/admin/pages/AdminHomePage'
+import { AdminSettingsPage } from '../features/admin/pages/AdminSettingsPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -44,7 +45,8 @@ export function AppRoutes() {
           <Route path="profile" element={<ProfilePage />} />
         </Route>
         <Route element={<RequireAuth roles={['Admin']} />}>
-          <Route path="admin" element={<PlaceholderPage titleKey="placeholderPage" />} />
+          <Route path="admin" element={<AdminHomePage />} />
+          <Route path="admin/settings" element={<AdminSettingsPage />} />
         </Route>
       </Route>
     </Routes>

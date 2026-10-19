@@ -84,6 +84,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITranslationService, StubTranslationService>();
         services.AddMemoryCache();
         services.AddScoped<IPublicSettingsService, PublicSettingsService>();
+        services.AddScoped<IAdminSettingsService, AdminSettingsService>();
         services.AddScoped<ISettlementsQueryService, SettlementsQueryService>();
         services.AddScoped<IPricingService, PricingService>();
         services.AddScoped<ICatalogService, CatalogService>();

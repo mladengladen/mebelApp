@@ -22,7 +22,7 @@ public sealed class PublicSettingsService : IPublicSettingsService
 
     public async Task<PublicSettingsResponse> GetAsync(CancellationToken cancellationToken = default)
     {
-        return (await _cache.GetOrCreateAsync("public-settings-v2", async entry =>
+        return (await _cache.GetOrCreateAsync(SettingsCacheKeys.PublicSettings, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(_cacheOptions.PublicSettingsMinutes);
             var keys = new[]
