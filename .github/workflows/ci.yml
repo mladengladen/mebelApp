@@ -29,8 +29,8 @@ jobs:
 
       - name: Unit and architecture tests
         run: dotnet test Mebel.slnx --configuration Release --no-build --verbosity normal
-
-      # Integration tests (SQL Server service) land with later phases
+        # No SQL Server in CI. Integration tests skip unless ConnectionStrings__DefaultConnection is set
+        # (repository secret / env). Do not add a containerized database.
 
   frontend:
     runs-on: ubuntu-latest

@@ -1,6 +1,8 @@
 # Mebel
 
-B2C furniture web shop (ASP.NET Core 10 + React/Vite). Phase 1 delivers the **foundation** only: onion solution, EF schema/migrations/seed, Hangfire/health/OpenAPI wiring, Tailwind design shell, docker-compose, and CI.
+B2C furniture web shop (ASP.NET Core 10 + React/Vite). Phase 1 delivers the **foundation** only: onion solution, EF schema/migrations/seed, Hangfire/health/OpenAPI wiring, Tailwind design shell, and CI.
+
+This project does **not** use Docker. Point the API at your own SQL Server with a connection string.
 
 ## Solution layout
 
@@ -23,25 +25,36 @@ mebel_schema.sql         source-of-truth SQL (includes Phase 1 additions)
 
 - .NET 10 SDK
 - Node.js 22+
-- Docker (SQL Server via `docker-compose`)
+- An existing SQL Server instance you can reach (local or remote)
 
 ## Quick start (local)
 
 1. **Copy secrets (never commit real values)**
 
    ```bash
-   cp .env.example .env
    cp src/Mebel.Api/appsettings.Development.Example.json src/Mebel.Api/appsettings.Development.json
    cp frontend/.env.example frontend/.env.development
    ```
 
-   Edit `appsettings.Development.json`: set `ConnectionStrings:DefaultConnection`, `Jwt:SigningKey`, and `Seed:AdminPassword`.
-
-2. **Start SQL Server**
+   Or use [user-secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets) instead of a Development JSON file:
 
    ```bash
-   docker compose up -d
+   cd src/Mebel.Api
+   dotnet user-secrets init
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=YOUR_SQL_HOST;Database=Mebel;User Id=YOUR_USER;Password=YOUR_PASSWORD;TrustServerCertificate=True;Encrypt=False"
+   dotnet user-secrets set "Jwt:SigningKey" "CHANGE_ME_to_a_long_random_signing_key_at_least_32_chars"
+   dotnet user-secrets set "Seed:AdminPassword" "ChangeMe!Admin1"
    ```
+
+2. **Configure SQL Server**
+
+   Edit `appsettings.Development.json` (or user-secrets) and set:
+
+   - `ConnectionStrings:DefaultConnection` — your SQL Server
+   - `Jwt:SigningKey` — long random secret (≥ 32 chars)
+   - `Seed:AdminPassword` — initial admin password
+
+   Create an empty database named `Mebel` (or whatever you put in the connection string) if your login cannot create databases. EF will apply migrations and seed on Development startup.
 
 3. **Run the API** (applies EF migrations + seed on Development startup)
 
@@ -52,6 +65,14 @@ mebel_schema.sql         source-of-truth SQL (includes Phase 1 additions)
    - Health: `GET http://localhost:5080/health`
    - OpenAPI: `http://localhost:5080/openapi/v1.json`
    - Hangfire dashboard: `http://localhost:5080/hangfire` (Admin cookie session; see below)
+
+   To migrate/seed without leaving the process running:
+
+   ```bash
+   dotnet ef database update --project src/Mebel.Infrastructure --startup-project src/Mebel.Api
+   ```
+
+   Seed still runs when the API starts in Development (or with `--migrate`).
 
 4. **Run the frontend**
 
@@ -75,7 +96,7 @@ Notable options:
 
 | Section | Purpose |
 |---|---|
-| `ConnectionStrings:DefaultConnection` | SQL Server |
+| `ConnectionStrings:DefaultConnection` | Your SQL Server |
 | `Jwt` | Access/refresh token settings |
 | `Smtp` | MailKit email |
 | `Translator` | Azure Translator (off by default; stub in Phase 1) |
@@ -112,10 +133,12 @@ dotnet test Mebel.slnx
 cd frontend && npm run lint && npm run typecheck && npm run build
 ```
 
+CI runs unit, architecture, format (non-blocking in Phase 1), and frontend lint/tsc/build. It does **not** start a database. Integration tests that need SQL Server skip unless `ConnectionStrings__DefaultConnection` (or the equivalent config) is set.
+
 Architecture tests enforce onion dependency rules (Domain inward-only; controllers must not reference Infrastructure/EF).
 
 ## Phase 1 scope / out of scope
 
-**In:** schema + EF + seed, DI/options, Serilog + correlation id, `/health`, Hangfire + email queue stub, audit interceptor, security headers, OpenAPI + `api:generate` script, frontend tokens/Manrope/app shell/base UI/i18n/proxy, docker-compose, CI skeleton, README.
+**In:** schema + EF + seed, DI/options, Serilog + correlation id, `/health`, Hangfire + email queue stub, audit interceptor, security headers, OpenAPI + `api:generate` script, frontend tokens/Manrope/app shell/base UI/i18n/proxy, CI skeleton, README.
 
-**Out:** Auth, Catalog, Checkout, Admin feature work, Playwright scenarios, real Azure Translator, mock payment page.
+**Out:** Auth, Catalog, Checkout, Admin feature work, Playwright scenarios, real Azure Translator, mock payment page, Docker.
