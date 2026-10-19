@@ -104,7 +104,18 @@ export function CheckoutPage() {
     if (bootstrapping) return
 
     if (!user) {
-      // Guest: keep contact/address empty; do not invent delivery method.
+      // Guest: start empty; do not invent delivery method or touch profile.
+      setEmail('')
+      setPhone('')
+      setAdditionalPhone('')
+      setFirstName('')
+      setLastName('')
+      setSettlementId(0)
+      setStreet('')
+      setStreetNumber('')
+      setBuildingNumber('')
+      setBlockEntrance('')
+      setApartment('')
       setGateDone(false)
       setCheckoutReady(true)
       return
