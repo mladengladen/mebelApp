@@ -27,6 +27,8 @@ import { AdminArticlesPage } from '../features/admin/pages/AdminArticlesPage'
 import { AdminArticleEditPage } from '../features/admin/pages/AdminArticleEditPage'
 import { AdminPromotionsPage } from '../features/admin/pages/AdminPromotionsPage'
 import { AdminPromotionEditPage } from '../features/admin/pages/AdminPromotionEditPage'
+import { AdminReturnsPage } from '../features/admin/pages/AdminReturnsPage'
+import { AdminReturnDetailPage } from '../features/admin/pages/AdminReturnDetailPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -65,6 +67,8 @@ export function AppRoutes() {
           <Route path="admin/articles/:id" element={<AdminArticleEditPage />} />
           <Route path="admin/promotions" element={<AdminPromotionsPage />} />
           <Route path="admin/promotions/:id" element={<AdminPromotionEditPage />} />
+          <Route path="admin/returns" element={<AdminReturnsPage />} />
+          <Route path="admin/returns/:id" element={<AdminReturnDetailPage />} />
         </Route>
       </Route>
     </Routes>

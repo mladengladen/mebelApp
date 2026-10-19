@@ -45,6 +45,37 @@
     "1": "Card",
     "2": "Cash on delivery"
   },
+  "returns": {
+    "requestButton": "Request a return",
+    "requestTitle": "Return / complaint",
+    "pickItem": "Eligible item",
+    "quantity": "Quantity",
+    "reason": "Reason",
+    "imageOptional": "Photo (optional)",
+    "submit": "Submit request",
+    "submitting": "Submitting…",
+    "noneEligible": "No items are eligible for return right now.",
+    "myRequests": "My return requests",
+    "noRequests": "You have not submitted any return requests.",
+    "guestsCannot": "Guests cannot request returns. Sign in to manage returns for your orders.",
+    "adminNote": "Admin note",
+    "statuses": {
+      "Pending": "Pending",
+      "Approved": "Approved",
+      "Rejected": "Rejected",
+      "Completed": "Completed"
+    },
+    "errors": {
+      "generic": "Could not submit the return request.",
+      "loadEligible": "Could not load eligible items.",
+      "ReturnNotEligible": "This item is not eligible for return.",
+      "ReturnQuantityExceedsAvailable": "Quantity exceeds what can still be returned.",
+      "ReturnGuestNotAllowed": "Guests cannot request returns.",
+      "InvalidImage": "Unsupported image type.",
+      "ImageTooLarge": "Image is too large.",
+      "ValidationFailed": "Please check the form and try again."
+    }
+  },
   "errors": {
     "generic": "Something went wrong. Try again.",
     "OrderNotFound": "Order was not found.",

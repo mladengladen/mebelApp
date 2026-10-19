@@ -36,6 +36,7 @@ public static class ServiceCollectionExtensions
         BindOptions<OrderAbuseOptions>(services, configuration, OrderAbuseOptions.SectionName);
         BindOptions<BotCheckOptions>(services, configuration, BotCheckOptions.SectionName);
         BindOptions<ImageOptions>(services, configuration, ImageOptions.SectionName);
+        BindOptions<ReturnsOptions>(services, configuration, ReturnsOptions.SectionName);
         BindOptions<FileStorageOptions>(services, configuration, FileStorageOptions.SectionName);
         BindOptions<PagingOptions>(services, configuration, PagingOptions.SectionName);
         BindOptions<CacheOptions>(services, configuration, CacheOptions.SectionName);

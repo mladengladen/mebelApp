@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 const links = [
   { to: '/admin/orders', key: 'openOrders' },
+  { to: '/admin/returns', key: 'openReturns' },
   { to: '/admin/articles', key: 'openArticles' },
   { to: '/admin/categories', key: 'openCategories' },
   { to: '/admin/colors', key: 'openColors' },
