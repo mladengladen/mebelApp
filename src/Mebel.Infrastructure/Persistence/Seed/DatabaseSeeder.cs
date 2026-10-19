@@ -1,3 +1,4 @@
+using Mebel.Application.Common.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +19,7 @@ public sealed class DatabaseSeeder
     {
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
 
         _logger.LogInformation("Running database seeders...");
         await new SettingsSeeder(db).SeedAsync(cancellationToken);
@@ -26,7 +28,7 @@ public sealed class DatabaseSeeder
         await new SizesSeeder(db).SeedAsync(cancellationToken);
         await new AnglesSeeder(db).SeedAsync(cancellationToken);
         await new SettlementsSeeder(db).SeedAsync(cancellationToken);
-        await new DemoCatalogSeeder(db).SeedAsync(cancellationToken);
+        await new DemoCatalogSeeder(db, storage).SeedAsync(cancellationToken);
         _logger.LogInformation("Database seed complete.");
     }
 }

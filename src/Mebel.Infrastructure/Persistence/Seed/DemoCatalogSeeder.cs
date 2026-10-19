@@ -1,4 +1,7 @@
+using ImageMagick;
+using Mebel.Application.Common.Interfaces;
 using Mebel.Domain.Entities;
+using Mebel.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Mebel.Infrastructure.Persistence.Seed;
@@ -6,8 +9,13 @@ namespace Mebel.Infrastructure.Persistence.Seed;
 public sealed class DemoCatalogSeeder
 {
     private readonly AppDbContext _db;
+    private readonly IFileStorage _storage;
 
-    public DemoCatalogSeeder(AppDbContext db) => _db = db;
+    public DemoCatalogSeeder(AppDbContext db, IFileStorage storage)
+    {
+        _db = db;
+        _storage = storage;
+    }
 
     public async Task SeedAsync(CancellationToken cancellationToken)
     {
@@ -50,6 +58,10 @@ public sealed class DemoCatalogSeeder
         var left = await _db.Angles.FirstAsync(a => a.NameMk == "Лево", cancellationToken);
         var right = await _db.Angles.FirstAsync(a => a.NameMk == "Десно", cancellationToken);
 
+        var sofaImg = await WritePlaceholderAsync("articles/skopje-corner-sofa", MagickColors.Sienna, cancellationToken);
+        var tableImg = await WritePlaceholderAsync("articles/ohrid-dining-table", MagickColors.Peru, cancellationToken);
+        var chairImg = await WritePlaceholderAsync("articles/bitola-chair", MagickColors.DimGray, cancellationToken);
+
         var cornerSofa = new Article
         {
             CategoryId = sofas.Id,
@@ -58,6 +70,7 @@ public sealed class DemoCatalogSeeder
             Slug = "skopje-corner-sofa",
             Description = "Удобен аголен кауч за дневна соба.",
             DescriptionEn = "Comfortable corner sofa for the living room.",
+            ImgPath = sofaImg,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
             Variants =
@@ -103,6 +116,7 @@ public sealed class DemoCatalogSeeder
             Slug = "ohrid-dining-table",
             Description = "Маса од дабово дрво.",
             DescriptionEn = "Oak wood dining table.",
+            ImgPath = tableImg,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
             Variants =
@@ -126,6 +140,7 @@ public sealed class DemoCatalogSeeder
             Slug = "bitola-chair",
             Description = "Тапацирано столче.",
             DescriptionEn = "Upholstered chair.",
+            ImgPath = chairImg,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
             Variants =
@@ -151,5 +166,50 @@ public sealed class DemoCatalogSeeder
 
         _db.Articles.AddRange(cornerSofa, diningTable, chair);
         await _db.SaveChangesAsync(cancellationToken);
+
+        var promo = new Promotion
+        {
+            Name = "Пролетна понуда",
+            NameEn = "Spring offer",
+            ShowAsBanner = true,
+            ImgPath = await WriteBannerAsync("banners/spring-offer", cancellationToken),
+            DiscountType = DiscountType.Percent,
+            Value = 10m,
+            Status = PromotionStatus.Active,
+            IsLimited = false,
+            CreatedAt = DateTime.UtcNow,
+            PromotionArticles =
+            {
+                new PromotionArticle { ArticleId = cornerSofa.Id }
+            }
+        };
+        _db.Promotions.Add(promo);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<string> WritePlaceholderAsync(string basePath, MagickColor color, CancellationToken cancellationToken)
+    {
+        await SaveSizedAsync($"{basePath}-thumb.webp", 200, 150, color, cancellationToken);
+        await SaveSizedAsync($"{basePath}-card.webp", 600, 450, color, cancellationToken);
+        await SaveSizedAsync($"{basePath}-full.webp", 1200, 900, color, cancellationToken);
+        return basePath;
+    }
+
+    private async Task<string> WriteBannerAsync(string path, CancellationToken cancellationToken)
+    {
+        var relative = $"{path}.webp";
+        await SaveSizedAsync(relative, 1600, 900, MagickColors.DarkSlateGray, cancellationToken);
+        return relative;
+    }
+
+    private async Task SaveSizedAsync(string relativePath, int width, int height, MagickColor color, CancellationToken cancellationToken)
+    {
+        using var image = new MagickImage(color, (uint)width, (uint)height);
+        image.Format = MagickFormat.WebP;
+        image.Quality = 80;
+        await using var ms = new MemoryStream();
+        await image.WriteAsync(ms, cancellationToken);
+        ms.Position = 0;
+        await _storage.SaveAsync(ms, relativePath, cancellationToken);
     }
 }

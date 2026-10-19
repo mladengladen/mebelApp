@@ -4,19 +4,21 @@ import enCommon from '../locales/en/common.json'
 import mkCommon from '../locales/mk/common.json'
 import enAuth from '../locales/en/auth.json'
 import mkAuth from '../locales/mk/auth.json'
+import enCatalog from '../locales/en/catalog.json'
+import mkCatalog from '../locales/mk/catalog.json'
 
 const supported = (import.meta.env.VITE_SUPPORTED_LANGUAGES ?? 'en,mk').split(',')
 const fallback = import.meta.env.VITE_DEFAULT_LANGUAGE ?? 'en'
 
 void i18n.use(initReactI18next).init({
   resources: {
-    en: { common: enCommon, auth: enAuth },
-    mk: { common: mkCommon, auth: mkAuth },
+    en: { common: enCommon, auth: enAuth, catalog: enCatalog },
+    mk: { common: mkCommon, auth: mkAuth, catalog: mkCatalog },
   },
   lng: localStorage.getItem('mebel_lang') ?? fallback,
   fallbackLng: fallback,
   supportedLngs: supported,
-  ns: ['common', 'auth'],
+  ns: ['common', 'auth', 'catalog'],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
 })

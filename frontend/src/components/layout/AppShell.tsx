@@ -3,13 +3,15 @@ import { Outlet } from 'react-router-dom'
 import { Header } from './Header'
 import { Footer } from './Footer'
 import { CartDrawer } from './CartDrawer'
+import { useCart } from '../../lib/cart/CartContext'
 
 export function AppShell() {
   const [cartOpen, setCartOpen] = useState(false)
+  const { count } = useCart()
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header cartCount={0} onOpenCart={() => setCartOpen(true)} />
+      <Header cartCount={count} onOpenCart={() => setCartOpen(true)} />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <Outlet />
       </main>

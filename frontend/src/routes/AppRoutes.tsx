@@ -9,6 +9,8 @@ import { ForgotPasswordPage } from '../features/shop/auth/pages/ForgotPasswordPa
 import { ResetPasswordPage } from '../features/shop/auth/pages/ResetPasswordPage'
 import { ResendVerificationPage } from '../features/shop/auth/pages/ResendVerificationPage'
 import { ProfilePage } from '../features/shop/profile/pages/ProfilePage'
+import { CatalogPage } from '../features/shop/catalog/CatalogPage'
+import { ArticleDetailsPage } from '../features/shop/article/ArticleDetailsPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -16,7 +18,8 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<HomePage />} />
-        <Route path="articles" element={<PlaceholderPage titleKey="articles" />} />
+        <Route path="articles" element={<CatalogPage />} />
+        <Route path="articles/:slug" element={<ArticleDetailsPage />} />
         <Route path="orders" element={<PlaceholderPage titleKey="myOrders" />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />

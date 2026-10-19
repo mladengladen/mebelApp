@@ -1,6 +1,6 @@
 # Mebel
 
-B2C furniture web shop (ASP.NET Core 10 + React/Vite). Current branch includes **Phase 1 foundation** plus **Phase 2 Auth**: register/verify/login/refresh, profile & addresses, CSRF header, lockout, refresh reuse detection, and React auth UI with route guards.
+B2C furniture web shop (ASP.NET Core 10 + React/Vite). Current line includes **Phase 1–3**: foundation, Auth, and **Catalog** (`PricingService`, categories/articles/filters/details, WebP images, home + catalog UI, JSON-LD).
 
 This project does **not** use Docker. Point the API at your own SQL Server with a connection string.
 
@@ -152,6 +152,8 @@ Architecture tests enforce onion dependency rules (Domain inward-only; controlle
 
 **Phase 1:** schema + EF + seed, DI/options, Serilog + correlation id, `/health`, Hangfire + email queue stub, audit interceptor, security headers, OpenAPI + `api:generate` script, frontend tokens/Manrope/app shell/base UI/i18n/proxy, CI skeleton.
 
-**Phase 2 (this branch):** Auth register/verify/login/refresh/logout/forgot-reset, CSRF filter, lockout + refresh reuse, profile + addresses, React auth flows + guards + i18n, unit tests for lockout/reuse/CSRF/security headers.
+**Phase 2:** Auth register/verify/login/refresh/logout/forgot-reset, CSRF filter, lockout + refresh reuse, profile + addresses, React auth flows + guards + i18n.
 
-**Out (later):** Catalog, Checkout, Admin feature work, Playwright scenarios, real Azure Translator, mock payment page. No Docker.
+**Phase 3 (this branch):** `PricingService` + `PriceDto`, categories/articles/filter-options/banners APIs, Magick.NET WebP versions, low-stock `stockState`, reference-data caching + `MaxPageSize`, home/catalog/article UI, Product JSON-LD, Add to cart CTA (local cart until Phase 4).
+
+**Out (later):** Cart validation/checkout, Admin feature work, Playwright scenarios, real Azure Translator, mock payment page. No Docker.

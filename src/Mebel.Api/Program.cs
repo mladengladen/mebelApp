@@ -133,6 +133,21 @@ try
     app.UseSerilogRequestLogging();
     app.UseHttpsRedirection();
     app.UseCors("Frontend");
+
+    var storageRoot = Path.GetFullPath(
+        builder.Configuration.GetSection(FileStorageOptions.SectionName).Get<FileStorageOptions>()?.RootPath
+        ?? "storage");
+    Directory.CreateDirectory(storageRoot);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(storageRoot),
+        RequestPath = "/media",
+        OnPrepareResponse = ctx =>
+        {
+            ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+        }
+    });
+
     app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();

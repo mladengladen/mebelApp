@@ -9,9 +9,13 @@ using Mebel.Infrastructure.Persistence;
 using Mebel.Infrastructure.Persistence.Interceptors;
 using Mebel.Infrastructure.Persistence.Seed;
 using Mebel.Infrastructure.Storage;
+using Mebel.Infrastructure.Pricing;
 using Mebel.Application.Features.Settings;
 using Mebel.Application.Features.Settlements;
+using Mebel.Application.Features.Catalog;
+using Mebel.Application.Features.Pricing;
 using Mebel.Infrastructure.Persistence.Services;
+using Mebel.Infrastructure.Persistence.Services.Catalog;
 using Mebel.Infrastructure.Auth;
 using Mebel.Infrastructure.Persistence.Repositories;
 using Mebel.Infrastructure.Translation;
@@ -69,11 +73,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPaymentService, MockPaymentService>();
         services.AddScoped<IBotCheck, NoOpBotCheck>();
         services.AddScoped<IFileStorage, LocalFileStorage>();
-        services.AddScoped<IImageProcessor, NoOpImageProcessor>();
+        services.AddScoped<IImageProcessor, MagickImageProcessor>();
         services.AddScoped<ITranslationService, StubTranslationService>();
         services.AddMemoryCache();
         services.AddScoped<IPublicSettingsService, PublicSettingsService>();
         services.AddScoped<ISettlementsQueryService, SettlementsQueryService>();
+        services.AddScoped<IPricingService, PricingService>();
+        services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<DatabaseSeeder>();
 
         return services;
