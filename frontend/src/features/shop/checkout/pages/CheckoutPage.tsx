@@ -14,9 +14,10 @@ import { placeOrder } from '../api/ordersApi'
 type Settlement = { id: number; name: string }
 type Address = {
   id: number
-  firstName: string
-  lastName: string
-  phone: string
+  firstName?: string | null
+  lastName?: string | null
+  phone?: string | null
+  additionalPhone?: string | null
   settlementId: number
   street?: string | null
   streetNumber?: string | null
@@ -24,6 +25,13 @@ type Address = {
   blockEntrance?: string | null
   apartment?: string | null
   isDefault: boolean
+}
+
+type ProfileDto = {
+  email?: string
+  firstName?: string | null
+  lastName?: string | null
+  phone?: string | null
 }
 
 const DELIVERY = 2
@@ -39,6 +47,13 @@ function nationalPhone(raw: string | null | undefined): string {
   return digits
 }
 
+function pickText(...values: Array<string | null | undefined>): string {
+  for (const v of values) {
+    if (v != null && String(v).trim() !== '') return String(v).trim()
+  }
+  return ''
+}
+
 export function CheckoutPage() {
   const { t, i18n } = useTranslation(['checkout', 'common', 'auth'])
   const { user, bootstrapping, authFetch } = useAuth()
@@ -52,7 +67,8 @@ export function CheckoutPage() {
   const [summary, setSummary] = useState<CartPriceResponse | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [profileReady, setProfileReady] = useState(!user)
+  // Stay false until guest gate is ready or authenticated prefill finishes.
+  const [checkoutReady, setCheckoutReady] = useState(false)
   const idemKey = useMemo(() => {
     const existing = sessionStorage.getItem('mebel_checkout_idem')
     if (existing) return existing
@@ -66,6 +82,7 @@ export function CheckoutPage() {
   const [terms, setTerms] = useState(false)
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [additionalPhone, setAdditionalPhone] = useState('')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [settlementId, setSettlementId] = useState(0)
@@ -75,35 +92,28 @@ export function CheckoutPage() {
   const [blockEntrance, setBlockEntrance] = useState('')
   const [apartment, setApartment] = useState('')
 
-  // Logged-in users skip the guest/login gate once auth bootstrap finishes.
-  useEffect(() => {
-    if (bootstrapping) return
-    if (user) {
-      setGateDone(true)
-      setEmail(user.email)
-      setFirstName(user.firstName)
-      setLastName(user.lastName)
-    }
-  }, [user, bootstrapping])
-
   useEffect(() => {
     void (async () => {
       const res = await apiFetch('/api/settlements')
-      if (res.ok) {
-        const list = (await res.json()) as Settlement[]
-        setSettlements(list)
-        setSettlementId((prev) => prev || list[0]?.id || 0)
-      }
+      if (res.ok) setSettlements((await res.json()) as Settlement[])
     })()
   }, [])
 
-  // Prefill profile phone + default address (order-only; does not write profile).
+  // Auth gate + full order-only prefill from profile / default address (never writes profile).
   useEffect(() => {
-    if (bootstrapping || !user) {
-      setProfileReady(true)
+    if (bootstrapping) return
+
+    if (!user) {
+      // Guest: keep contact/address empty; do not invent delivery method.
+      setGateDone(false)
+      setCheckoutReady(true)
       return
     }
+
     let cancelled = false
+    setCheckoutReady(false)
+    setGateDone(true)
+
     void (async () => {
       try {
         const [profileRes, addrRes] = await Promise.all([
@@ -111,32 +121,62 @@ export function CheckoutPage() {
           authFetch('/api/addresses'),
         ])
         if (cancelled) return
+
+        // Baseline from JWT user, then enrich from profile + default address.
+        let nextEmail = user.email
+        let nextFirst = pickText(user.firstName)
+        let nextLast = pickText(user.lastName)
+        let nextPhone = ''
+        let nextAdditional = ''
+        let nextSettlement = 0
+        let nextStreet = ''
+        let nextStreetNumber = ''
+        let nextBuilding = ''
+        let nextEntrance = ''
+        let nextApartment = ''
+
         if (profileRes.ok) {
-          const p = await profileRes.json()
-          setFirstName(p.firstName ?? user.firstName)
-          setLastName(p.lastName ?? user.lastName)
-          setPhone(nationalPhone(p.phone))
-          setEmail(p.email ?? user.email)
+          const p = (await profileRes.json()) as ProfileDto
+          nextEmail = pickText(p.email, nextEmail)
+          nextFirst = pickText(p.firstName, nextFirst)
+          nextLast = pickText(p.lastName, nextLast)
+          nextPhone = pickText(nationalPhone(p.phone), nextPhone)
         }
+
         if (addrRes.ok) {
           const addresses = (await addrRes.json()) as Address[]
           const def = addresses.find((a) => a.isDefault) ?? addresses[0]
           if (def) {
-            setFirstName(def.firstName || user.firstName)
-            setLastName(def.lastName || user.lastName)
-            setPhone(nationalPhone(def.phone))
-            setSettlementId(def.settlementId)
-            setStreet(def.street ?? '')
-            setStreetNumber(def.streetNumber ?? '')
-            setBuildingNumber(def.buildingNumber ?? '')
-            setBlockEntrance(def.blockEntrance ?? '')
-            setApartment(def.apartment ?? '')
+            nextFirst = pickText(def.firstName, nextFirst)
+            nextLast = pickText(def.lastName, nextLast)
+            nextPhone = pickText(nationalPhone(def.phone), nextPhone)
+            nextAdditional = pickText(nationalPhone(def.additionalPhone), nextAdditional)
+            nextSettlement = def.settlementId || nextSettlement
+            nextStreet = pickText(def.street, nextStreet)
+            nextStreetNumber = pickText(def.streetNumber, nextStreetNumber)
+            nextBuilding = pickText(def.buildingNumber, nextBuilding)
+            nextEntrance = pickText(def.blockEntrance, nextEntrance)
+            nextApartment = pickText(def.apartment, nextApartment)
           }
         }
+
+        if (cancelled) return
+        setEmail(nextEmail)
+        setFirstName(nextFirst)
+        setLastName(nextLast)
+        setPhone(nextPhone)
+        setAdditionalPhone(nextAdditional)
+        setSettlementId(nextSettlement)
+        setStreet(nextStreet)
+        setStreetNumber(nextStreetNumber)
+        setBuildingNumber(nextBuilding)
+        setBlockEntrance(nextEntrance)
+        setApartment(nextApartment)
       } finally {
-        if (!cancelled) setProfileReady(true)
+        if (!cancelled) setCheckoutReady(true)
       }
     })()
+
     return () => {
       cancelled = true
     }
@@ -163,7 +203,7 @@ export function CheckoutPage() {
     })()
   }, [items, deliveryMethod, fetcher])
 
-  if (bootstrapping || (user && !profileReady)) {
+  if (bootstrapping || !checkoutReady) {
     return (
       <div className="flex justify-center py-16">
         <Spinner />
@@ -224,6 +264,7 @@ export function CheckoutPage() {
           guestEmail: user ? undefined : email,
           phone,
           phoneCountryPrefix: '+389',
+          additionalPhone: additionalPhone || undefined,
           firstName,
           lastName,
           settlementId: deliveryMethod === DELIVERY ? settlementId : null,
@@ -319,6 +360,21 @@ export function CheckoutPage() {
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+                inputMode="tel"
+                autoComplete="tel-national"
+                className="flex-1"
+              />
+            </div>
+          </label>
+          <label className="block space-y-1 text-sm sm:col-span-2">
+            <span>{t('checkout:additionalPhone')}</span>
+            <div className="flex gap-2">
+              <span className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] border border-[var(--color-border)] px-3 text-sm">
+                +389
+              </span>
+              <Input
+                value={additionalPhone}
+                onChange={(e) => setAdditionalPhone(e.target.value)}
                 inputMode="tel"
                 autoComplete="tel-national"
                 className="flex-1"
