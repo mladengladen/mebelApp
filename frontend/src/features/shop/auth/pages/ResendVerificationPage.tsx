@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../../components/ui/Button'
 import { Input } from '../../../../components/ui/Input'
@@ -7,7 +7,9 @@ import { apiFetch } from '../../../../lib/api/client'
 
 export function ResendVerificationPage() {
   const { t } = useTranslation('auth')
-  const [email, setEmail] = useState('')
+  const location = useLocation()
+  const prefillEmail = (location.state as { email?: string } | null)?.email ?? ''
+  const [email, setEmail] = useState(prefillEmail)
   const [done, setDone] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
