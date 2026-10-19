@@ -18,5 +18,8 @@
   "homeHeadline": "Furniture that feels at home",
   "homeSubtext": "Browse sofas, tables, and chairs — crafted for modern living rooms.",
   "homeCta": "Shop categories",
-  "placeholderPage": "Coming in a later phase."
+  "placeholderPage": "Coming in a later phase.",
+  "profile": "Profile",
+  "logout": "Log out",
+  "register": "Register"
 }

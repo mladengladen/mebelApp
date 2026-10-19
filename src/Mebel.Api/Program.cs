@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Hangfire;
 using Mebel.Api.Filters;
 using Mebel.Api.Middleware;
@@ -8,6 +9,7 @@ using Mebel.Application.DependencyInjection;
 using Mebel.Infrastructure.DependencyInjection;
 using Mebel.Infrastructure.Persistence;
 using Mebel.Infrastructure.Persistence.Seed;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Serilog;
@@ -31,8 +33,12 @@ try
 
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+    builder.Services.AddScoped<CsrfHeaderFilter>();
 
-    builder.Services.AddControllers();
+    builder.Services.AddControllers(options =>
+    {
+        options.Filters.AddService<CsrfHeaderFilter>();
+    });
     builder.Services.AddOpenApi();
     builder.Services.AddMemoryCache();
 
@@ -52,10 +58,36 @@ try
                     System.Text.Encoding.UTF8.GetBytes(
                         string.IsNullOrWhiteSpace(jwt.SigningKey)
                             ? "phase1-development-signing-key-min-32-chars!!"
-                            : jwt.SigningKey))
+                            : jwt.SigningKey)),
+                RoleClaimType = System.Security.Claims.ClaimTypes.Role,
+                NameClaimType = System.Security.Claims.ClaimTypes.NameIdentifier
             };
         });
     builder.Services.AddAuthorization();
+
+    var rateLimits = builder.Configuration.GetSection(RateLimitOptions.SectionName).Get<RateLimitOptions>() ?? new RateLimitOptions();
+    builder.Services.AddRateLimiter(options =>
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddFixedWindowLimiter("login", o =>
+        {
+            o.PermitLimit = rateLimits.LoginPerMinute;
+            o.Window = TimeSpan.FromMinutes(1);
+            o.QueueLimit = 0;
+        });
+        options.AddFixedWindowLimiter("forgot", o =>
+        {
+            o.PermitLimit = rateLimits.ForgotPasswordPerMinute;
+            o.Window = TimeSpan.FromMinutes(1);
+            o.QueueLimit = 0;
+        });
+        options.AddFixedWindowLimiter("resend", o =>
+        {
+            o.PermitLimit = rateLimits.ResendVerificationPerMinute;
+            o.Window = TimeSpan.FromMinutes(1);
+            o.QueueLimit = 0;
+        });
+    });
 
     var appOptions = builder.Configuration.GetSection(AppOptions.SectionName).Get<AppOptions>() ?? new AppOptions();
     builder.Services.AddCors(options =>
@@ -76,6 +108,7 @@ try
     app.UseSerilogRequestLogging();
     app.UseHttpsRedirection();
     app.UseCors("Frontend");
+    app.UseRateLimiter();
     app.UseAuthentication();
     app.UseAuthorization();
 

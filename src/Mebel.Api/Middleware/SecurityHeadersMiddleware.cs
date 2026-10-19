@@ -16,24 +16,19 @@ public sealed class SecurityHeadersMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        context.Response.OnStarting(() =>
+        var headers = context.Response.Headers;
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        if (!string.IsNullOrWhiteSpace(_options.ContentSecurityPolicy))
         {
-            var headers = context.Response.Headers;
-            headers["X-Content-Type-Options"] = "nosniff";
-            headers["X-Frame-Options"] = "DENY";
-            headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-            if (!string.IsNullOrWhiteSpace(_options.ContentSecurityPolicy))
-            {
-                headers["Content-Security-Policy"] = _options.ContentSecurityPolicy;
-            }
+            headers["Content-Security-Policy"] = _options.ContentSecurityPolicy;
+        }
 
-            if (_options.EnableHsts && context.Request.IsHttps)
-            {
-                headers["Strict-Transport-Security"] = $"max-age={_options.HstsMaxAgeSeconds}; includeSubDomains";
-            }
-
-            return Task.CompletedTask;
-        });
+        if (_options.EnableHsts && context.Request.IsHttps)
+        {
+            headers["Strict-Transport-Security"] = $"max-age={_options.HstsMaxAgeSeconds}; includeSubDomains";
+        }
 
         await _next(context);
     }

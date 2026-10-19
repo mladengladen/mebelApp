@@ -10,7 +10,10 @@ using Mebel.Infrastructure.Persistence.Interceptors;
 using Mebel.Infrastructure.Persistence.Seed;
 using Mebel.Infrastructure.Storage;
 using Mebel.Application.Features.Settings;
+using Mebel.Application.Features.Settlements;
 using Mebel.Infrastructure.Persistence.Services;
+using Mebel.Infrastructure.Auth;
+using Mebel.Infrastructure.Persistence.Repositories;
 using Mebel.Infrastructure.Translation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -25,6 +28,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<AuditSaveChangesInterceptor>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IUserTokenRepository, UserTokenRepository>();
+        services.AddScoped<IAddressRepository, AddressRepository>();
+        services.AddScoped<ISettlementRepository, SettlementRepository>();
+        services.AddScoped<IPasswordHasher, AspNetPasswordHasher>();
+        services.AddScoped<ITokenHasher, Sha256TokenHasher>();
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddScoped<IAuthEmailSender, AuthEmailSender>();
 
         services.AddDbContext<AppDbContext>((sp, options) =>
         {
@@ -62,6 +73,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITranslationService, StubTranslationService>();
         services.AddMemoryCache();
         services.AddScoped<IPublicSettingsService, PublicSettingsService>();
+        services.AddScoped<ISettlementsQueryService, SettlementsQueryService>();
         services.AddScoped<DatabaseSeeder>();
 
         return services;

@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button'
 import { Badge } from '../ui/Badge'
+import { useAuth } from '../../lib/auth/AuthContext'
 
 export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCart: () => void }) {
   const { t, i18n } = useTranslation('common')
+  const { user, logout, bootstrapping } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
 
   return (
@@ -34,9 +36,29 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
           <Link to="/orders" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
             {t('myOrders')}
           </Link>
-          <Link to="/login" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
-            {t('login')}
-          </Link>
+          {!bootstrapping && user ? (
+            <>
+              <Link to="/profile" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
+                {t('profile')}
+              </Link>
+              <button
+                type="button"
+                className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
+                onClick={() => void logout()}
+              >
+                {t('logout')}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
+                {t('login')}
+              </Link>
+              <Link to="/register" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
+                {t('register')}
+              </Link>
+            </>
+          )}
         </nav>
 
         <div className="flex items-center gap-2">
@@ -67,9 +89,31 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
           <Link to="/orders" onClick={() => setMenuOpen(false)}>
             {t('myOrders')}
           </Link>
-          <Link to="/login" onClick={() => setMenuOpen(false)}>
-            {t('login')}
-          </Link>
+          {!bootstrapping && user ? (
+            <>
+              <Link to="/profile" onClick={() => setMenuOpen(false)}>
+                {t('profile')}
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  void logout()
+                }}
+              >
+                {t('logout')}
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" onClick={() => setMenuOpen(false)}>
+                {t('login')}
+              </Link>
+              <Link to="/register" onClick={() => setMenuOpen(false)}>
+                {t('register')}
+              </Link>
+            </>
+          )}
         </nav>
       ) : null}
     </header>

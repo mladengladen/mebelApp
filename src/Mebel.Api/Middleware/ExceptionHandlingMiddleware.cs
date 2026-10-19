@@ -1,5 +1,7 @@
 using System.Text.Json;
+using FluentValidation;
 using Mebel.Application.Common.Exceptions;
+using Mebel.Application.Features.Auth;
 
 namespace Mebel.Api.Middleware;
 
@@ -20,10 +22,20 @@ public sealed class ExceptionHandlingMiddleware
         {
             await _next(context);
         }
+        catch (ValidationException ex)
+        {
+            var errors = ex.Errors.Select(e => new { e.PropertyName, e.ErrorMessage }).ToList();
+            await WriteErrorAsync(
+                context,
+                StatusCodes.Status400BadRequest,
+                AuthErrorCodes.ValidationFailed,
+                "Validation failed.",
+                errors);
+        }
         catch (ApplicationExceptionBase ex)
         {
             _logger.LogWarning(ex, "Application error {Code}", ex.Code);
-            await WriteErrorAsync(context, StatusCodes.Status400BadRequest, ex.Code, ex.Message, ex.Params);
+            await WriteErrorAsync(context, ex.StatusCode, ex.Code, ex.Message, ex.Params);
         }
         catch (Exception ex)
         {

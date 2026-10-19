@@ -1,6 +1,6 @@
 # Mebel
 
-B2C furniture web shop (ASP.NET Core 10 + React/Vite). Phase 1 delivers the **foundation** only: onion solution, EF schema/migrations/seed, Hangfire/health/OpenAPI wiring, Tailwind design shell, and CI.
+B2C furniture web shop (ASP.NET Core 10 + React/Vite). Current branch includes **Phase 1 foundation** plus **Phase 2 Auth**: register/verify/login/refresh, profile & addresses, CSRF header, lockout, refresh reuse detection, and React auth UI with route guards.
 
 This project does **not** use Docker. Point the API at your own SQL Server with a connection string.
 
@@ -106,9 +106,20 @@ Notable options:
 | `Seed` | Admin email/password (secret) |
 | `Settings` table | Runtime business settings (seeded; admin-editable later) |
 
+## Auth (Phase 2)
+
+- Access JWT is returned in JSON and kept **in memory** in the SPA (never `localStorage`).
+- Refresh token is an HttpOnly `SameSite=Lax` cookie `mebel_refresh` (path `/api/auth`), hashed in `UserTokens`, rotated on every refresh.
+- Every non-GET `/api` call must send `X-Requested-With: mebel-web` (added by the frontend `apiFetch` helper).
+- Seeded Admin: `Seed:AdminEmail` / `Seed:AdminPassword` (email already verified).
+
+Useful endpoints: `POST /api/auth/register|login|refresh|logout|verify-email|resend-verification|forgot-password|reset-password`, `GET/PUT /api/profile`, `GET/POST/PUT/DELETE /api/addresses`, `GET /api/settlements`.
+
+Local smoke: register → open verification link from Hangfire/SMTP → login → Profile → add address. Or log in as Admin with the seed password.
+
 ## Hangfire admin access
 
-1. Authenticate as Admin (Auth phase).
+1. Authenticate as Admin (JWT in memory + refresh cookie).
 2. `POST /api/admin/hangfire-session` with CSRF header `X-Requested-With: mebel-web`.
 3. Open `/hangfire` in the same browser (HttpOnly cookie scoped to `/hangfire`).
 
@@ -137,8 +148,10 @@ CI runs unit, architecture, format (non-blocking in Phase 1), and frontend lint/
 
 Architecture tests enforce onion dependency rules (Domain inward-only; controllers must not reference Infrastructure/EF).
 
-## Phase 1 scope / out of scope
+## Phase scope
 
-**In:** schema + EF + seed, DI/options, Serilog + correlation id, `/health`, Hangfire + email queue stub, audit interceptor, security headers, OpenAPI + `api:generate` script, frontend tokens/Manrope/app shell/base UI/i18n/proxy, CI skeleton, README.
+**Phase 1:** schema + EF + seed, DI/options, Serilog + correlation id, `/health`, Hangfire + email queue stub, audit interceptor, security headers, OpenAPI + `api:generate` script, frontend tokens/Manrope/app shell/base UI/i18n/proxy, CI skeleton.
 
-**Out:** Auth, Catalog, Checkout, Admin feature work, Playwright scenarios, real Azure Translator, mock payment page, Docker.
+**Phase 2 (this branch):** Auth register/verify/login/refresh/logout/forgot-reset, CSRF filter, lockout + refresh reuse, profile + addresses, React auth flows + guards + i18n, unit tests for lockout/reuse/CSRF/security headers.
+
+**Out (later):** Catalog, Checkout, Admin feature work, Playwright scenarios, real Azure Translator, mock payment page. No Docker.

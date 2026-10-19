@@ -1,5 +1,8 @@
 using FluentValidation;
 using Mebel.Application.Common.Options;
+using Mebel.Application.Features.Addresses;
+using Mebel.Application.Features.Auth;
+using Mebel.Application.Features.Profile;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +13,9 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddValidatorsFromAssembly(typeof(ServiceCollectionExtensions).Assembly);
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IProfileService, ProfileService>();
+        services.AddScoped<IAddressService, AddressService>();
 
         BindOptions<JwtOptions>(services, configuration, JwtOptions.SectionName);
         BindOptions<SmtpOptions>(services, configuration, SmtpOptions.SectionName);
