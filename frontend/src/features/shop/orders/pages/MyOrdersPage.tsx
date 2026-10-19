@@ -6,18 +6,8 @@ import { Spinner } from '../../../../components/ui/Spinner'
 import { useAuth } from '../../../../lib/auth/AuthContext'
 import { apiFetch } from '../../../../lib/api/client'
 import { formatMKD } from '../../../../lib/formatMKD'
+import { formatStoreDateTime } from '../../../../lib/formatStoreDateTime'
 import { listMyOrders, type OrderListItem } from '../api/ordersQueryApi'
-
-function formatWhen(iso: string, locale: string) {
-  try {
-    return new Intl.DateTimeFormat(locale === 'mk' ? 'mk-MK' : 'en-GB', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
-}
 
 export function MyOrdersPage() {
   const { t, i18n } = useTranslation(['orders', 'common'])
@@ -87,7 +77,7 @@ export function MyOrdersPage() {
                   <p className="font-semibold tabular-nums">
                     {t('orders:orderNumber')} {o.orderNumber}
                   </p>
-                  <p className="text-sm text-[var(--color-text-muted)]">{formatWhen(o.createdAt, locale)}</p>
+                  <p className="text-sm text-[var(--color-text-muted)]">{formatStoreDateTime(o.createdAt, locale)}</p>
                 </div>
                 <p className="text-sm font-medium">{t(`orders:statuses.${o.status}`)}</p>
               </div>

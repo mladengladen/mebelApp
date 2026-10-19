@@ -3,18 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '../../../../components/ui/Button'
 import { Modal } from '../../../../components/ui/Modal'
 import { formatMKD } from '../../../../lib/formatMKD'
+import { formatStoreDateTime } from '../../../../lib/formatStoreDateTime'
 import type { OrderDetail } from '../api/ordersQueryApi'
-
-function formatWhen(iso: string, locale: string) {
-  try {
-    return new Intl.DateTimeFormat(locale === 'mk' ? 'mk-MK' : 'en-GB', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
-}
 
 export function OrderDetailView({
   order,
@@ -58,7 +48,7 @@ export function OrderDetailView({
     <div className="space-y-6">
       <header className="space-y-1">
         <p className="text-sm text-[var(--color-text-muted)]">
-          {t('orders:placedAt')}: {formatWhen(order.createdAt, locale)}
+          {t('orders:placedAt')}: {formatStoreDateTime(order.createdAt, locale)}
         </p>
         <h1 className="text-2xl font-semibold tabular-nums">
           {t('orders:orderNumber')} {order.orderNumber}
@@ -72,7 +62,7 @@ export function OrderDetailView({
         </p>
         {order.canCancel && order.cancelDeadlineUtc ? (
           <p className="text-sm text-[var(--color-text-muted)]">
-            {t('orders:cancelDeadline', { time: formatWhen(order.cancelDeadlineUtc, locale) })}
+            {t('orders:cancelDeadline', { time: formatStoreDateTime(order.cancelDeadlineUtc, locale) })}
           </p>
         ) : null}
       </header>
@@ -135,7 +125,7 @@ export function OrderDetailView({
                 <strong>{t(`orders:statuses.${h.newStatus}`)}</strong>
               </p>
               <p className="text-[var(--color-text-muted)]">
-                {formatWhen(h.createdAt, locale)}
+                {formatStoreDateTime(h.createdAt, locale)}
                 {h.note ? ` — ${h.note}` : null}
               </p>
             </li>

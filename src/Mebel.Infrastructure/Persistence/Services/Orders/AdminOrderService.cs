@@ -1,4 +1,5 @@
 using Mebel.Application.Common.Exceptions;
+using Mebel.Application.Common.Helpers;
 using Mebel.Application.Common.Options;
 using Mebel.Application.Features.Orders;
 using Mebel.Domain.Entities;
@@ -13,15 +14,18 @@ public sealed class AdminOrderService : IAdminOrderService
     private readonly AppDbContext _db;
     private readonly IOrderStatusService _status;
     private readonly PagingOptions _paging;
+    private readonly AppOptions _app;
 
     public AdminOrderService(
         AppDbContext db,
         IOrderStatusService status,
-        IOptions<PagingOptions> paging)
+        IOptions<PagingOptions> paging,
+        IOptions<AppOptions> app)
     {
         _db = db;
         _status = status;
         _paging = paging.Value;
+        _app = app.Value;
     }
 
     public async Task<AdminOrderListResponse> ListAsync(
@@ -50,15 +54,17 @@ public sealed class AdminOrderService : IAdminOrderService
             q = q.Where(o => o.DeliveryMethod == deliveryMethod);
         }
 
+        var storeTz = StoreTimeZone.Resolve(_app.StoreTimeZone);
+
         if (query.FromDate is DateOnly from)
         {
-            var fromUtc = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            var fromUtc = StoreTimeZone.StartOfLocalDayUtc(from, storeTz);
             q = q.Where(o => o.CreatedAt >= fromUtc);
         }
 
         if (query.ToDate is DateOnly to)
         {
-            var toUtcExclusive = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            var toUtcExclusive = StoreTimeZone.StartOfLocalDayUtc(to.AddDays(1), storeTz);
             q = q.Where(o => o.CreatedAt < toUtcExclusive);
         }
 

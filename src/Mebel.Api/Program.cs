@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Hangfire;
 using Mebel.Api.Filters;
 using Mebel.Api.Middleware;
+using Mebel.Api.Serialization;
 using Mebel.Api.Services;
 using Mebel.Application.Common.Interfaces;
 using Mebel.Application.Common.Options;
@@ -38,6 +39,10 @@ try
     builder.Services.AddControllers(options =>
     {
         options.Filters.AddService<CsrfHeaderFilter>();
+    }).AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+        options.JsonSerializerOptions.Converters.Add(new UtcNullableDateTimeJsonConverter());
     });
     builder.Services.AddOpenApi();
     builder.Services.AddMemoryCache();

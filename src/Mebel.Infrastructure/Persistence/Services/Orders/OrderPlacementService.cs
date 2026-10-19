@@ -424,16 +424,7 @@ public sealed class OrderPlacementService : IOrderPlacementService
 
     private async Task<string> NextOrderNumberAsync(DateTime utcNow, CancellationToken cancellationToken)
     {
-        TimeZoneInfo tz;
-        try
-        {
-            tz = TimeZoneInfo.FindSystemTimeZoneById(_app.StoreTimeZone);
-        }
-        catch (TimeZoneNotFoundException)
-        {
-            tz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Belgrade");
-        }
-
+        var tz = StoreTimeZone.Resolve(_app.StoreTimeZone);
         var localDateTime = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), tz);
         var localDate = DateOnly.FromDateTime(localDateTime);
 

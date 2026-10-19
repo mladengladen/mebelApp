@@ -7,22 +7,12 @@ import { Spinner } from '../../../components/ui/Spinner'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatMKD } from '../../../lib/formatMKD'
+import { formatStoreDateTime } from '../../../lib/formatStoreDateTime'
 import {
   listAdminOrders,
   type AdminOrderListFilters,
   type AdminOrderListItem,
 } from '../api/adminOrdersApi'
-
-function formatWhen(iso: string, locale: string) {
-  try {
-    return new Intl.DateTimeFormat(locale === 'mk' ? 'mk-MK' : 'en-GB', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso))
-  } catch {
-    return iso
-  }
-}
 
 const emptyFilters: AdminOrderListFilters = {
   status: '',
@@ -208,7 +198,7 @@ export function AdminOrdersPage() {
                     <p className="font-semibold tabular-nums">{o.orderNumber}</p>
                     <p className="text-sm">{t(`orders:statuses.${o.status}`)}</p>
                   </div>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">{formatWhen(o.createdAt, locale)}</p>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">{formatStoreDateTime(o.createdAt, locale)}</p>
                   <p className="mt-1 text-sm">{o.customerLabel ?? '—'}</p>
                   <p className="mt-2 font-semibold tabular-nums">{formatMKD(o.total, locale)}</p>
                 </Link>
@@ -236,7 +226,7 @@ export function AdminOrdersPage() {
                         {o.orderNumber}
                       </Link>
                     </td>
-                    <td className="px-3 py-3 text-[var(--color-text-muted)]">{formatWhen(o.createdAt, locale)}</td>
+                    <td className="px-3 py-3 text-[var(--color-text-muted)]">{formatStoreDateTime(o.createdAt, locale)}</td>
                     <td className="px-3 py-3">{o.customerLabel ?? '—'}</td>
                     <td className="px-3 py-3">{t(`orders:statuses.${o.status}`)}</td>
                     <td className="px-3 py-3">{t(`orders:paymentStatuses.${o.paymentStatus}`)}</td>
