@@ -53,7 +53,9 @@ public sealed class AdminSettingsService : IAdminSettingsService
             [SettingKeys.ContactPhone] = request.ContactPhone.Trim(),
         };
 
+        // DbContext defaults to NoTracking — must track rows or Value edits are ignored by SaveChanges.
         var existing = await _db.Settings
+            .AsTracking()
             .Where(s => values.Keys.Contains(s.Key))
             .ToListAsync(cancellationToken);
 

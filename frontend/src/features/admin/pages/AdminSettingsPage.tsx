@@ -51,7 +51,9 @@ export function AdminSettingsPage() {
     return () => {
       cancelled = true
     }
-  }, [authFetch, t])
+    // Load once when authFetch is ready — do not re-fetch on i18n `t` identity changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
+  }, [authFetch])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -59,8 +61,10 @@ export function AdminSettingsPage() {
     setSaved(false)
     setError(null)
     try {
-      const next = await updateAdminSettings(form, authFetch)
-      setForm(next)
+      await updateAdminSettings(form, authFetch)
+      // Reload from GET so the form always mirrors persisted DB values.
+      const confirmed = await getAdminSettings(authFetch)
+      setForm(confirmed)
       setSaved(true)
     } catch {
       setError(t('admin:errors.generic'))
