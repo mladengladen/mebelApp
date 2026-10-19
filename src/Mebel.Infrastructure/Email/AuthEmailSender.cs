@@ -18,7 +18,7 @@ public sealed class AuthEmailSender : IAuthEmailSender
 
     public void SendEmailVerification(string toEmail, string firstName, string rawToken, string language)
     {
-        // Same-origin /api URL so Vite proxies to the API (GET, no CSRF). API then redirects to the SPA result page.
+        // SPA route only — do not email /api/… on the Vite host (full-page proxy → ERR_EMPTY_RESPONSE).
         var link = AuthFrontendLinks.VerifyEmail(_app.FrontendBaseUrl, rawToken);
         var safeHref = Escape(link);
         var (subject, body) = language.StartsWith("mk", StringComparison.OrdinalIgnoreCase)

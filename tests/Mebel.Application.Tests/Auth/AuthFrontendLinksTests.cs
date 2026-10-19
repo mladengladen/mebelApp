@@ -6,10 +6,12 @@ namespace Mebel.Application.Tests.Auth;
 public sealed class AuthFrontendLinksTests
 {
     [Fact]
-    public void VerifyEmail_UsesSameOriginApiPath_AndUrlEncodesToken()
+    public void VerifyEmail_UsesSpaRoute_NotViteApiProxy_AndUrlEncodesToken()
     {
+        // Must NOT be /api/auth/verify-email on the frontend origin (Vite full-page proxy breaks).
         var link = AuthFrontendLinks.VerifyEmail("http://localhost:5173/", "abc+/=xyz");
-        Assert.Equal("http://localhost:5173/api/auth/verify-email?token=abc%2B%2F%3Dxyz", link);
+        Assert.Equal("http://localhost:5173/verify-email?token=abc%2B%2F%3Dxyz", link);
+        Assert.DoesNotContain("/api/", link, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -17,7 +19,7 @@ public sealed class AuthFrontendLinksTests
     {
         var token = "Ab0-_XyZ";
         var link = AuthFrontendLinks.VerifyEmail("http://localhost:5173", token);
-        Assert.Equal($"http://localhost:5173/api/auth/verify-email?token={token}", link);
+        Assert.Equal($"http://localhost:5173/verify-email?token={token}", link);
     }
 
     [Fact]

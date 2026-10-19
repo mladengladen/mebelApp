@@ -54,7 +54,8 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Email link target (GET, no CSRF). Proxied via Vite /api → verifies then redirects to the SPA result page.
+    /// Optional API-host deep link (e.g. http://localhost:5080/api/auth/verify-email?token=…).
+    /// Verification emails use the SPA route instead — do not put Vite-origin /api/… in emails.
     /// </summary>
     [HttpGet("verify-email")]
     [ProducesResponseType(StatusCodes.Status302Found)]
@@ -71,6 +72,7 @@ public sealed class AuthController : ControllerBase
         }
     }
 
+    /// <summary>Called by the SPA /verify-email page via fetch (Vite XHR proxy is fine).</summary>
     [HttpPost("verify-email")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request, CancellationToken cancellationToken)

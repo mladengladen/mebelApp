@@ -4,6 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { apiFetch } from '../../../../lib/api/client'
 import { Spinner } from '../../../../components/ui/Spinner'
 
+/**
+ * Email links land here: /verify-email?token=…
+ * Verification is done via XHR POST /api/auth/verify-email (Vite proxy works for fetch).
+ * Does not use AuthProvider / refresh — works for logged-out users.
+ */
 export function VerifyEmailPage() {
   const { t } = useTranslation('auth')
   const [params] = useSearchParams()
@@ -11,7 +16,7 @@ export function VerifyEmailPage() {
   const ran = useRef(false)
 
   useEffect(() => {
-    // Prefer result from GET /api/auth/verify-email redirect (email link path).
+    // Optional: API-host GET redirect lands with ?status=ok|error
     const result = params.get('status')
     if (result === 'ok') {
       setStatus('ok')
@@ -22,7 +27,6 @@ export function VerifyEmailPage() {
       return
     }
 
-    // Legacy / fallback: SPA POST with ?token=
     const token = params.get('token')
     if (!token) {
       setStatus('error')
@@ -34,12 +38,16 @@ export function VerifyEmailPage() {
     ran.current = true
 
     void (async () => {
-      const res = await apiFetch('/api/auth/verify-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
-      })
-      setStatus(res.ok ? 'ok' : 'error')
+      try {
+        const res = await apiFetch('/api/auth/verify-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token }),
+        })
+        setStatus(res.ok ? 'ok' : 'error')
+      } catch {
+        setStatus('error')
+      }
     })()
   }, [params])
 

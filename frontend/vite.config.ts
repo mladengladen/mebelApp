@@ -17,6 +17,8 @@ export default defineConfig({
     port: 5173,
     // Allow Cloudflare quick tunnels (and similar) for phone preview
     allowedHosts: true,
+    // XHR/fetch proxy only. Do not put email deep links at /api/… on this origin —
+    // full-page browser navigation through the proxy can fail with ERR_EMPTY_RESPONSE.
     proxy: {
       '/api': {
         target: 'http://localhost:5080',

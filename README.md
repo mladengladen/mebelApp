@@ -113,9 +113,11 @@ Notable options:
 - Every non-GET `/api` call must send `X-Requested-With: mebel-web` (added by the frontend `apiFetch` helper).
 - Seeded Admin: `Seed:AdminEmail` / `Seed:AdminPassword` (email already verified).
 
-Useful endpoints: `POST /api/auth/register|login|refresh|logout|verify-email|resend-verification|forgot-password|reset-password`, `GET/PUT /api/profile`, `GET/POST/PUT/DELETE /api/addresses`, `GET /api/settlements`.
+Useful endpoints: `POST /api/auth/register|login|refresh|logout|verify-email|resend-verification|forgot-password|reset-password`, optional `GET /api/auth/verify-email?token=` (API host only), `GET/PUT /api/profile`, `GET/POST/PUT/DELETE /api/addresses`, `GET /api/settlements`.
 
-Local smoke: register → open verification link from Hangfire/SMTP → login → Profile → add address. Or log in as Admin with the seed password.
+**Email verification links** use the SPA: `{App:FrontendBaseUrl}/verify-email?token=…` (default `http://localhost:5173`). The page then `POST`s `/api/auth/verify-email` via fetch (Vite XHR proxy). Do **not** put `http://localhost:5173/api/auth/verify-email` in emails — full-page Vite `/api` navigation often returns `ERR_EMPTY_RESPONSE` and never hits Kestrel.
+
+Local smoke: register → **resend** if needed → open the new verification link → confirm API logs `POST /api/auth/verify-email` → success UI → login → Profile → add address. Or log in as Admin with the seed password.
 
 ## Hangfire admin access
 
