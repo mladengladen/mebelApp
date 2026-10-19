@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Mebel.Api/Mebel.Api.csproj" />
+    <Project Path="src/Mebel.Application/Mebel.Application.csproj" />
+    <Project Path="src/Mebel.Domain/Mebel.Domain.csproj" />
+    <Project Path="src/Mebel.Infrastructure/Mebel.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Mebel.Api.Tests/Mebel.Api.Tests.csproj" />
+    <Project Path="tests/Mebel.Application.Tests/Mebel.Application.Tests.csproj" />
+    <Project Path="tests/Mebel.ArchitectureTests/Mebel.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>

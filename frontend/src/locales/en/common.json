@@ -1,0 +1,22 @@
+{
+  "menu": "Menu",
+  "articles": "Articles",
+  "myOrders": "My Orders",
+  "login": "Login",
+  "language": "Language",
+  "cart": "Cart",
+  "close": "Close",
+  "cartEmpty": "Your cart is empty",
+  "cartEmptyHint": "Browse articles and add something you like.",
+  "total": "Total",
+  "order": "Order",
+  "footerTagline": "Calm furniture for everyday living.",
+  "privacy": "Privacy Policy",
+  "cookies": "Cookie Policy",
+  "terms": "Terms of Sale",
+  "returns": "Returns",
+  "homeHeadline": "Furniture that feels at home",
+  "homeSubtext": "Browse sofas, tables, and chairs — crafted for modern living rooms.",
+  "homeCta": "Shop categories",
+  "placeholderPage": "Coming in a later phase."
+}

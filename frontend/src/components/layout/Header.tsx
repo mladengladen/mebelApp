@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { Button } from '../ui/Button'
+import { Badge } from '../ui/Badge'
+
+export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCart: () => void }) {
+  const { t, i18n } = useTranslation('common')
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  return (
+    <header className="sticky top-0 z-[var(--z-header)] border-b border-[var(--color-border)] bg-[color-mix(in_srgb,var(--color-bg-elevated)_92%,transparent)] backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            type="button"
+            className="md:hidden"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-nav"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            {t('menu')}
+          </Button>
+          <Link to="/" className="text-lg font-bold tracking-tight text-[var(--color-text)]">
+            Mebel
+          </Link>
+        </div>
+
+        <nav className="hidden items-center gap-4 md:flex" aria-label="Main">
+          <Link to="/articles" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
+            {t('articles')}
+          </Link>
+          <Link to="/orders" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
+            {t('myOrders')}
+          </Link>
+          <Link to="/login" className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]">
+            {t('login')}
+          </Link>
+        </nav>
+
+        <div className="flex items-center gap-2">
+          <label className="sr-only" htmlFor="lang">
+            {t('language')}
+          </label>
+          <select
+            id="lang"
+            className="min-h-11 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-2 text-sm"
+            value={i18n.language.startsWith('mk') ? 'mk' : 'en'}
+            onChange={(e) => void i18n.changeLanguage(e.target.value)}
+          >
+            <option value="en">EN</option>
+            <option value="mk">MK</option>
+          </select>
+          <Button type="button" variant="secondary" onClick={onOpenCart} aria-label={t('cart')}>
+            {t('cart')}
+            {cartCount > 0 ? <Badge>{cartCount}</Badge> : null}
+          </Button>
+        </div>
+      </div>
+
+      {menuOpen ? (
+        <nav id="mobile-nav" className="animate-fade-up flex flex-col gap-2 border-t border-[var(--color-border)] px-4 py-3 md:hidden" aria-label="Mobile">
+          <Link to="/articles" onClick={() => setMenuOpen(false)}>
+            {t('articles')}
+          </Link>
+          <Link to="/orders" onClick={() => setMenuOpen(false)}>
+            {t('myOrders')}
+          </Link>
+          <Link to="/login" onClick={() => setMenuOpen(false)}>
+            {t('login')}
+          </Link>
+        </nav>
+      ) : null}
+    </header>
+  )
+}
