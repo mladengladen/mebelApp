@@ -1,4 +1,5 @@
 using Mebel.Domain.Entities;
+using Mebel.Domain.Enums;
 
 namespace Mebel.Application.Features.Orders;
 
@@ -23,5 +24,16 @@ public interface IOrderStatusService
     Task CancelTrackedOrderBySystemAsync(
         Order order,
         string note,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Admin status change (Processed / Completed / Canceled). Enforces payment rules,
+    /// restores stock on cancel, writes history, sends status email, saves.
+    /// </summary>
+    Task ChangeStatusByAdminAsync(
+        int orderId,
+        int adminUserId,
+        OrderStatus newStatus,
+        string? note,
         CancellationToken cancellationToken = default);
 }

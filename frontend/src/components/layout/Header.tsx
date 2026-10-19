@@ -45,6 +45,12 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
                     {t('admin:adminHome')}
                   </Link>
                   <Link
+                    to="/admin/orders"
+                    className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
+                  >
+                    {t('admin:ordersNav')}
+                  </Link>
+                  <Link
                     to="/admin/settings"
                     className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
                   >
@@ -109,6 +115,9 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
                 <>
                   <Link to="/admin" onClick={() => setMenuOpen(false)}>
                     {t('admin:adminHome')}
+                  </Link>
+                  <Link to="/admin/orders" onClick={() => setMenuOpen(false)}>
+                    {t('admin:ordersNav')}
                   </Link>
                   <Link to="/admin/settings" onClick={() => setMenuOpen(false)}>
                     {t('admin:settings')}

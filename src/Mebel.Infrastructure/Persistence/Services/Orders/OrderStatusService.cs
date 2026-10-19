@@ -88,6 +88,82 @@ public sealed class OrderStatusService : IOrderStatusService
         await ApplyCancelCoreAsync(order, changedByUserId: null, note, sendEmail: true, cancellationToken);
     }
 
+    public async Task ChangeStatusByAdminAsync(
+        int orderId,
+        int adminUserId,
+        OrderStatus newStatus,
+        string? note,
+        CancellationToken cancellationToken = default)
+    {
+        _db.ChangeTracker.Clear();
+        var order = await _db.Orders
+            .AsTracking()
+            .Include(o => o.Items)
+            .Include(o => o.History)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new BusinessException(OrderErrorCodes.OrderNotFound, "Order was not found.", 404);
+
+        if (!OrderStatusTransitions.IsAllowed(order.Status, newStatus))
+        {
+            throw new BusinessException(
+                OrderErrorCodes.InvalidStatusTransition,
+                "This status change is not allowed.",
+                400);
+        }
+
+        if (newStatus == OrderStatus.Canceled)
+        {
+            var cancelNote = string.IsNullOrWhiteSpace(note) ? "Canceled by admin" : note.Trim();
+            await ApplyCancelCoreAsync(order, adminUserId, cancelNote, sendEmail: true, cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
+        if (newStatus is OrderStatus.Processed or OrderStatus.Completed
+            && order.PaymentMethod == PaymentMethod.Card
+            && order.PaymentStatus != PaymentStatus.Paid)
+        {
+            throw new BusinessException(
+                OrderErrorCodes.PaymentNotPaid,
+                "Card orders must be paid before this status change.",
+                400);
+        }
+
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var old = order.Status;
+        order.Status = newStatus;
+        order.UpdatedAt = now;
+
+        if (newStatus == OrderStatus.Completed
+            && order.PaymentMethod == PaymentMethod.COD
+            && order.PaymentStatus != PaymentStatus.Paid)
+        {
+            order.PaymentStatus = PaymentStatus.Paid;
+        }
+
+        var historyNote = string.IsNullOrWhiteSpace(note)
+            ? $"Status set by admin to {newStatus}"
+            : note.Trim();
+        order.History.Add(new OrderHistory
+        {
+            OldStatus = old,
+            NewStatus = newStatus,
+            ChangedByUserId = adminUserId,
+            Note = historyNote,
+            CreatedAt = now
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var email = await ResolveEmailAsync(order, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var window = await GetCancelWindowMinutesAsync(cancellationToken);
+            var detail = OrderMapping.ToDetail(order, email, window, now);
+            _emails.SendOrderStatusChanged(detail, email, order.PreferredLanguage);
+        }
+    }
+
     private async Task<CancelOrderResult> CancelAsCustomerAsync(
         Order order,
         int? userId,

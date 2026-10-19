@@ -93,6 +93,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IOrderPlacementService, OrderPlacementService>();
         services.AddScoped<IOrderQueryService, OrderQueryService>();
         services.AddScoped<IOrderStatusService, OrderStatusService>();
+        services.AddScoped<IAdminOrderService, AdminOrderService>();
         services.AddScoped<IPaymentCompletionService, PaymentCompletionService>();
         services.AddScoped<IOrderEmailSender, OrderEmailSender>();
         services.AddScoped<DatabaseSeeder>();

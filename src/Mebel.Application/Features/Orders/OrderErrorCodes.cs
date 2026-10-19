@@ -21,4 +21,6 @@ public static class OrderErrorCodes
     public const string OrderNotFound = "OrderNotFound";
     public const string CancelNotAllowed = "CancelNotAllowed";
     public const string CancellationWindowPassed = "CancellationWindowPassed";
+    public const string InvalidStatusTransition = "InvalidStatusTransition";
+    public const string PaymentNotPaid = "PaymentNotPaid";
 }

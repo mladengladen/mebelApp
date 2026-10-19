@@ -19,6 +19,8 @@ import { OrderDetailPage } from '../features/shop/orders/pages/OrderDetailPage'
 import { OrderTrackingPage } from '../features/shop/orders/pages/OrderTrackingPage'
 import { AdminHomePage } from '../features/admin/pages/AdminHomePage'
 import { AdminSettingsPage } from '../features/admin/pages/AdminSettingsPage'
+import { AdminOrdersPage } from '../features/admin/pages/AdminOrdersPage'
+import { AdminOrderDetailPage } from '../features/admin/pages/AdminOrderDetailPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -47,6 +49,8 @@ export function AppRoutes() {
         <Route element={<RequireAuth roles={['Admin']} />}>
           <Route path="admin" element={<AdminHomePage />} />
           <Route path="admin/settings" element={<AdminSettingsPage />} />
+          <Route path="admin/orders" element={<AdminOrdersPage />} />
+          <Route path="admin/orders/:id" element={<AdminOrderDetailPage />} />
         </Route>
       </Route>
     </Routes>
