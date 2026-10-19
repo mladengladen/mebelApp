@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
@@ -20,6 +20,7 @@ const statusOptions = [
 export function AdminReturnsPage() {
   const { t, i18n } = useTranslation('admin')
   const { authFetch } = useAuth()
+  const navigate = useNavigate()
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
   const [status, setStatus] = useState('')
   const [fromDate, setFromDate] = useState('')
@@ -79,6 +80,10 @@ export function AdminReturnsPage() {
             ? 'returnStatusCompleted'
             : 'returnStatusPending',
     )
+
+  function openDetail(id: number) {
+    navigate(`/admin/returns/${id}`)
+  }
 
   return (
     <div className="animate-fade-up mx-auto max-w-4xl space-y-6">
@@ -145,55 +150,105 @@ export function AdminReturnsPage() {
         <EmptyState title={t('returnsEmpty')} description={t('returnsEmptyHint')} />
       ) : (
         <>
-          <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)] md:hidden">
+          {/* Mobile: entire card is the link (same idea as Admin Orders) */}
+          <ul className="grid gap-3 md:hidden">
             {items.map((r) => (
-              <li key={r.id} className="p-3">
-                <Link to={`/admin/returns/${r.id}`} className="font-medium text-[var(--color-accent)]">
-                  #{r.id} · {r.orderNumber}
+              <li key={r.id}>
+                <Link
+                  to={`/admin/returns/${r.id}`}
+                  className="block rounded-[var(--radius-lg)] border border-[var(--color-border)] p-4 transition hover:border-[var(--color-accent)]"
+                >
+                  <div className="flex justify-between gap-2">
+                    <p className="font-semibold">
+                      #{r.id} · {r.orderNumber}
+                    </p>
+                    <p className="text-sm">{statusLabel(r.status)}</p>
+                  </div>
+                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                    {formatStoreDateTime(r.createdAt, locale)}
+                  </p>
+                  <p className="mt-1 text-sm">{r.customerEmail}</p>
+                  <p className="mt-1 text-sm">
+                    {r.articleName} × {r.quantity}
+                  </p>
+                  <p className="mt-2 text-sm font-medium text-[var(--color-accent)]">{t('openReturn')}</p>
                 </Link>
-                <p className="text-sm text-[var(--color-text-muted)]">
-                  {r.customerEmail} · {r.articleName} × {r.quantity}
-                </p>
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  {statusLabel(r.status)} · {formatStoreDateTime(r.createdAt, locale)}
-                </p>
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-[var(--radius-md)] border border-[var(--color-border)] md:block">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[var(--color-surface)] text-[var(--color-text-muted)]">
-                <tr>
-                  <th className="px-3 py-2">#</th>
-                  <th className="px-3 py-2">{t('ordersTitle')}</th>
-                  <th className="px-3 py-2">{t('customerFilter')}</th>
-                  <th className="px-3 py-2">{t('articlesNav')}</th>
-                  <th className="px-3 py-2">{t('returnStatus')}</th>
-                  <th className="px-3 py-2">{t('fromDate')}</th>
+
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
+                  <th className="px-3 py-2 font-medium">#</th>
+                  <th className="px-3 py-2 font-medium">{t('ordersTitle')}</th>
+                  <th className="px-3 py-2 font-medium">{t('customerFilter')}</th>
+                  <th className="px-3 py-2 font-medium">{t('articlesNav')}</th>
+                  <th className="px-3 py-2 font-medium">{t('returnStatus')}</th>
+                  <th className="px-3 py-2 font-medium">{t('fromDate')}</th>
+                  <th className="px-3 py-2 font-medium">
+                    <span className="sr-only">{t('openReturn')}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {items.map((r) => (
-                  <tr key={r.id} className="border-t border-[var(--color-border)]">
-                    <td className="px-3 py-2">
-                      <Link to={`/admin/returns/${r.id}`} className="text-[var(--color-accent)]">
+                  <tr
+                    key={r.id}
+                    className="cursor-pointer border-b border-[var(--color-border)] hover:bg-[var(--color-surface)]"
+                    onClick={() => openDetail(r.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        openDetail(r.id)
+                      }
+                    }}
+                    tabIndex={0}
+                    role="link"
+                    aria-label={`${t('openReturn')} #${r.id}`}
+                  >
+                    <td className="px-3 py-3">
+                      <Link
+                        to={`/admin/returns/${r.id}`}
+                        className="font-medium text-[var(--color-accent)]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         {r.id}
                       </Link>
                     </td>
-                    <td className="px-3 py-2">{r.orderNumber}</td>
-                    <td className="px-3 py-2">{r.customerEmail}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-3">
+                      <Link
+                        to={`/admin/returns/${r.id}`}
+                        className="font-medium text-[var(--color-accent)] tabular-nums"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {r.orderNumber}
+                      </Link>
+                    </td>
+                    <td className="px-3 py-3">{r.customerEmail}</td>
+                    <td className="px-3 py-3">
                       {r.articleName} × {r.quantity}
                     </td>
-                    <td className="px-3 py-2">{statusLabel(r.status)}</td>
-                    <td className="px-3 py-2 text-[var(--color-text-muted)]">
+                    <td className="px-3 py-3">{statusLabel(r.status)}</td>
+                    <td className="px-3 py-3 text-[var(--color-text-muted)]">
                       {formatStoreDateTime(r.createdAt, locale)}
+                    </td>
+                    <td className="px-3 py-3">
+                      <Link
+                        to={`/admin/returns/${r.id}`}
+                        className="font-medium text-[var(--color-accent)]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {t('openReturn')}
+                      </Link>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+
           <div className="flex items-center justify-between">
             <Button
               type="button"

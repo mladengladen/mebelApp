@@ -4,9 +4,10 @@ import { Button } from '../../../../components/ui/Button'
 import { Input } from '../../../../components/ui/Input'
 import { Modal } from '../../../../components/ui/Modal'
 import { Spinner } from '../../../../components/ui/Spinner'
-import { formatStoreDateTime } from '../../../../lib/formatStoreDateTime'
 import {
+  clampReturnQuantity,
   createReturnRequest,
+  formatEligibleReturnLabel,
   listEligibleReturnItems,
   type EligibleReturnItem,
 } from '../api/returnsApi'
@@ -61,17 +62,24 @@ export function ReturnRequestModal({
   }, [open, fetcher, t])
 
   const selected = items.find((i) => i.orderItemId === orderItemId)
+  const eligibleMax = selected?.availableQuantity ?? 1
+
+  function setClampedQuantity(raw: number) {
+    setQuantity(clampReturnQuantity(raw, eligibleMax))
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!orderItemId || !selected) return
+    const qty = clampReturnQuantity(quantity, selected.availableQuantity)
+    setQuantity(qty)
     setSaving(true)
     setError(null)
     try {
       await createReturnRequest(
         {
           orderItemId: Number(orderItemId),
-          quantity,
+          quantity: qty,
           reason: reason.trim(),
           image,
         },
@@ -111,14 +119,14 @@ export function ReturnRequestModal({
               onChange={(e) => {
                 const id = Number(e.target.value)
                 setOrderItemId(id)
-                setQuantity(1)
+                const next = items.find((i) => i.orderItemId === id)
+                setQuantity(clampReturnQuantity(1, next?.availableQuantity ?? 1))
               }}
               required
             >
               {items.map((i) => (
                 <option key={i.orderItemId} value={i.orderItemId}>
-                  {i.orderNumber} · {formatStoreDateTime(i.orderCompletedAt, locale)} · {i.articleName} (
-                  {i.availableQuantity})
+                  {formatEligibleReturnLabel(i, locale)}
                 </option>
               ))}
             </select>
@@ -128,9 +136,9 @@ export function ReturnRequestModal({
             <Input
               type="number"
               min={1}
-              max={selected?.availableQuantity ?? 1}
+              max={eligibleMax}
               value={String(quantity)}
-              onChange={(e) => setQuantity(Number(e.target.value) || 1)}
+              onChange={(e) => setClampedQuantity(Number(e.target.value))}
               required
             />
           </label>

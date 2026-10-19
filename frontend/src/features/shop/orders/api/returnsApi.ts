@@ -1,4 +1,5 @@
 import type { ApiFetcher } from '../../cart/api/cartApi'
+import { formatStoreDate } from '../../../../lib/formatStoreDateTime'
 
 async function readError(res: Response) {
   const err = await res.json().catch(() => ({}))
@@ -14,7 +15,14 @@ export type EligibleReturnItem = {
   orderNumber: string
   orderCompletedAt: string
   articleName: string
+  articleNameEn: string | null
   sku: string | null
+  sizeMk: string | null
+  sizeEn: string | null
+  colorMk: string | null
+  colorEn: string | null
+  angleMk: string | null
+  angleEn: string | null
   orderedQuantity: number
   alreadyRequestedQuantity: number
   availableQuantity: number
@@ -33,6 +41,31 @@ export type CustomerReturnRequest = {
   adminNote: string | null
   createdAt: string
   resolvedAt: string | null
+}
+
+/** `#ORD… · 19 Oct 2026 · Chair name (Color/Size)` */
+export function formatEligibleReturnLabel(item: EligibleReturnItem, locale: 'mk' | 'en'): string {
+  const name =
+    locale === 'en' && item.articleNameEn?.trim()
+      ? item.articleNameEn.trim()
+      : item.articleName
+  const pick = (mk: string | null, en: string | null) => {
+    const preferred = locale === 'en' ? en || mk : mk || en
+    return preferred?.trim() || null
+  }
+  const variants = [pick(item.colorMk, item.colorEn), pick(item.sizeMk, item.sizeEn), pick(item.angleMk, item.angleEn)].filter(
+    (v): v is string => Boolean(v),
+  )
+  const variantPart = variants.length ? ` (${variants.join('/')})` : ''
+  return `${item.orderNumber} · ${formatStoreDate(item.orderCompletedAt, locale)} · ${name}${variantPart}`
+}
+
+export function clampReturnQuantity(value: number, eligibleMax: number): number {
+  const max = Math.max(1, eligibleMax)
+  if (!Number.isFinite(value)) return 1
+  if (value < 1) return 1
+  if (value > max) return max
+  return Math.trunc(value)
 }
 
 export async function listEligibleReturnItems(fetcher: ApiFetcher): Promise<EligibleReturnItem[]> {

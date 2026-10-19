@@ -70,6 +70,7 @@
       "loadEligible": "Could not load eligible items.",
       "ReturnNotEligible": "This item is not eligible for return.",
       "ReturnQuantityExceedsAvailable": "Quantity exceeds what can still be returned.",
+      "InvalidQuantity": "Quantity must be between 1 and the remaining eligible amount for this line.",
       "ReturnGuestNotAllowed": "Guests cannot request returns.",
       "InvalidImage": "Unsupported image type.",
       "ImageTooLarge": "Image is too large.",

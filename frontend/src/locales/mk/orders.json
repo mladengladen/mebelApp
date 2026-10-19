@@ -70,6 +70,7 @@
       "loadEligible": "Подобните артикли не се вчитаа.",
       "ReturnNotEligible": "Овој артикл не е подобен за враќање.",
       "ReturnQuantityExceedsAvailable": "Количината ја надминува достапната.",
+      "InvalidQuantity": "Количината мора да биде меѓу 1 и преостанатата подобна количина за оваа ставка.",
       "ReturnGuestNotAllowed": "Гостите не можат да бараат враќање.",
       "InvalidImage": "Неподдржана слика.",
       "ImageTooLarge": "Сликата е преголема.",

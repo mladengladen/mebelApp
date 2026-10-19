@@ -34,3 +34,17 @@ export function formatStoreDateTime(iso: string, locale: string): string {
     return iso
   }
 }
+
+/** Date-only in store timezone (e.g. eligible-return dropdown labels). */
+export function formatStoreDate(iso: string, locale: string): string {
+  try {
+    return new Intl.DateTimeFormat(locale === 'mk' ? 'mk-MK' : 'en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: STORE_TIME_ZONE,
+    }).format(parseApiUtcDate(iso))
+  } catch {
+    return iso
+  }
+}

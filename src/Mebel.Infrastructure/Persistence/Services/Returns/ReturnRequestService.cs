@@ -42,7 +42,20 @@ public sealed class ReturnRequestService : IReturnRequestService
             {
                 o.Id,
                 o.OrderNumber,
-                Items = o.Items.Select(i => new { i.Id, i.ArticleName, i.Sku, i.Quantity }).ToList(),
+                Items = o.Items.Select(i => new
+                {
+                    i.Id,
+                    i.ArticleName,
+                    i.ArticleNameEn,
+                    i.Sku,
+                    i.SizeMk,
+                    i.SizeEn,
+                    i.ColorMk,
+                    i.ColorEn,
+                    i.AngleMk,
+                    i.AngleEn,
+                    i.Quantity,
+                }).ToList(),
                 CompletedAt = o.History
                     .Where(h => h.NewStatus == OrderStatus.Completed)
                     .Max(h => (DateTime?)h.CreatedAt),
@@ -80,7 +93,14 @@ public sealed class ReturnRequestService : IReturnRequestService
                     order.OrderNumber,
                     order.CompletedAt.Value,
                     item.ArticleName,
+                    item.ArticleNameEn,
                     item.Sku,
+                    item.SizeMk,
+                    item.SizeEn,
+                    item.ColorMk,
+                    item.ColorEn,
+                    item.AngleMk,
+                    item.AngleEn,
                     item.Quantity,
                     requested,
                     available));
@@ -174,15 +194,23 @@ public sealed class ReturnRequestService : IReturnRequestService
             throw new BusinessException(ReturnErrorCodes.NotEligible, "The return window has passed.", 400);
         }
 
+        if (request.Quantity < 1)
+        {
+            throw new BusinessException(
+                ReturnErrorCodes.InvalidQuantity,
+                "Quantity must be at least 1.",
+                400);
+        }
+
         var already = await _db.ReturnRequests.AsNoTracking()
             .Where(r => r.OrderItemId == item.Id && r.Status != ReturnRequestStatus.Rejected)
             .SumAsync(r => (int?)r.Quantity, cancellationToken) ?? 0;
         var available = ReturnEligibility.AvailableQuantity(item.Quantity, already);
-        if (request.Quantity > available)
+        if (request.Quantity > available || request.Quantity > item.Quantity)
         {
             throw new BusinessException(
-                ReturnErrorCodes.QuantityExceedsAvailable,
-                "Requested quantity exceeds what can still be returned.",
+                ReturnErrorCodes.InvalidQuantity,
+                "Requested quantity exceeds what can still be returned for this line.",
                 400);
         }
 
