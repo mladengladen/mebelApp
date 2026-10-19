@@ -15,6 +15,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Email links are http://localhost:5173/verify-email. If this port is taken,
+    // Vite must fail instead of silently moving (e.g. to 5174) while mail still points here.
+    strictPort: true,
     // Allow Cloudflare quick tunnels (and similar) for phone preview
     allowedHosts: true,
     // XHR/fetch proxy only. Do not put email deep links at /api/… on this origin —
