@@ -1,0 +1,449 @@
+# Mebel: B2C furniture web shop
+
+Build a B2C furniture web shop called **Mebel**. Work in phases (see "Build order") and stop after each phase so I can review. Ask me before changing anything marked as a decision.
+
+## Stack
+
+- **Backend:** ASP.NET Core Web API (.NET 10), EF Core 10, SQL Server
+- **Architecture:** Onion architecture with MVC controllers in the outermost layer (see "Architecture (Onion + MVC)").
+- **Frontend:** React.js with TypeScript (Vite), React Router, `react-i18next` (languages: `en`, `mk`). Build reusable React components and reuse them everywhere instead of writing similar markup twice (see "Code organization").
+- **Auth:** JWT access token (+ refresh token), password hashing with ASP.NET Core `PasswordHasher` or BCrypt. The access token is short-lived and kept in memory in the frontend (never in localStorage). The refresh token is sent in an HttpOnly, Secure, SameSite=Lax cookie, stored hashed in `UserTokens` (type `RefreshToken`), rotated on every use, and revoked on logout, password change, and when the admin disables the user.
+- **Hosting:** the frontend and the API are served from the same origin, with the API under `/api` (reverse proxy in production, Vite dev-server proxy in development), so the auth and guest-session cookies work without cross-site setup.
+- **Design:** mobile-first, responsive, accessible, and designed to the conventions of a furniture e-commerce shop (see "Design and responsiveness").
+- **Email:** SMTP via `MailKit` behind an `IEmailService` interface
+- **Machine translation:** Azure AI Translator (free F0 tier) behind an `ITranslationService` interface, used only to fill in the English fields of colors, sizes, angles, articles, categories, and promotions from the Macedonian text. If the service is unavailable or the free monthly limit is reached, nothing breaks: the English field stays empty and the admin can type it.
+- **Background jobs:** Hangfire with SQL Server storage (it creates its own tables in the `HangFire` schema, not part of `mebel_schema.sql`). Used for the email queue, the payment timeout job, and the cleanup job. Jobs survive restarts and failed emails are retried.
+- **DB schema:** `mebel_schema.sql` is the source of truth. Create EF Core entities and configurations that match it exactly (table names, column types, indexes, filtered indexes, constraints). Use code-first migrations generated from those entities. Promotions target articles only, so there is no `PromotionCategories` table.
+- **No cascade deletes:** every foreign key is `NO ACTION`, as in the schema. EF Core cascades required relationships by default, so configure `DeleteBehavior.NoAction` on every relationship.
+
+## Config and secrets (strict rule)
+
+Never hardcode any config value, credential, or secret in source code. Everything configurable goes in config files:
+
+- **Backend:** non-secret settings in `appsettings.json`. Secrets (DB connection string, JWT signing key, SMTP username/password, seeded admin password, Azure Translator key, payment keys later) in `appsettings.Development.json` (git-ignored) or `dotnet user-secrets` locally, and environment variables in production. Bind them to strongly typed options classes (`JwtOptions`, `SmtpOptions`, `TranslatorOptions`, `AppOptions`) with `IOptions<T>`.
+- **Frontend:** values in `.env` / `.env.development` / `.env.production` (`VITE_API_BASE_URL`, etc.). Only public values go in the frontend `.env`, never secrets.
+- Commit `.env.example` and `appsettings.Example.json` with placeholder values. Add the real files to `.gitignore`.
+- Things that must be configurable: connection string, JWT key/issuer/audience/lifetimes, refresh token lifetime, SMTP settings, Azure Translator endpoint/region/key and an on/off switch, frontend base URL (for email links), API base URL, CORS origins, token expiry times (email verification, password reset), cart/stock rules, supported and default languages, file/image storage paths, store time zone (`Europe/Skopje`; used for order-number dates, "orders today", analytics, and admin-entered promotion dates; the database stores UTC).
+- Also configurable: order abuse limits (per-IP and per-guest-session rate limits, max total quantity per order, max open `In process` orders per email or phone), the bot check on/off switch and keys, account lockout (failed attempts, lockout minutes), the refresh-token reuse grace period, image version sizes and quality, cache durations, max page size, cleanup job schedule, log sinks and levels, and the trusted reverse-proxy addresses (forwarded headers, so the real client IP is known).
+- Business settings that admin changes at runtime (delivery fee, free-delivery threshold, minimum order amount, VAT rate (default 0), cancellation window, return window (days), guest session duration (days, default 7), payment timeout (minutes, default 30), whether a deleted article's slug can be used again (default yes), store pickup address, contact info, low-stock threshold, seller details (company name, tax number, address)) live in the `Settings` table, not in config files.
+
+## Roles
+
+Only two: `Customer` and `Admin`. Use role-based authorization on the API and route guards in React.
+
+## Design and responsiveness (mobile-first, non-negotiable)
+
+The shop and the admin must work well on phones, tablets, and desktops. Many furniture shoppers browse on a phone and finish on a desktop, so design mobile-first and enhance upward. The result should look like a polished, trustworthy furniture store and follow current web and e-commerce standards, not a default template.
+
+### Responsive rules
+
+- **Mobile-first CSS.** Breakpoints are defined once as design tokens (suggested: 360 base, 640, 768, 1024, 1280). Every screen is checked at 320, 390, 768, 1024, and 1440 px wide.
+- **No horizontal page scroll** at 320 px. Fluid layouts (CSS grid/flexbox), no fixed-width containers, and `<meta name="viewport" content="width=device-width, initial-scale=1">`.
+- **Touch friendly:** tappable targets at least 44x44 px with enough spacing, form inputs at least 16 px font size (prevents zoom on iOS), and the right `type`, `inputmode`, and `autocomplete` attributes (email, tel, address) so phone keyboards and autofill fit.
+- **Responsive images:** use the three WebP versions (see "Images") with `srcset`/`sizes`, explicit width/height or `aspect-ratio` to avoid layout shift, `loading="lazy"` below the fold, and eager loading for the hero and the first row of cards.
+- **Layout patterns:**
+  - **Header:** collapses to a menu button on mobile. The cart icon (with item count badge) and the language picker stay visible.
+  - **Product grid:** 2 columns on phones, 3 on tablets, 4 on desktop, with the same image aspect ratio on every card.
+  - **Categories filters:** a full-screen panel or bottom sheet on mobile (with Apply and Clear), a sidebar on desktop. Sorting is a simple select.
+  - **Article details:** image first, then info on mobile, two columns on desktop. On mobile a sticky Add to cart bar with the price stays reachable while scrolling.
+  - **Cart drawer:** full width on mobile, a side panel on desktop, with the total and the Order button always visible.
+  - **Checkout:** one column on mobile with a collapsible order summary, two columns on desktop. The gate page columns stack on mobile.
+  - **Modals and popups** (cart-removed items, promotion conflict, confirm dialogs, return request, cookie preferences): full-screen or bottom sheet on mobile, scrollable, with focus trap and Esc to close.
+  - **Tables** (My Orders, admin lists): stacked cards on mobile, or a horizontally scrollable area inside the table's own container. They never widen the page.
+  - **Admin:** fully usable on tablets, and the dashboard, orders list/details, and status changes usable on phones.
+  - **Cookie banner:** compact on mobile so it does not cover the page content.
+  - **Banner carousel:** swipe on touch, arrows and dots on desktop, pauses on hover/focus, does not auto-advance when the user prefers reduced motion, fixed aspect ratio.
+
+### Design standards for a furniture e-commerce shop
+
+- **Visual direction:** clean, calm, and image-led. A neutral warm palette (off-white background, charcoal text, one restrained accent color for primary actions), generous whitespace, large product images with a consistent aspect ratio, subtle shadows and rounded corners. The product photo is the hero, and screens are never crowded.
+- **Design tokens in one place** (`src/styles/`): colors, spacing scale, radius, shadows, type scale, breakpoints, z-index. Components use tokens only, with no hardcoded colors (the `Colors.HexCode` swatches are the exception). Shop and admin share the same tokens and `src/components/ui`, and the admin may just be denser.
+- **Typography:** one or two fonts that fully support **Cyrillic and Latin** (the shop is in Macedonian and English), self-hosted or loaded from a source the CSP allows, `font-display: swap`, body text at least 16 px with line height about 1.5, and tabular figures for prices.
+- **Accessibility (WCAG 2.2 AA):**
+  - Contrast of at least 4.5:1 for text and 3:1 for UI elements, and a visible focus style.
+  - Everything works with the keyboard, including the drawers, modals, carousel, and variant picker (focus trap, Esc closes, focus returns to the trigger).
+  - Semantic HTML and landmarks, a label for every input, errors linked with `aria-describedby`, and alt text for images (the article name).
+  - Information is never conveyed by color alone: color swatches have names, and stock state has text.
+  - `prefers-reduced-motion` is respected, and cart changes are announced (`aria-live`).
+- **E-commerce conventions:**
+  - Price display through the one `Price` component: final price prominent, original price struck through, and the discount badge from the API.
+  - Stock state label ("Only N left") from the server's `stockState`.
+  - Color swatches for the color variants, and size and angle as buttons or chips. Options that cannot be chosen are disabled.
+  - Breadcrumbs on category and article pages.
+  - Short trust information near the cart and checkout (delivery, returns, payment methods, contact), from i18n and `Settings`.
+  - Clear empty states (empty cart, no results, no orders), loading skeletons that match the layout, and clear success and error feedback.
+  - One primary action per screen, with a consistent button hierarchy.
+- **Performance** (targets on a mid-range phone over 4G): LCP 2.5 s or less, CLS 0.1 or less, INP 200 ms or less. Route-based code splitting (the admin is never in the shop bundle), lazy-loaded images, and no layout shift from images, fonts, or the carousel.
+- **Tests:** the Playwright tests also run at a mobile viewport (390x844) and check that key pages have no horizontal overflow. Automated accessibility checks (axe, e.g. `@axe-core/playwright`) run on the home page, categories page, article details, cart, and checkout, with no serious or critical violations. Lighthouse in CI is optional.
+
+## Customer features
+
+- **Header:** Articles, My Orders (guests too), Profile and Logout for logged-in users or Login/Register for guests, language picker (en/mk), cart icon that opens a slide-in cart drawer.
+- **Home page (route `/`):** hero section at the top (headline, short subtext, and a CTA button linking to the categories page; text comes from the i18n files, image from frontend assets, not admin-editable), all articles, categories, banner carousel (promotions with "show as banner" checked that are currently applicable), search.
+- **Categories page:** separate from the home page, with filters (price range, color, size, angle, in stock), sorting, and pagination. Subcategories supported (parent/child). Color, size, and angle filter options come from the `Colors`, `Sizes`, and `Angles` tables and are shown in the selected language (English name, or the Macedonian name when the English one is empty).
+- **Article cards:** show name, image, price (with promotion applied and original price struck through), stock state (decided by the server, with an "Only N left" label when stock is low, see "Low-stock threshold" in Business rules). An article with an applicable promotion shows a discount icon/badge on the card (e.g. `-20%` for percent, a generic sale icon for amount-off or fixed price). The API returns `originalPrice`, `finalPrice`, and `hasPromotion` (plus discount percent when relevant) per article, so the frontend never computes promotion logic.
+- **Article details:** image, description, descriptive attributes, variant picker (size, color, and angle for corner sofas; only the options the article actually has are shown). Only combinations that exist and are active can be selected. Selecting a variant updates price and stock. Add to cart.
+- **Register / Login:** register with first name, last name, email, and password, then send a verification email with a link. The account activates after the link is opened. No admin approval. Block login until the email is verified, with a "resend verification email" option (rate limited). Forgot password / reset password via single-use, short-lived token.
+- **Cart (drawer):**
+  - The cart is frontend-only for everyone (guests and logged-in users): state in React (context/store) persisted to localStorage, storing only `variantId` and `quantity`. Names, prices, and stock shown in the drawer are fetched from the API for display and are never trusted. There are no cart tables and no stored cart on the server; the pricing/validation endpoints are stateless. The client sends only `variantId` + `quantity` per item to the validation and order endpoints. Prices and totals are always recomputed on the server.
+  - Pressing Order runs `CartValidationDatabaseService` and then goes to the checkout flow (see "Checkout flow").
+  - The frontend clears the cart only after a COD order is placed or a card payment succeeds, so after a failed card payment the user can try again from the same cart.
+- **My Orders:** date, items, quantity, totals, status, history. Customers and guests can cancel only while the status is `In process` and within the cancellation window (`CancellationWindowMinutes` setting, counted from order creation). Guests see the orders made from this browser through the guest session cookie (see "Guest session and cookie consent") and can cancel them under the same rule, but have no return/complaint option.
+- **Return / complaint request (logged-in users only):** a button in My Orders opens a modal with (1) a picker of the items the user ordered that are eligible (items from their own `Completed` orders, inside the return window, with quantity not already requested), showing order number, date, and item, (2) a quantity, (3) a required reason text box (max length from config), (4) an optional image upload (jpg/png/webp, size limit from config, stored in our own storage, path saved in `ReturnRequests.ImgPath`). Submitting creates a `ReturnRequests` row with status `Pending`. My Orders also lists the user's requests with their status and the admin's note. Guests cannot create requests.
+- **Profile:** personal info, multiple addresses (one of them can be the default), change password.
+- **Guest order tracking:** a page opened by `TrackingToken` link showing order status and details, with a Cancel button under the same rule as My Orders.
+- **Guest orders and accounts:** guest orders are never linked to an account. If a guest later registers with the same email, the account does not show the earlier guest orders; they stay reachable through the guest session cookie and the tracking link.
+
+## Checkout flow
+
+1. **Cart drawer → Order:** runs `CartValidationDatabaseService`. If items were removed, show the popup and stop (see Business rules). Otherwise go to `/checkout`.
+2. **Gate page (not logged in only):** two columns. Right: login form (email, password, forgot-password link, register link). Left: a **Continue as guest** button. After a successful login the cart is kept and the user continues with their profile address. Logged-in users skip this step.
+3. **Address and delivery:** delivery method (Pickup / Delivery) plus the form below. Logged-in users get their default profile address prefilled and can change it for this order (this does not change the profile). Pickup hides the address fields and only needs the contact fields. Labels below are the `mk` strings (put them in `mk.json`, add `en` translations in `en.json`):
+   - Е-пошта * (guests; logged-in users use their account email)
+   - Телефон *: country prefix dropdown, default **+389 Северна Македонија**, then the number
+   - Име *
+   - Презиме *
+   - Населено место *: dropdown with placeholder "Изберете -", options from the `Settlements` table (`GET /api/settlements`, cached)
+   - Улица
+   - Број на улица
+   - Број на зграда
+   - Блок влез
+   - Стан
+   - Дополнителен телефон
+
+   Only fields marked * are required. Validate on both sides: email format, phone in international format (use a phone library on both sides, store as `+38970123456`), max lengths, and that `SettlementId` exists and is active. Seed `Settlements` from a CSV file (`Seed/settlements.csv`, upserted by name + municipality so reseeding never breaks existing addresses); create it with a few major cities as a placeholder, I will replace it with the full list.
+4. **Payment method:** Card (online) or Cash on delivery (COD). The page shows the server-priced order summary (items, discounts, delivery fee, total) from `PricingService.PriceOrder`. A required **I agree to the Terms of Sale** checkbox (linking to the Terms of Sale and Returns pages) must be checked before Place order is enabled. The server also rejects the order without it (`TermsNotAccepted`) and stores the UTC time in `Orders.TermsAcceptedAt`.
+5. **Place order:** one transaction (validation again, order number, atomic stock decrement, price snapshot, address snapshot, VAT snapshot). The request carries an `Idempotency-Key` header and is checked against the order abuse limits (see Business rules). COD goes to the confirmation page with no payment page. Card creates the order with `PaymentStatus = Pending` and goes to the mock payment page (Pay / Fail), see Payments.
+6. **Confirmation page:** order number and summary, plus a "create account" suggestion for guests. Send a confirmation email to the order's email: for COD when the order is placed, for Card when the payment succeeds.
+
+## Guest session and cookie consent
+
+- **Guest session:** when a guest places an order, the server creates a `GuestSessions` row (random token stored hashed, `ExpiresAt`) and sends the raw token in an HttpOnly, Secure, SameSite=Lax cookie. The order links to it through `Orders.GuestSessionId`. A later guest order from the same browser reuses the session and extends it.
+- **Guest My Orders:** lists the orders linked to the session in the cookie. No cookie or an expired session shows an empty state. Guests can see status and details and can cancel (same rule as logged-in users), but cannot request returns.
+- **Duration:** default 7 days, from the `Settings` key `GuestSessionDays`, editable by the admin in the Settings modal. It sets both the cookie expiry and `GuestSessions.ExpiresAt`, and the server enforces `ExpiresAt` too. Changing the setting only affects sessions created or extended afterward.
+- **Tracking link:** the `TrackingToken` link in emails keeps working for that order after the session expires. The token is generated in the app with a secure random generator.
+- **Login tokens/cookies:** their lifetimes stay in `appsettings.json` and are not part of this setting.
+- **Cookie consent banner:** on page load, if the user is not logged in and has no stored choice, show the standard banner at the bottom: short text, links to the Cookie Policy and Privacy Policy, and the buttons **Accept all**, **Reject non-essential**, and **Manage preferences**. Manage opens a modal with categories: Strictly necessary (always on, not toggleable: login, guest session, language, consent record), Preferences, Analytics (toggles, off by default), and Save. Store the choice in a first-party cookie `cookie_consent` (categories, version, timestamp; lifetime from the frontend `.env`, e.g. `VITE_CONSENT_DAYS`). Never load analytics or other non-essential scripts or cookies before consent. A footer link "Cookie settings" reopens the preferences. Ask again when the consent version changes.
+- **Legal pages:** Privacy Policy, Cookie Policy, **Terms of Sale**, and **Returns** pages, linked from the footer (the cookie banner links to the first two) and from the checkout checkbox. Use placeholder text from the i18n files, I will supply the real legal text.
+- **Seller details:** company name, tax number, and address are `Settings` values (`SellerCompanyName`, `SellerTaxNumber`, `SellerAddress`), editable in the Settings modal, seeded with placeholders, and shown in the footer and on the Terms of Sale page.
+- **Terms acceptance:** checkout has a required "I agree to the Terms of Sale" checkbox (see Checkout flow, step 4). The server rejects an order without it (`TermsNotAccepted`) and stores the UTC time in `Orders.TermsAcceptedAt`.
+- **Invoices and fiscal receipts:** this app does not create them. Invoices come from the accounting software (to be confirmed with the accountant). Before launch I will ask an accountant or lawyer which invoice and fiscal-receipt rules apply to online sales, including COD, and nothing is built for them until I confirm.
+
+## Admin features
+
+- **Dashboard** preview (orders today, revenue, low stock using `LowStockThreshold`).
+- **Articles:** list, create, edit, deactivate, soft delete. Create form has full attribute/variant editor (SKU, size, color, angle picked from the option lists, price, stock per variant), one image (`ImgPath` column on `Articles`), category picker. Adding a variant whose size/color/angle combination already exists on the article shows a popup "This variant already exists" and saves nothing. Each variant can be **deactivated** or **deleted** (see Business rules). If the variant was changed meanwhile (for example an order reduced its stock), saving shows "This variant was changed in the meantime. Reload and try again." and saves nothing.
+- **Colors, Sizes, Angles:** simple lists the admin manages (Macedonian name, English name, sort order, active; colors also have a hex code for the swatch). Angles are the corner sides for angled (corner) sofas, e.g. Лево / Left and Десно / Right. A value already used by a variant can only be deactivated, not deleted.
+  - **Automatic English name:** the admin types the Macedonian name. When the field loses focus, the form calls `POST /api/admin/translate` (admin only, rate limited), which uses `ITranslationService` (Azure Translator, `mk` → `en`) and fills the English field. The admin can edit the English name before saving. If the field already has text the admin typed, it is not overwritten. If translation fails, show a short note ("Automatic translation is unavailable, type the English name or leave it empty") and let the admin save anyway.
+  - **Seed:** about 30 common furniture colors (with hex codes), a few common sizes, and Лево / Left, Десно / Right, all with both names, so the translator is rarely needed.
+- **Categories:** CRUD with parent/child.
+- **English fields for articles, categories, and promotions:** each form has the Macedonian field and an English field (`NameEn`, and `DescriptionEn` where the entity has a description). Same behavior as colors: when the Macedonian field loses focus, the form calls `POST /api/admin/translate` and fills the English field if it is empty. Text the admin typed is never overwritten, the admin can edit the English text before saving, and if translation fails the form shows the same short note and still saves. Editing the Macedonian text later does not re-translate the English one.
+- **Promotions:** CRUD. Each promotion has a status (Draft, Active, Inactive); only Active ones are shown to customers. A "limited" checkbox enables start/end dates; unchecked means permanent until turned off. Type is percent off (1 to 100), MKD amount off, or a fixed price (sets the price of every variant of the article). Targets are one or more specific articles (`PromotionArticles`), picked with a searchable multi-select. There are no category promotions. Promotions are also the banners: a "Show as banner" checkbox on the promotion form reveals an image picker (`ImgPath`, fixed dimensions, validate on upload, required when checked), and the promotion appears in the home page banner carousel while it is applicable. There is no separate banners table. Saving is subject to the promotion overlap rule (see Business rules).
+- **Orders (backoffice):** list of all orders from all customers with filters (status, date, customer, delivery method, payment status), details page. Admin only changes the status, following the allowed status changes (see Business rules). There is no order approval step.
+- **Returns / complaints:** list of all requests with filters (status, date, customer) and a details view (order, item, quantity, reason, image). The admin sets the status (Pending, Approved, Rejected, Completed) and can add a note. Every status change emails the customer through the same email queue.
+- **Users:** list with info, enable/disable, and a **Block ordering** / **Unblock ordering** button on each user (with a confirm popup). While a user is blocked they cannot place orders (see "Ordering block" in Business rules). Blocked users show a badge in the list. No approval screen.
+- **Analysis:** best-selling articles, total sales, revenue over time, orders by status, low-stock items (same `LowStockThreshold`).
+- **Jobs:** a menu link that opens the Hangfire dashboard in a new tab (Admin only, see "Health and Hangfire dashboard").
+- **Settings modal:** edits `Settings` table values (delivery fee, free-delivery threshold, minimum order amount, VAT rate in percent (default 0), cancellation window, return window (days), guest session duration (days, default 7), payment timeout (minutes, default 30), allow reuse of a deleted article's slug (default yes), low-stock threshold (default 5), seller details (company name, tax number, address), pickup address, contact info).
+
+## Business rules
+
+- **Currency:** MKD only. Use `decimal(18,2)`.
+- **VAT:** all prices (variant prices, promotion prices, delivery fee, totals) are VAT-inclusive, so VAT never changes what the customer pays. The VAT rate is a `Settings` value (`VatRatePercent`, decimal, validated 0 to 100), seeded with **0** for now and editable by the admin in the Settings modal. The VAT amount included in a price is derived from the rate: `vat = gross - gross / (1 + rate / 100)`, so with rate 0 the VAT amount is 0. It is calculated only in `PricingService`, and at order creation the rate and the resulting VAT amount of the order total are saved on the order (`Orders.VatRatePercent`, `Orders.VatAmount`), so changing the setting never changes existing orders. Order summaries, order pages, and emails show a "VAT included" line only when the order's stored rate is above 0.
+- **Order number:** format `YYYY-MM-DD-N`, digits and dashes only. The date is the store-local date (store time zone from config) and `N` is a per-day counter starting at 1, so the first order of a day is e.g. `2026-10-18-1`, the next `2026-10-18-2`, and the first order of the next day is `2026-10-19-1`. It is generated inside the order transaction from the `OrderNumberCounters` table (see `mebel_schema.sql`), in one service (`OrderNumberGenerator`).
+- **Order statuses:** `In process` → `Processed` → `Completed`, plus `Canceled`. Allowed changes, enforced in one place (`OrderStatusService`), everything else is rejected:
+
+  | From → To | Who |
+  |---|---|
+  | In process → Processed | Admin. Card orders only when `PaymentStatus = Paid`. |
+  | In process → Canceled | Customer or guest within the cancellation window; admin at any time; the system when a card payment fails or times out. |
+  | Processed → Completed | Admin. Card orders only when paid. COD orders get `PaymentStatus = Paid` automatically at this point. |
+  | Processed → Canceled | Admin only. |
+  | Completed / Canceled → anything | Not allowed. |
+
+  Every status change writes a row to `OrderHistory` (old, new, changed by (null for system and guests), note) and sends an email to the customer (guests via `GuestEmail`). Every cancel restores stock and notes it in `OrderHistory`.
+- **Variants and options:** price and stock live on `ArticleVariants`. `ArticleAttributes` is descriptive only. Each variant has an optional size, color, and angle, picked from the `Sizes`, `Colors`, and `Angles` tables (fixed lists, no free text). A size/color/angle combination can exist only once per article among non-deleted variants; a duplicate returns the error code `VariantAlreadyExists`. A variant can be removed in two ways:
+  - **Deactivate** (`IsActive = 0`): hidden from the shop and from new orders, still visible in the admin, can be turned back on.
+  - **Delete** (`IsDeleted = 1`): removed everywhere: shop, search, admin lists, pricing, and cart validation (reported as `Unavailable`). Past orders keep their `OrderItems` snapshot, which is why the row is marked deleted instead of being erased. The SKU of a deleted variant can be used again. Deleting an article deletes all its variants.
+- **Stock edits by the admin:** `ArticleVariants.RowVersion` is an optimistic concurrency token. If an order changed the variant after the admin opened it, the save returns the error code `ConcurrencyConflict` and nothing is saved.
+- **Stock decrements on order creation.** Use an atomic statement per variant inside the order transaction: `UPDATE ArticleVariants SET Stock = Stock - @qty WHERE Id = @id AND Stock >= @qty AND IsActive = 1 AND IsDeleted = 0` (EF Core `ExecuteUpdateAsync` is fine). If 0 rows are affected, roll back the whole order and report out of stock. Canceling an order restores stock and logs it in `OrderHistory`.
+- **Idempotent order placement:** `POST /api/orders` requires an `Idempotency-Key` header, a GUID the client creates per checkout attempt (missing or invalid returns `IdempotencyKeyRequired`). The key is saved in `Orders.IdempotencyKey` (unique filtered index, see "Schema additions") inside the same transaction that creates the order and decrements stock.
+  - If an order with that key already exists for the same user or guest email, return that order (same response as the first call, HTTP 200) and change nothing, so a double-click or a retry after a timeout never creates a second order or decrements stock twice. A replay also re-sends the guest session cookie. If the key belongs to a different user or email, return `IdempotencyKeyReused`. The payload is not compared with the first request.
+  - Two requests with the same key at the same moment: the unique index lets one win, the other rolls back (stock untouched) and returns the winner's order.
+  - Frontend: create the key when checkout starts, reuse it for every retry of the same attempt, create a new one after any response that created no order (validation error, removed-items popup), and clear it after success.
+  - Tests: double submit returns the same order and stock drops once; concurrent submits with the same key create one order; a key from another user is rejected.
+- **Order abuse limits (guest COD):** stock drops when an order is created and COD needs no payment, so fake orders could block stock. The server enforces all of these, with values from config:
+  - rate limit on order placement per IP and per guest session (ASP.NET Core rate limiter, real client IP through forwarded headers), returning 429 `TooManyRequests` with `Retry-After`;
+  - max quantity per line (see Server is the source of truth) and a max total quantity per order (`OrderQuantityLimitExceeded`);
+  - max number of open `In process` orders per contact email or phone (`TooManyOpenOrders`): guests by `GuestEmail` / `GuestPhone`, logged-in users by account email and order phone, always compared in normalized form;
+  - optional bot check (Cloudflare Turnstile) behind an `IBotCheck` interface, off by default. When on, checkout sends the Turnstile token and the server verifies it (`BotCheckFailed`).
+  - Every limit rejects before anything is created or stock is touched. All new error codes get `mk` and `en` messages like every other error. Tests cover each limit.
+- **Low-stock threshold:** `LowStockThreshold` (`Settings`, integer, default 5). A variant is low on stock when `0 < Stock <= threshold`. One server-side check decides it and is used by the admin dashboard, the analysis low-stock list, and the shop. Article and variant DTOs return a `stockState` (`InStock`, `LowStock` with `stockLeft`, `OutOfStock`), and the UI shows "Only N left" for `LowStock` without comparing numbers itself. For article cards the same service derives the state from the article's orderable variants. Test: changing the setting changes the dashboard list and the shop label together.
+- **Email normalization and collation:** emails are trimmed and lowercased in one helper before every save, lookup, and comparison (register, login, forgot password, resend verification, guest email at checkout, admin user search), so `A@x.com` and `a@x.com` are one account.
+  - The database uses a case-insensitive collation that handles Cyrillic (decided: `Macedonian_FYROM_90_CI_AS`, which is accent-sensitive so letters like ќ and к are not treated as the same). It is set as the database collation in `mebel_schema.sql` and in the EF Core migration (`UseCollation`), so search, sorting, and the filtered unique indexes on email, slug, and SKU ignore case, Cyrillic included. The collation is decided, so use it from the first migration, because changing it later is painful.
+  - Tests: registering `A@x.com` and then `a@x.com` is rejected as a duplicate; searching a Macedonian name in a different letter case finds it.
+- **Ordering block:** `Users.IsOrderingBlocked` (default false), toggled by the admin from the Users page. A blocked user can still log in, browse, see their orders, cancel eligible ones, and request returns, but order placement is rejected on the server with `OrderingBlocked` (localized message, checked in the order-creation transaction and in cart validation, before anything is created or stock is touched). The block applies to the account only: a guest order with the same email or phone is not stopped by it. Existing orders are unaffected. Block and unblock are written to `AuditLog`. Tests: a blocked user's order is rejected and stock is unchanged, unblocking restores ordering, and an existing order can still be cancelled.
+- **`CartValidationDatabaseService`:** when the user presses Order, validate every cart item against the DB (variant active and not deleted, stock, current price, promotion still valid). If any item differs from the database, remove that item from the cart and show a popup message. Differences that remove an item: variant inactive or deleted, out of stock, requested quantity above current stock, displayed price differs from the current DB price (including a promotion that started, ended, or changed). The response lists every removed item with a reason code (e.g. `OutOfStock`, `QuantityExceedsStock`, `PriceChanged`, `Unavailable`) and the frontend removes exactly those items from the cart state and localStorage, then shows a popup naming each item and the reason (localized text, keyed by reason code, see Translations). When any item was removed, no order is created: the user reviews the updated cart and presses Order again. If the cart becomes empty, show the popup and keep the user on the cart. Also enforce the minimum order amount (`MinimumOrderAmount` setting, compared to the subtotal after discounts, excluding delivery fee). Run the same validation again inside the order-creation transaction. If it finds a difference there (a race), roll back the whole order, create nothing, and return the same removed-items response so the frontend handles it the same way. Prices always come from the DB, never from the client.
+- **Promotions:** a promotion applies only when it is not deleted, `Status = Active`, and, if `IsLimited`, the current time is between `StartDate` and `EndDate`. Types: percent (1 to 100), MKD amount off, or fixed price (sets the price of every variant of the article). Promotions target articles only. An article can be in only one active promotion at a time (see the promotion overlap rule), so at most one promotion applies to any article. Compute discounted prices only in `PricingService`. `OrderItems` stores a snapshot: article name (both Macedonian and English), SKU, size, color, and angle names (both Macedonian and English), unit price, discount amount, final unit price, quantity, line total, promotion id.
+- **Guest orders:** `Orders.UserId` is null, with `GuestEmail` and `GuestPhone` (both required by the guest form and by a database check), `GuestSessionId`, order number, and `TrackingToken`. The delivery address is copied onto the order at checkout (snapshot, not an FK). Guest orders are never linked to an account.
+- **Returns:** the server verifies that the order item belongs to the logged-in user, the order is `Completed`, the completion date (from `OrderHistory`) is inside `ReturnWindowDays`, and the requested quantity does not exceed the ordered quantity minus quantities already requested in non-rejected requests. The client sends only `orderItemId`, `quantity`, `reason`, and the optional image. A return request does not change stock, payments, or order status automatically. The admin handles refunds and restocking outside the app for now.
+- **Promotion overlap rule:** an article can be in only one active promotion at a time. There can never be more than one promotion on the same article. A promotion counts for this check when it is not deleted, has `Status = Active`, and has not already ended (a limited promotion whose `EndDate` is in the past never conflicts). Two limited promotions overlap unless one starts after the other ends. A permanent promotion overlaps every other permanent promotion and every limited promotion that has not ended yet. Draft, Inactive, deleted, and already-ended promotions never conflict. The check lives in one server-side place (`PromotionConflictService`) and runs whenever a promotion is created, edited (articles or dates), or its status is set to Active.
+  - If there are conflicts, the API returns `409 Conflict` with the list (article id, article name, and the existing promotion's id and name). Nothing is saved.
+  - The admin form shows a popup with one line per conflict, e.g. "This article is already in the promotion '<name>'", and two buttons: **Delete that promotion** (plural when several) and **Cancel**. The popup also says that deleting removes the whole existing promotion, including its other articles.
+  - **Cancel:** closes the popup, saves nothing, and keeps the form as it was.
+  - **Delete:** the frontend resends the same request with `resolveConflicts = DeleteExisting`. The server recomputes the conflicts itself (never trusting the client's list), soft-deletes the conflicting promotions, and saves the new one in a single transaction. If anything fails, neither happens.
+  - Promotions are never hard-deleted because `OrderItems.PromotionId` references them. Deleting sets `Promotions.IsDeleted = 1`, and deleted promotions disappear from admin lists, banners, cards, and pricing.
+  - Tests: two overlapping active promotions on the same article are blocked, non-overlapping date ranges are allowed, Draft/Inactive/deleted/already-ended are ignored, the 409 response shape, and delete-and-save is atomic.
+- **Soft delete** (`IsDeleted`) for users, articles, variants, and promotions, since orders reference them. Nothing that orders reference is ever hard-deleted. Uniqueness of user email, article slug, and variant SKU only counts non-deleted rows (filtered unique indexes). A deleted user's email is always free to register again (see "Cleanup job and user deletion"). Whether a deleted article's slug can be used again is decided by the setting `AllowDeletedSlugReuse` (default true), checked in the API. A deleted variant's SKU can always be used again.
+
+## Server is the source of truth (non-negotiable)
+
+Prices, quantities, stock, discounts, delivery fee, and totals are decided by the server and the database only. Anything coming from the browser is a request, never a fact.
+
+- **Order input:** the order and validation endpoints accept only `variantId` + `quantity` per item (plus delivery method, payment method, address, and guest contact). The request DTOs must not contain price, discount, total, stock, delivery fee, or promotion fields, with one exception: each item may carry `displayedFinalUnitPrice` (what the user saw), used only to detect that the price changed. It is compared and then discarded, never used to compute anything that is stored or charged.
+- **Pricing:** `PricingService` loads the variant from the DB and computes unit price, active promotion, discount, final unit price, line total, subtotal, delivery fee (from `Settings`), and order total. These values are what get written to `Orders` and `OrderItems`.
+- **Quantity:** validate on the server: integer, greater than 0, not above current stock, and not above a sane maximum per line (from config). Reject with a clear error, never silently clamp. Reject duplicate `variantId` lines or merge them on the server.
+- **Stock:** the only valid stock value is the one in `ArticleVariants`. Stock shown in the UI is display-only. Decrement atomically inside the order transaction as described in Business rules.
+- **Cart display:** when the cart drawer opens or changes, call a pricing/validation endpoint with the `variantId` + `quantity` list and render the server response (current price, promotion, stock, line totals). Never compute totals from localStorage data.
+- **Payment amount:** always read from the order in the DB, never from the request.
+- **Rules enforced server-side:** minimum order amount, cancellation window, promotion validity, allowed order status transitions, payment state before processing, role checks. Frontend checks exist only for UX and may be bypassed.
+- **Responses:** after order creation, return the server-computed order. The frontend shows that, not its own calculation.
+- **Tests:** add tests proving that tampered requests (extra price/total fields, negative or zero quantity, quantity above stock, inactive or deleted variant, expired promotion) are ignored or rejected and never change what is stored.
+
+## Pricing service (one source for every price)
+
+Every price that is shown or stored anywhere in the app comes from one backend service, `IPricingService` / `PricingService`, which reads the database. No other class, query, controller, SQL snippet, or React component may calculate or apply a price on its own. Formatting for display happens only in the frontend `formatMKD` helper and, for emails, in one backend formatting helper.
+
+- **Responsibilities:** find the applicable promotion for a variant (not deleted, `Status = Active`, inside its dates if `IsLimited`, targeting the variant's article), apply the type (percent, MKD amount off, fixed price), round, and return the result. Because an article can be in only one active promotion at a time, there is never more than one promotion to choose from. It also prices a list of `variantId` + `quantity` into line totals, subtotal, discount total, delivery fee (from `Settings`), and order total. It also reads `VatRatePercent` from `Settings` and returns the VAT amount included in the order total (prices are already VAT-inclusive, so VAT is extracted, never added on top).
+- **Methods (names are a suggestion):** `GetVariantPrices(variantIds)`, `GetArticlePrices(articleIds)`, `PriceOrder(items, deliveryMethod)`. An article's card price is the lowest final variant price, with that variant's original price for the strikethrough. Show it as "from" when variants have different prices. There is no price column on `Articles`.
+- **Result shape (`PriceDto`):** `originalPrice`, `finalPrice`, `discountAmount`, `discountPercent` (nullable), `hasPromotion`, `promotionId` (nullable). Every API response that shows a price uses this shape.
+- **Must go through it:** home page and category cards, article details and the variant picker, the cart pricing endpoint (drawer), `CartValidationDatabaseService`, order creation, admin previews (article, promotion), analytics that need current prices.
+- **Order creation:** call `PriceOrder` inside the order transaction and write the result to `Orders` and `OrderItems`. Existing orders are never repriced. Order pages and emails read the stored `OrderItems` snapshot only (this app does not generate invoices, see "Legal pages").
+- **Rounding:** 2 decimals, `MidpointRounding.AwayFromZero`, done only inside this service.
+- **Catalog price filter and sort:** they must use the final price. If this needs SQL, keep the promotion-aware calculation in one place (a SQL view or an EF expression owned by the pricing service) that both the service and the catalog queries use. Never keep a second copy of the promotion rules. Make sure the C# and SQL rounding give the same result (C# `Math.Round` rounds half to even by default, SQL `ROUND` rounds half away from zero).
+- **Frontend:** one `Price` component and one `formatMKD` helper. They only render `originalPrice` and `finalPrice` from the API. No discount math, promotion logic, or summing of totals in React.
+- **Tests:** unit tests for the service (percent, amount off, fixed price, limited promotion outside its dates, Draft and Inactive ignored, rounding, VAT amount with rate 0 and with a non-zero rate, and a rate change not affecting stored orders), plus a test that the card, details, cart pricing, and order creation return identical prices for the same variant.
+
+## Payments (mock for now)
+
+- Define `IPaymentService` with `CreatePaymentAsync(Order)` and `GetStatusAsync(string paymentRef)`. Implement `MockPaymentService`, registered via DI so a real gateway can replace it later without touching order logic. The real payment provider is not decided yet.
+- Card checkout redirects to a fake payment page with two buttons, **Pay** and **Fail**. COD skips online payment. The mock payment page is disabled by config in production.
+- Put the "mark order as paid/failed" logic in a separate service method. The mock page calls it now, a gateway webhook will call it later. Do not put it in the redirect handler. It must be idempotent: calling it again for the same payment changes nothing (`Payments` has a unique `Provider` + `ProviderRef`).
+- **Card orders:** the order is created with `Status = In process` and `PaymentStatus = Pending`. **Pay** sets `PaymentStatus = Paid` and sends the confirmation email. **Fail** sets `PaymentStatus = Failed` and cancels the order right away (stock restored, `OrderHistory` row with the system as the actor). If the user leaves without paying, a Hangfire job cancels the order the same way after `PaymentTimeoutMinutes` (`Settings`, default 30, editable in the Settings modal). An unpaid card order can never be Processed or Completed.
+- **COD orders:** `PaymentStatus` stays `Pending` and becomes `Paid` automatically when the order is set to `Completed`.
+- Write each attempt to the `Payments` table (`Provider = 'Mock'`). `Orders.PaymentStatus` is separate from `Orders.Status`.
+
+## Translations
+
+Localization is a full system that covers the frontend and the backend, not only the frontend. Languages are `en` and `mk`, with **`en` as the default** (used for first-time visitors, as the fallback for missing keys, and when no language is sent). Macedonian (`mk`) is available as the selectable option through the language picker. These are the only two languages for now.
+
+- **Config:** supported languages and the default language come from `appsettings.json` (`LocalizationOptions`) and the frontend `.env`, never hardcoded. Adding a language later means adding resource files and a config entry, with no code changes.
+- **Frontend:** UI text (labels, buttons, menus, statuses, placeholders, popups) lives in `mk.json` / `en.json` with `react-i18next`. The selected language is stored (localStorage, and `PreferredLanguage` for logged-in users) and sent to the API on every request in the `Accept-Language` header.
+- **Backend:** use ASP.NET Core localization (`IStringLocalizer` with resource files per language, e.g. `.resx`). Request culture is resolved from `Accept-Language`, falling back to the user's `PreferredLanguage`, then the default language. Every message the API produces comes from the resource files, never from strings written in code. This covers validation errors (FluentValidation or DataAnnotations), business errors (out of stock, minimum order amount, cancellation window passed, promotion conflict, return not allowed, variant already exists, concurrency conflict), authentication errors, and the global exception handler.
+- **Stored language:** the app always writes `Users.PreferredLanguage` and `Orders.PreferredLanguage` explicitly (the language active at registration or checkout, updated when a logged-in user changes language). The database default (`en`, same as the site default) is never relied on.
+- **Error shape:** every error response contains a stable `code` (e.g. `OutOfStock`, `PriceChanged`, `MinimumOrderNotReached`), a localized `message` in the request language, and optional `params` (item name, amount, and so on) used to fill the message. Clients and tests rely on `code`, never on the message text. The removed-items response from `CartValidationDatabaseService` and the promotion `409` conflict list follow the same rule: stable codes plus localized messages.
+- **Emails:** every email (verification, password reset, order confirmation, status changes, return status changes) is built from localized templates and sent in `PreferredLanguage` of the user or of the order (not the language of the admin who triggered it). The subject is localized too. Templates are stored per language, not as text inside code.
+- **Formatting:** dates, numbers, and MKD amounts follow the language's culture, through one frontend helper and the backend culture on the server.
+- **Stored data:** the database stores stable keys for statuses, reason codes, and descriptive attribute keys, never translated text. Status names shown to users are translated from those keys on both sides.
+- **Product content** (article names and descriptions, category names, promotion names, and descriptions where they exist) is bilingual: each has a Macedonian field (required, the main one) and an English field (`NameEn`, `DescriptionEn`) that Azure Translator fills in and the admin can edit (see "English fields for articles, categories, and promotions" in Admin features). The API returns the text in the request language and falls back to the Macedonian text when the English one is empty. Search matches both languages. `ArticleAttributes` values are out of scope for now. Tests: the API returns the English text when present and the Macedonian text when it is empty, and search finds a product by either name.
+- **Color, size, and angle names** follow the same pattern: each has a Macedonian name (`NameMk`) and an English name (`NameEn`, filled in automatically by Azure Translator and editable by the admin). The API returns the name in the request language, falling back to the Macedonian name when the English one is empty. Order pages and emails use the `OrderItems` snapshot in the same way.
+- **Consistency:** a missing key falls back to the default language and is logged, never shown as a raw key. Add tests that every key in `mk` exists in `en` (and the reverse) for the frontend files and the backend resource files, that an API error returns the message in the language of `Accept-Language`, and that an email is sent in the order's `PreferredLanguage`.
+
+## Security
+
+- Hash passwords, hash verification/reset/refresh tokens in `UserTokens`, single use with expiry.
+- Rate limit login, forgot password, and resend verification endpoints.
+- Validate all input server-side (FluentValidation or DataAnnotations). Never trust prices or totals from the client.
+- Configure CORS from config. Use HTTPS redirection.
+- Don't log secrets, tokens, or passwords.
+- Validate image uploads on the server: check the real content type (not only the extension), enforce the size limit, and generate the stored file name yourself.
+- Send emails through a background queue/job (Hangfire), not inline in the request.
+- **Account protection:** besides the per-IP limits, throttle per account. After N failed logins for the same email (config), lock that account temporarily for M minutes (not permanently, so an attacker cannot lock someone out for good) and return `AccountLocked`. The same per-email throttle applies to forgot password and resend verification.
+- **Refresh-token reuse detection:** keep rotated refresh tokens in `UserTokens`, marked as used, until they expire. If an already rotated token is presented again, treat it as stolen: revoke all of that user's refresh tokens, return 401, and log a security event. Two tabs refreshing at the same moment must not trigger this by mistake: within a short grace period after rotation (config, seconds) a replay is rejected without revoking everything, and the frontend sends only one refresh request at a time.
+- **CSRF:** the refresh cookie and the guest-session cookie authenticate requests on their own, so every non-GET `/api` request must carry a custom header (a constant, for example `X-Requested-With: mebel-web`), added by the frontend base client and checked in one filter (`CsrfHeaderMissing`). CORS allows only our own origins from config, so another site cannot send it. The future payment webhook is exempt and is verified by its signature instead. (An ASP.NET Core anti-forgery token is the alternative if you prefer it.)
+- **Security headers:** `Content-Security-Policy` (no inline scripts, allow the Turnstile script only when the bot check is on), `Strict-Transport-Security`, and `X-Content-Type-Options: nosniff`. Set them in the reverse proxy for the SPA and in a `SecurityHeadersMiddleware` for API responses, with the CSP value from config.
+- **Email deliverability:** SPF, DKIM, and DMARC records for the sending domain are a launch requirement, otherwise verification emails land in spam. This is not code: add it to the README checklist, and the SMTP `From` address uses that domain (from config).
+- **Tests:** per-account lockout and its expiry, a replayed rotated refresh token revokes all of the user's refresh tokens, a non-GET request without the custom header is rejected, and the security headers are present.
+
+## Images
+
+- On upload of an article image (after the existing server-side validation), generate WebP versions: **thumbnail**, **card**, and **full** (max widths and quality in `ImageOptions` config). Use an `IImageProcessor` interface in Application, implemented in Infrastructure (ImageSharp, SkiaSharp, or Magick.NET; check ImageSharp's license terms for commercial use).
+- File names are generated by the app and unique per upload. `ImgPath` keeps the base path, and the article DTOs return the three URLs. Cards and listings use `card`, the cart drawer and admin lists use `thumbnail`, article details use `full`.
+- Serve images with long-lived cache headers (`Cache-Control: public, max-age=31536000, immutable`), set where the files are served (API static files or the reverse proxy). Replacing an image gives a new file name, so caches never go stale.
+- Tests: an upload creates the three files within the configured widths, and the card DTO points to the `card` version.
+
+## Operations and maintainability
+
+- **API contract and generated client:** the API publishes an OpenAPI document (built-in .NET OpenAPI or Swashbuckle), and every action declares its response types, including the error shape. The frontend types and API client are generated from it with `openapi-typescript` (NSwag is the alternative) through an npm script (`npm run api:generate`) into `src/lib/api/generated/`, never edited by hand. CI regenerates them and fails if the committed output differs, so the frontend cannot drift from the DTOs.
+- **Logging:** Serilog, with sinks and levels from config and no secrets or tokens in logs. A `CorrelationIdMiddleware` accepts `X-Correlation-Id` or creates one, puts it in the Serilog context and the response header, and includes it in error responses.
+- **Health and Hangfire dashboard:** `GET /health` checks the database and Hangfire and returns only the status, no details. The Hangfire dashboard at `/hangfire` is open to the Admin role only. The access token lives in memory and a normal page load sends no `Authorization` header, so an Admin opens it from the admin menu link, which calls `POST /api/admin/hangfire-session` (Admin only, with the CSRF header). The API sets a short-lived (lifetime from config) HttpOnly, Secure cookie scoped to `/hangfire`, and a `HangfireAdminAuthorizationFilter` lets a request in only when that cookie holds a valid Admin session. No cookie, an expired cookie, or a Customer gets 401/403. A config switch can turn the dashboard off. Tests: `/hangfire` is rejected without the cookie and for a Customer, and opens with an Admin session.
+- **Audit log:** one `AuditLog` table (who, when, what changed): `Id`, `UserId` (null for the system), `CreatedAt` (UTC), `EntityType`, `EntityId`, `Action`, `Changes` (JSON with the old and new values of the changed fields). It is written by an EF Core `SaveChangesInterceptor` in Infrastructure, in the same transaction as the change. The current user comes from an `ICurrentUser` interface defined in Application. Audited: variant price and stock edits, promotions (and their articles), `Settings`, order status, and a user's ordering block. Stock decrements made by orders use `ExecuteUpdateAsync`, which bypasses the interceptor, so they are covered by `OrderItems` and `OrderHistory`, not by `AuditLog`. No viewer screen in the first build. Test: editing a price, setting, promotion, or order status writes one row with the right user and old/new values.
+- **Cleanup job and user deletion:** a recurring Hangfire job (`CleanupJob`, thin, schedule from config) calls an Application service that purges expired `UserTokens` and expired `GuestSessions`. `Orders.GuestSessionId` references the session with NO ACTION, so the job first sets `GuestSessionId` to NULL on that session's orders (the tracking link keeps working), then deletes the session. Deleting a user is a soft delete: `IsDeleted = 1`, the account is inactive (cannot log in), and their personal fields are anonymized (names, phone, password hash, and the email replaced by a unique placeholder such as `deleted-<id>@deleted.invalid`), and their addresses and tokens are removed. The original email is not kept anywhere (no hash), so the same email can register a new account at any time. Orders and their snapshots stay unchanged. Tests: only expired rows are purged and orders stay reachable by tracking token; deleting a user removes personal data and keeps the orders intact.
+- **Caching and queries:** categories, colors, sizes, angles, settlements, and public settings (the data behind `PublicSettingsController`) are cached in memory, with durations from config, and evicted by the admin write services when they change. `PricingService` and other business logic read `Settings` directly, never through this cache. One API instance is assumed (move to a distributed cache if it is scaled out). Every list endpoint caps the page size at `MaxPageSize` (config). Lists use projections straight into DTOs, lazy loading stays off, and there are no per-row queries (N+1). Tests: an admin edit shows in the next public read, a page size over the cap is clamped, and the query count of the article list does not grow with the page size.
+- **Local dev, CI, and e2e tests:**
+  - `docker-compose.yml` at the root with SQL Server (port and password from `.env`, healthcheck, volume) for local development and integration tests.
+  - CI pipeline (GitHub Actions unless I say otherwise) runs: backend build, unit tests, architecture tests, integration tests (SQL Server service container), backend format check (`dotnet format --verify-no-changes`), frontend lint and type-check (`tsc --noEmit`), and the generated-client drift check.
+  - A few Playwright tests in `frontend/e2e/`, run against the docker-compose stack with seeded data as a separate CI job: guest checkout (cart, guest form, COD, confirmation), the cart-removed-items popup, and the promotion conflict popup (both Cancel and Delete paths). The same tests also run in a mobile viewport, with the overflow and accessibility checks from "Design and responsiveness".
+
+## SEO
+
+A Vite SPA is not server-rendered, so crawlers only get what JavaScript renders. Minimum for the first build:
+
+- Per-page `<title>` and meta description, localized and filled from the page data (article name, category name, static pages from i18n).
+- `robots.txt` (disallow `/admin`, `/checkout`, `/api`, and tracking/account pages, with a link to the sitemap) and a dynamic `sitemap.xml` from the API (active articles and categories, served through the reverse proxy, base URL from config).
+- A canonical URL on every page, built from the frontend base URL in config, without filter and sort parameters.
+- Product JSON-LD on article details (name, image, description, SKU, `offers` with the API's `finalPrice` in MKD and availability). Values come from the API response, with no price math in React.
+- Prerendering is not in scope (see "Open decisions").
+
+## Schema additions
+
+These are not in `mebel_schema.sql` yet. Before phase 1, propose the SQL for them and wait for my confirmation, since the schema file is the source of truth. Names follow the schema's conventions.
+
+- Database collation: already added to `mebel_schema.sql` (`CREATE DATABASE Mebel COLLATE Macedonian_FYROM_90_CI_AS`), see "Email normalization and collation". The EF Core migration must use the same collation.
+- `Orders.IdempotencyKey` (`uniqueidentifier`, null) with a unique filtered index (`WHERE IdempotencyKey IS NOT NULL`), and `Orders.TermsAcceptedAt` (`datetime2`, UTC).
+- `Users.FailedLoginCount` and `Users.LockoutEnd` (UTC) for the per-account lockout, and `Users.IsOrderingBlocked` (`bit`, default 0) for the admin ordering block.
+- On `UserTokens`, columns to mark a rotated refresh token and the token that replaced it (for reuse detection), if the schema does not have them.
+- `AuditLog` table as described above, indexed on (`EntityType`, `EntityId`) and on `CreatedAt`.
+- `NameEn` on `Articles`, `Categories`, and `Promotions`, and `DescriptionEn` on `Articles` (and on the others if they have a description), all nullable, plus `ArticleNameEn` on `OrderItems` for the snapshot.
+- No schema change for the new `Settings` rows (`LowStockThreshold`, `SellerCompanyName`, `SellerTaxNumber`, `SellerAddress`): `SettingsSeeder` adds them.
+
+## Architecture (Onion + MVC)
+
+The backend uses **Onion architecture** with the **MVC pattern** in the outermost layer. Dependencies point inward only.
+
+```
+src/
+  Mebel.Domain/            core, references nothing
+    Entities/              one entity per file
+    Enums/                 one enum per file
+    Exceptions/            domain exceptions
+    Rules/                 pure rules that only need one entity's data (e.g. OrderStatusTransitions)
+  Mebel.Application/       business logic, references Domain only
+    Features/              one folder per feature (Articles, Variants, Categories, Colors, Sizes, Angles,
+                           Promotions, Orders, Returns, Cart, Auth, Users, Addresses, Settings, Payments,
+                           Analytics). Each holds that feature's service interfaces, services, repository
+                           interfaces, DTOs, validators, mappings, and error codes.
+    Common/                shared interfaces (IUnitOfWork, IEmailService, IFileStorage, ...), application
+                           exceptions, constants (SettingKeys, Roles, ...)
+  Mebel.Infrastructure/    everything external, references Application and Domain
+    Persistence/           AppDbContext, Configurations/ (one file per entity), Repositories/, Migrations/, Seed/
+    Email/  Payments/  Storage/  Translation/  BackgroundJobs/  Time/
+  Mebel.Api/               MVC layer and composition root, references Application (and Infrastructure only
+                           to call AddInfrastructure(...) in Program.cs)
+    Controllers/Shop/  Controllers/Admin/  Middleware/  Filters/  Extensions/  Program.cs
+tests/
+  Mebel.Application.Tests/    unit tests of services (fake repositories, TimeProvider, email, payment)
+  Mebel.Api.Tests/            integration tests (WebApplicationFactory, test database)
+  Mebel.ArchitectureTests/    dependency rules (below)
+frontend/                     React app (structure in "Code organization")
+```
+
+- **Dependency direction:** Api → Application → Domain, and Infrastructure → Application → Domain. Domain never references Application, Infrastructure, or Api. Application never references Infrastructure or Api. Controllers never use `DbContext`, EF Core types, or Infrastructure classes.
+- **MVC mapping:** the Model is the Domain entities plus the Application DTOs. The Controllers are ASP.NET Core controllers (`[ApiController]`, attribute routing under `/api`, no minimal APIs). The View is the React frontend, which receives JSON. There are no Razor views. A controller action only binds the request, calls one Application service method, and returns the DTO or the error response. No business logic, database access, pricing, or status rules in controllers.
+- **One controller per resource, never one big controller:** no "AdminController" or "ApiController" that holds many unrelated endpoints. Each resource gets its own controller with its own route, and each controller depends only on the few services it needs (if a constructor needs many unrelated services, split the controller).
+  - **Shop controllers** (`Controllers/Shop/`): `AuthController`, `ArticlesController`, `CategoriesController`, `FilterOptionsController`, `PromotionsController` (banners), `CartController` (pricing and validation), `OrdersController` (my orders, guest orders, cancel, tracking), `ReturnRequestsController`, `ProfileController`, `AddressesController`, `SettlementsController`, `PaymentsController` (mock), `PublicSettingsController`.
+  - **Admin controllers** (`Controllers/Admin/`, class names prefixed with `Admin` and routes under `/api/admin/...`): `AdminArticlesController`, `AdminCategoriesController`, `AdminColorsController`, `AdminSizesController`, `AdminAnglesController`, `AdminPromotionsController`, `AdminOrdersController`, `AdminReturnRequestsController`, `AdminUsersController`, `AdminAnalyticsController`, `AdminSettingsController`, `AdminTranslationController`.
+  - Admin and shop endpoints are never mixed in the same controller, even for the same resource (for example `ArticlesController` and `AdminArticlesController`), because they have different authorization, DTOs, and rate limits.
+  - Admin controllers inherit from one `AdminApiControllerBase` that carries `[Authorize(Roles = "Admin")]` and the shared `[ApiController]` and route conventions. The base class holds no logic.
+  - One action per endpoint, named by what it does, with explicit HTTP verbs and return types (`ActionResult<T>` or `ProducesResponseType`). Keep each controller file small.
+- **Domain:** persistence-ignorant entities (no EF Core attributes or packages, mapping is done with `IEntityTypeConfiguration` in Infrastructure). A rule that depends only on one entity's own data (for example allowed status transitions, or whether a variant can be ordered) can live on the entity. Rules that need several entities or external services live in Application services.
+- **Application:** all business logic lives here (`PricingService`, `CartValidationDatabaseService`, `PromotionConflictService`, `OrderService`, `OrderStatusService`, and so on). Services depend on repository interfaces and other interfaces, never on EF Core. Services return DTOs, never entities. Map entities to DTOs explicitly (mapping extension methods). Validators (FluentValidation) live here. Services throw application exceptions with error codes, and the Api exception middleware turns them into the localized error response.
+- **Repositories and transactions:** one specific repository per aggregate with intention-revealing methods (`IArticleRepository`, `IOrderRepository`, `IVariantRepository`, and so on), not a generic `IRepository<T>` over everything. `IUnitOfWork` wraps the database transaction and `SaveChangesAsync`. The order-creation transaction and the atomic stock decrement are used by `OrderService` through a repository method inside a unit of work. Repository methods return entities or projections, never `IQueryable`.
+- **Infrastructure:** implements the interfaces defined in Application and contains no business rules. Hangfire jobs are thin: they resolve an Application service through DI and call it. Application schedules work through its own abstractions (for example `IEmailQueue`, `IPaymentTimeoutScheduler`), never through Hangfire types.
+- **Composition root:** only `Program.cs` knows all the layers. `AddApplication()` and `AddInfrastructure(configuration)` register each layer's services.
+- **Architecture tests:** `Mebel.ArchitectureTests` (NetArchTest or ArchUnitNET) fails the build if a layer references one it must not (Domain referencing anything, Application referencing Infrastructure or Api, controllers referencing Infrastructure or EF Core).
+
+## Code organization (small, separated, easy to understand and change)
+
+Goal: a new developer can find any behavior in one obvious place, and changing one behavior touches one small file. These are defaults. When a file or class outgrows them, split it, and do not create empty abstractions just to follow the list.
+
+### Backend
+
+- **Feature folders inside each layer:** group by feature, not by technical type. `Application/Features/Orders/` holds the orders service interfaces, services, DTOs, validators, mappings, and error codes. Use the same feature names in every layer so a feature can be followed from controller to repository.
+- **One type per file**, file name equal to the type name, one interface per file.
+- **Split services by use case, and reads from writes:** no single large `OrderService`. Use focused services, e.g. `OrderPlacementService`, `OrderCancellationService`, `OrderStatusService`, `OrderQueryService` (reads for My Orders and the admin lists). Same for articles: `ArticleQueryService` (shop reads, filtering), `AdminArticleService` (create, edit, delete), `VariantService`. Plain services only: no MediatR and no CQRS framework.
+- **Size guidelines:** a class under about 250 lines, a method under about 30 lines, at most 5 constructor dependencies, a controller action under about 15 lines. Going over means split.
+- **DTOs:** separate request and response DTOs, one per file (or a tiny related group), named by use (`CreateArticleRequest`, `ArticleDetailsResponse`, `ArticleListItemResponse`). Shop and admin DTOs are separate even when they look similar. DTOs never contain entities.
+- **Validators:** one per request DTO, in the same feature folder, named `<RequestName>Validator`.
+- **Mapping:** one mapping class per feature (`ArticleMappings` with extension methods).
+- **Persistence:** one `IEntityTypeConfiguration<T>` file per entity, applied with `ApplyConfigurationsFromAssembly`. One repository per aggregate. `AppDbContext` has no business logic.
+- **Seed data:** one seeder class per data set (`ColorsSeeder`, `SizesSeeder`, `AnglesSeeder`, `SettingsSeeder`, `SettlementsSeeder`, `AdminUserSeeder`, `DemoCatalogSeeder`), each idempotent, run in order by a `DatabaseSeeder`.
+- **Constants and enums:** no magic strings or numbers. One enum per file. Error codes as constants per feature (`OrderErrorCodes`), and one constants file each for setting keys (`SettingKeys`), role names (`Roles`), cookie names, claim names, and authorization policy names.
+- **Options:** one options class per concern (`JwtOptions`, `SmtpOptions`, `TranslatorOptions`, `GuestSessionOptions`, ...), each bound from its own config section and validated on startup (`ValidateOnStart`).
+- **Business rules in named places:** each rule lives in one named class (`OrderStatusTransitions` in Domain, `PromotionConflictService` and `ReturnEligibilityService` in Application), not spread over several services. Service methods read as a short list of steps that call these. `PricingService` stays the only entry point for prices, but it may delegate to small internal classes in its feature folder (promotion selection, rounding).
+- **Background jobs:** one thin class per job (`SendEmailJob`, `PaymentTimeoutJob`, `CleanupJob`).
+- **Emails:** one template per email type and language (`Templates/Emails/OrderConfirmation.mk.html` and `.en.html`). The sender knows nothing about the content, and a separate builder per email type shapes the data when needed.
+- **Localization resources:** separate resource files per area (Errors, Validation, Emails, Statuses), with `mk` and `en` side by side.
+- **Api project:** one class per middleware (`ExceptionHandlingMiddleware`, `RequestCultureMiddleware`), per filter, and per authorization policy. `Program.cs` stays short and only calls extension methods (`AddAuthenticationAndAuthorization()`, `AddRateLimiting()`, `AddSwagger()`, `AddLocalizationSupport()`, and so on), each in its own file under `Extensions/`.
+- **Tests:** mirror the source structure, one test class per service or use case, test data builders in a `Builders/` folder, no shared mutable state between tests. Test names describe behavior (`PlaceOrder_WhenStockIsInsufficient_RollsBackAndReportsOutOfStock`).
+- **Readability:** name things by what they do. Comments explain why, not what. Public interfaces get a one-line summary. No dead code and no commented-out code. A `README.md` at the solution root shows the project structure, how to run it, the config keys, and where each feature lives.
+- **No premature abstractions:** extract shared code only when the same logic appears a third time. Avoid base classes that hold logic, generic "manager" classes, and catch-all `Helpers`/`Utils` classes or static utility dumping grounds. Focused helper classes are the exception, see the next bullet.
+- **Helper classes (small, named, injected):** when the same parsing, formatting, or lookup logic is needed in more than one place, put it in a helper class named for its one job, not inline in services. Examples: `SettingsHelper` (typed reads of `Settings` values by `SettingKeys`, such as `GetDecimal`, `GetInt`, `GetBool`, so no service parses setting strings itself), `EmailNormalizer`, `PhoneNormalizer`, `StoreTimeHelper` (UTC to store time zone and back, using `TimeProvider` and the configured zone), `SlugHelper`, and `PagingHelper` (applies the `MaxPageSize` cap). Rules: one job per helper, behind a small interface and registered in DI (pure stateless helpers with no dependencies may be static), placed in its feature folder or `Application/Common/`, one type per file. Helpers hold no business rules and never calculate prices (those stay in the named rule classes and `PricingService`). Before writing such logic inline, check whether a helper exists and use it, or add one. Each helper gets a unit test.
+
+### Frontend
+
+- **Feature folders:** `src/features/shop/<feature>/` and `src/features/admin/<feature>/` (shop and admin never mix). Each feature has `api/`, `components/`, `hooks/`, `pages/`, `types/`, `schemas/` (form validation), and `utils/` as needed. Shared code goes in `src/components/ui` (design system pieces), `src/components/layout`, `src/lib` (API base client, `formatMKD`, i18n setup, auth helpers), `src/hooks` (generic hooks), `src/routes` (route definitions and guards), and `src/constants`.
+- **API layer:** one base client in one place, plus one module per resource (`articlesApi.ts`, `ordersApi.ts`, and so on). Components never call `fetch` directly. The base client and the DTO types are generated from OpenAPI (see "Operations and maintainability"), and the resource modules are thin wrappers around it.
+- **Server state:** one hook per query or mutation (`useArticles`, `useArticle`, `useCreateOrder`, ...), with a query-key factory per feature.
+- **Components:** one component per file, small, with typed props. Pages are thin: they compose hooks and components and contain no detailed markup. Over about 200 lines means split. Presentational components (`ProductCard`) are separate from components that fetch data (`ArticleGrid`).
+- **Reusable components (reuse first):** build generic, typed, reusable components once in `src/components/ui` (for example `Button`, `Input`, `Select`, `Modal`, `ConfirmDialog`, `Pagination`, `Badge`, `Price`, `DataTable`, `FormField`, `EmptyState`, `Spinner`) and use them in both shop and admin. Before creating a component, check whether an existing one can be reused or extended with a prop. The same card, popup, and form pieces are never duplicated per feature (for example one confirm popup for the cart-removed, promotion-conflict, and block-user dialogs). Feature components compose these and stay in their feature folder. Shop and admin may share `src/components/ui`, but not each other's feature code.
+- **Types:** API request and response types are generated from the OpenAPI document and never written by hand. Feature `types/` folders hold only UI-only types. No `any`.
+- **i18n:** locale files split per feature namespace (`locales/en/orders.json`, `locales/mk/orders.json`), not one huge file, with keys grouped by screen.
+- **Styling and design system:** design tokens in `src/styles/`, mobile-first styles, and the responsive and accessibility rules from "Design and responsiveness" built into the `src/components/ui` components, so features get them for free. No hardcoded colors, spacing, or breakpoints in feature code.
+- **State:** local state in components, server state in the query hooks, and a few contexts only for cross-cutting things (auth, cart, cookie consent). The cart store lives in its own module.
+- **Constants:** route paths, query parameter names, localStorage keys, and cookie names in constants files.
+- **Helpers:** small named helper modules, one concern each, in `src/lib` or the feature's `utils/` (for example `formatMKD`, `formatDate`, `phone`, `storage` for localStorage access). Typed pure functions with unit tests, no catch-all `utils.ts`, and no price or promotion math. Check for an existing helper before writing the logic again.
+
+## Code conventions
+
+- Architecture: Onion + MVC, see "Architecture (Onion + MVC)". Controllers stay thin.
+- DTOs for all API input/output. Never return EF entities.
+- Keep code simple and readable. Prefer simple, separate queries over clever combined logic.
+- Async everywhere, pagination on all list endpoints, global exception handling middleware returning a consistent error shape.
+- Frontend: typed API client (base client in one place, one module per resource), React Query (or similar) for server state, reusable components, no business logic duplicated from the backend. Folder structure is in "Code organization".
+
+### SOLID principles
+
+Follow SOLID throughout the backend (and the same ideas in the frontend where they apply):
+
+- **Single responsibility:** each class has one reason to change. One service per concern, e.g. `PricingService`, `CartValidationDatabaseService`, `PromotionConflictService`, `OrderStatusService`, `OrderNumberGenerator`, `OrderService` (placing orders), `PaymentService`, `EmailService`, `FileStorageService`. Controllers only map HTTP to service calls. No "god" services or helpers that mix concerns.
+- **Open/closed:** new behavior is added with new implementations, not by editing existing ones. A real payment gateway, a different email sender, or cloud file storage is a new class behind the existing interface.
+- **Liskov substitution:** every implementation of an interface honors its contract, so `MockPaymentService` and a future gateway, or local and cloud file storage, can be swapped without changing callers or tests.
+- **Interface segregation:** small, focused interfaces (`IPricingService`, `IPaymentService`, `IEmailService`, `IFileStorage`, `ITranslationService`, `IOrderNumberGenerator`, ...). Callers depend only on the methods they use.
+- **Dependency inversion:** `Application` defines the interfaces and depends only on them. `Infrastructure` implements them. `Api` wires everything together. `Domain` depends on nothing.
+
+### Dependency injection
+
+- Use the built-in ASP.NET Core DI container. Every service, repository/DbContext, options class, and infrastructure adapter is registered there and received through constructor injection.
+- Each layer registers its own services in one extension method (`AddApplication()`, `AddInfrastructure(configuration)`), called from `Program.cs`.
+- No service locator (`IServiceProvider.GetService` in business code), no `new` for services, no static mutable state, no static helpers that hide dependencies.
+- Choose lifetimes deliberately: `DbContext` and services that use it are scoped; stateless helpers can be singletons; never inject a scoped service into a singleton. Hangfire jobs resolve their dependencies through DI as well.
+- Read the current time through the injected `TimeProvider`, never `DateTime.UtcNow` directly, so tests can control time (promotion dates, cancellation and return windows, payment timeout, order-number dates).
+- Config values reach classes only through `IOptions<T>` (config files) or an injected settings service (`Settings` table), never by reading configuration directly in business code.
+- Tests replace implementations through DI (e.g. a fake `IEmailService`, a fixed `TimeProvider`) instead of patching code.
+
+## Open decisions (ask me before building these)
+
+1. **SEO depth (undecided, not in the first build).** The minimum is in the SEO section, and prerendering is not planned for now. If search traffic matters later, the options are a prerender step or service in front of the SPA, or moving the storefront to Next.js. Social link previews also need prerendering, because those crawlers do not run JavaScript. Revisit after launch.
+
+2. **Visual identity and styling approach (ask before phase 1 UI work).** Logo, brand colors, font choice, and banner image dimensions, plus the styling approach (for example Tailwind CSS, or CSS Modules on top of the design tokens). Until I decide, use a neutral warm placeholder palette in the tokens, and propose banner dimensions that crop well on both phones and desktop.
+
+## Later (not in the first build)
+
+- **Delivery fee per settlement:** furniture delivery cost varies by city. `Settlements` gets its own fee and `PricingService` uses it, with the global fee as the fallback. Keep all delivery fee logic inside `PricingService` so this stays a small change.
+- **Clearer customer-facing status text:** "Processed" is vague. Either reword its translation (statuses are stable keys, so no data change) or add a `Shipped` status (changes the status table and `OrderStatusService`).
+
+## Build order
+
+Every phase's UI is built mobile-first and responsive. A phase is not finished until its screens pass the checks in "Design and responsiveness" (no horizontal scroll at 320 px, touch targets, keyboard use, contrast).
+
+1. **Foundation:** solution structure (the onion projects and test projects from "Architecture (Onion + MVC)"), DI registration per layer, config/options setup, localization infrastructure (backend resource files, request culture, localized error shape, email templates per language, frontend i18n setup), Hangfire setup with the email queue, entities + migrations from `mebel_schema.sql` (no cascade deletes), seed data (admin user with password from secrets, default `Settings` rows including `VatRatePercent = 0` and `PaymentTimeoutMinutes = 30`, a few categories, about 30 colors plus a few sizes and angles (Лево / Left, Десно / Right) with both Macedonian and English names, and articles with variants), `.env.example` and `appsettings.Example.json`. Also in this phase: the database collation and the schema additions (see "Schema additions"), Serilog with the correlation ID, `/health`, the Hangfire dashboard restriction, the audit log interceptor, security headers, OpenAPI with the generated TypeScript client, `docker-compose.yml`, and the CI pipeline. Plus the frontend design foundation: design tokens, fonts with Cyrillic support, the responsive app shell (header with mobile menu, footer, cart drawer shell), and the base `src/components/ui` components.
+2. **Auth:** register (first name, last name, email, password), email verification, login, refresh tokens, forgot/reset password, roles, route guards, profile and addresses. Plus email normalization, per-account lockout, refresh-token reuse detection, and the CSRF header check.
+3. **Catalog:** categories, articles, variants with size/color/angle, images, `PricingService` (build it first, everything uses it), home page, categories page with filters, article details. Plus WebP image versions, `LowStockThreshold` and the stock state, reference-data caching with the page-size cap, per-page titles/meta with Product JSON-LD, and English product text in the API (language fallback, search across both names). Plus the responsive product grid, the filter panel (bottom sheet on mobile), and the sticky Add to cart bar on article details.
+4. **Cart and checkout:** cart drawer, `CartValidationDatabaseService`, delivery options, order creation with order number and atomic stock, mock payment and the payment timeout job, checkout flow (gate page, guest form, payment method choice), guest session cookie, cookie consent banner and legal pages. Legal pages include Terms of Sale and Returns, with seller details and the "I agree" checkbox. Also idempotent order placement and the order abuse limits.
+5. **Orders:** My Orders, guest tracking, cancel (customers and guests), order history, status emails.
+6. **Admin:** articles (deactivate/delete variants)/categories/colors/sizes/angles (with automatic English names via Azure Translator)/promotions CRUD, backoffice orders, users, settings modal. Plus user deletion with anonymization, the ordering block button, the cleanup job, the English fields with translate-on-blur for articles, categories, and promotions, and the Jobs link to the Hangfire dashboard.
+7. **Analytics** (low-stock items use `LowStockThreshold`).
+8. **Release readiness:** `sitemap.xml`, `robots.txt`, canonical URLs, the Playwright tests, and the README checklist for SPF/DKIM/DMARC and a security-headers check.
+
+Start with phase 1 only. Before writing code, list the project structure, the config keys you plan to add, and the styling approach you propose, and wait for my confirmation.
