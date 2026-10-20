@@ -3,6 +3,7 @@ using Mebel.Application.Common.Exceptions;
 using Mebel.Application.Common.Options;
 using Mebel.Application.Features.Cart;
 using Mebel.Application.Features.Catalog;
+using Mebel.Application.Features.Orders;
 using Mebel.Application.Features.Pricing;
 using Mebel.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -47,7 +48,7 @@ public sealed class CartService : ICartService
                 .FirstOrDefaultAsync(cancellationToken);
             if (blocked)
             {
-                throw new BusinessException("OrderingBlocked", "Ordering is blocked for this account.", 403);
+                throw new BusinessException(OrderErrorCodes.OrderingBlocked, "Ordering is blocked for this account.", 403);
             }
         }
 

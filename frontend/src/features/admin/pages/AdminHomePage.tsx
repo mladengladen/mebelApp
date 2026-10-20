@@ -15,6 +15,7 @@ const links = [
   { to: '/admin/analysis', key: 'openAnalysis' },
   { to: '/admin/orders', key: 'openOrders' },
   { to: '/admin/returns', key: 'openReturns' },
+  { to: '/admin/users', key: 'openUsers' },
   { to: '/admin/articles', key: 'openArticles' },
   { to: '/admin/categories', key: 'openCategories' },
   { to: '/admin/colors', key: 'openColors' },
