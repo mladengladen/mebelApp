@@ -89,26 +89,37 @@ public sealed class AdminAnalyticsService : IAdminAnalyticsService
             revenueOverTime.Add(hit ?? new RevenuePointDto(d, 0m, 0));
         }
 
-        var bestSellers = await _db.OrderItems.AsNoTracking()
+        // Best-sellers: group by ArticleId only (SQL-translatable), then join names.
+        // Do NOT project nested navigations into the GroupBy key or construct DTOs inside
+        // the Select — EF Core on SQL Server fails to translate that shape.
+        var bestSellerRows = await _db.OrderItems.AsNoTracking()
             .Where(i => i.Order.Status != OrderStatus.Canceled
                 && i.Order.CreatedAt >= fromUtc
                 && i.Order.CreatedAt < toUtcExclusive)
-            .GroupBy(i => new
+            .GroupBy(i => i.Variant.ArticleId)
+            .Select(g => new
             {
-                i.Variant.ArticleId,
-                i.Variant.Article.Name,
-                i.Variant.Article.NameEn,
+                ArticleId = g.Key,
+                QuantitySold = g.Sum(x => x.Quantity),
+                Revenue = g.Sum(x => x.LineTotal),
             })
-            .Select(g => new BestSellingArticleDto(
-                g.Key.ArticleId,
-                g.Key.Name,
-                g.Key.NameEn,
-                g.Sum(x => x.Quantity),
-                g.Sum(x => x.LineTotal)))
             .OrderByDescending(x => x.QuantitySold)
             .ThenByDescending(x => x.Revenue)
             .Take(BestSellersLimit)
             .ToListAsync(cancellationToken);
+
+        var bestSellerIds = bestSellerRows.Select(r => r.ArticleId).ToList();
+        var articleNameRows = await _db.Articles.AsNoTracking()
+            .Where(a => bestSellerIds.Contains(a.Id))
+            .Select(a => new { a.Id, a.Name, a.NameEn })
+            .ToListAsync(cancellationToken);
+        var articleNames = articleNameRows.ToDictionary(
+            a => a.Id,
+            a => (a.Name, a.NameEn));
+
+        var bestSellers = BestSellerRanking.Map(
+            bestSellerRows.Select(r => (r.ArticleId, r.QuantitySold, r.Revenue)),
+            articleNames);
 
         var unitsSold = await _db.OrderItems.AsNoTracking()
             .Where(i => i.Order.Status != OrderStatus.Canceled
