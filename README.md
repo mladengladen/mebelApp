@@ -125,37 +125,54 @@ Local smoke: register → **resend** if needed → open the new verification lin
 2. `POST /api/admin/hangfire-session` with CSRF header `X-Requested-With: mebel-web`.
 3. Open `/hangfire` in the same browser (HttpOnly cookie scoped to `/hangfire`).
 
-## Launch checklist stubs
+## Launch checklist (Release readiness)
 
 ### Email deliverability (before production)
 
-- [ ] SPF record for the sending domain
-- [ ] DKIM signing configured on the SMTP provider
-- [ ] DMARC policy published
-- [ ] SMTP `From` address uses that domain (`Smtp:FromAddress`)
+- [ ] SPF record for the sending domain (TXT include for your SMTP provider)
+- [ ] DKIM signing configured on the SMTP provider; public DKIM DNS record published
+- [ ] DMARC policy published (`v=DMARC1; p=…`) and monitored
+- [ ] SMTP `From` address uses that same domain (`Smtp:FromAddress` / `Smtp:FromName`)
+- [ ] Send a test verification + order email and confirm inbox (not spam) from a consumer mailbox
 
 ### Security headers
 
-- [ ] Confirm `SecurityHeaders` CSP / HSTS in API responses
-- [ ] Mirror CSP on the reverse proxy that serves the SPA
+- [ ] Confirm API responses include `SecurityHeaders` middleware values (CSP, HSTS, `X-Content-Type-Options: nosniff`)
+- [ ] Mirror / align CSP on the reverse proxy that serves the SPA (no inline scripts unless Turnstile is enabled)
+- [ ] Confirm CSRF: non-GET `/api` without `X-Requested-With: mebel-web` is rejected
+- [ ] Confirm Hangfire `/hangfire` is blocked without Admin session cookie
+
+### SEO / crawl
+
+- [ ] `GET /robots.txt` disallows `/admin`, `/api`, `/hangfire`, checkout/account paths and points at `/sitemap.xml`
+- [ ] `GET /sitemap.xml` lists home, catalog, legal pages, active categories, and active articles
+- [ ] Set production `App:FrontendBaseUrl` and `VITE_PUBLIC_SITE_URL` to the public HTTPS origin (canonical URLs)
+
+### Playwright smoke
+
+```bash
+cd frontend && VITE_USE_MOCK=true npx vite --host 127.0.0.1 --port 5173 &
+npx playwright test
+```
+
+Covers home load, catalog navigation, login page, legal page, cart drawer, and a mobile no-overflow check. Full guest checkout against SQL is optional when a DB is available.
 
 ## Tests
 
 ```bash
 dotnet test Mebel.slnx
 cd frontend && npm run lint && npm run typecheck && npm run build
+cd frontend && npm run test:e2e   # expects Vite on :5173 (mock or full stack)
 ```
 
-CI runs unit, architecture, format (non-blocking in Phase 1), and frontend lint/tsc/build. It does **not** start a database. Integration tests that need SQL Server skip unless `ConnectionStrings__DefaultConnection` (or the equivalent config) is set.
+CI runs unit, architecture, format, and frontend lint/tsc/build. It does **not** start a database. Integration tests that need SQL Server skip unless `ConnectionStrings__DefaultConnection` (or the equivalent config) is set.
 
 Architecture tests enforce onion dependency rules (Domain inward-only; controllers must not reference Infrastructure/EF).
 
 ## Phase scope
 
-**Phase 1:** schema + EF + seed, DI/options, Serilog + correlation id, `/health`, Hangfire + email queue stub, audit interceptor, security headers, OpenAPI + `api:generate` script, frontend tokens/Manrope/app shell/base UI/i18n/proxy, CI skeleton.
+Phases 1–11 delivered on stacked PRs (foundation → auth → catalog → cart/checkout → orders → admin settings → admin orders → catalog CRUD → returns → analytics → users/cleanup).
 
-**Phase 2:** Auth register/verify/login/refresh/logout/forgot-reset, CSRF filter, lockout + refresh reuse, profile + addresses, React auth flows + guards + i18n.
+**Phase 12 (this branch):** `sitemap.xml` / `robots.txt`, canonical URLs via `Seo`, Playwright smoke expansion, README launch checklist (SPF/DKIM/DMARC + security headers).
 
-**Phase 3 (this branch):** `PricingService` + `PriceDto`, categories/articles/filter-options/banners APIs, Magick.NET WebP versions, low-stock `stockState`, reference-data caching + `MaxPageSize`, home/catalog/article UI, Product JSON-LD, Add to cart CTA (local cart until Phase 4).
-
-**Out (later):** Cart validation/checkout, Admin feature work, Playwright scenarios, real Azure Translator, mock payment page. No Docker.
+**Later (Phase 13):** delivery fee per settlement; clearer customer-facing status wording. No Docker.
