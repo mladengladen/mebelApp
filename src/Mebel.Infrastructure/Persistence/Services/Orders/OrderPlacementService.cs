@@ -117,7 +117,13 @@ public sealed class OrderPlacementService : IOrderPlacementService
             return new PlaceOrderResult(true, MapSummary(existing), null, guestToken, guestExp, null, null);
         }
 
-        var validation = await _cart.ValidateAsync(request.Items, request.DeliveryMethod, userId, cancellationToken);
+        var settlementId = request.DeliveryMethod == DeliveryMethod.Delivery ? request.SettlementId : null;
+        var validation = await _cart.ValidateAsync(
+            request.Items,
+            request.DeliveryMethod,
+            userId,
+            settlementId,
+            cancellationToken);
         if (!validation.Ok)
         {
             return new PlaceOrderResult(false, null, null, null, null, validation, validation.ErrorCode);
@@ -274,7 +280,13 @@ public sealed class OrderPlacementService : IOrderPlacementService
         await using var tx = await _db.Database.BeginTransactionAsync(cancellationToken);
 
         // Re-validate inside the transaction (race).
-        var validation = await _cart.ValidateAsync(request.Items, request.DeliveryMethod, userId, cancellationToken);
+        var settlementId = request.DeliveryMethod == DeliveryMethod.Delivery ? request.SettlementId : null;
+        var validation = await _cart.ValidateAsync(
+            request.Items,
+            request.DeliveryMethod,
+            userId,
+            settlementId,
+            cancellationToken);
         if (!validation.Ok || validation.Cart is null)
         {
             await tx.RollbackAsync(cancellationToken);
@@ -306,6 +318,7 @@ public sealed class OrderPlacementService : IOrderPlacementService
         var priced = await _pricing.PriceOrderAsync(
             lines.Select(l => (l.VariantId, l.Quantity)),
             request.DeliveryMethod,
+            request.DeliveryMethod == DeliveryMethod.Delivery ? request.SettlementId : null,
             cancellationToken);
 
         var orderNumber = await NextOrderNumberAsync(now, cancellationToken);

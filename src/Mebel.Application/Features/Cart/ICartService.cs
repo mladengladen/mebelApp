@@ -7,6 +7,7 @@ public interface ICartService
     Task<CartPriceResponse> PriceAsync(
         IReadOnlyList<CartLineRequest> items,
         DeliveryMethod deliveryMethod,
+        int? settlementId = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -16,5 +17,6 @@ public interface ICartService
         IReadOnlyList<CartLineRequest> items,
         DeliveryMethod deliveryMethod,
         int? userId,
+        int? settlementId = null,
         CancellationToken cancellationToken = default);
 }

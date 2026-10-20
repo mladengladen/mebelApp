@@ -27,17 +27,19 @@ public sealed class CartService : ICartService
     public async Task<CartPriceResponse> PriceAsync(
         IReadOnlyList<CartLineRequest> items,
         DeliveryMethod deliveryMethod,
+        int? settlementId = null,
         CancellationToken cancellationToken = default)
     {
         var merged = Merge(items);
         var (lines, _, _) = await BuildLinesAsync(merged, removeOnMismatch: false, cancellationToken);
-        return await ToPriceResponseAsync(lines, deliveryMethod, cancellationToken);
+        return await ToPriceResponseAsync(lines, deliveryMethod, settlementId, cancellationToken);
     }
 
     public async Task<CartValidateResponse> ValidateAsync(
         IReadOnlyList<CartLineRequest> items,
         DeliveryMethod deliveryMethod,
         int? userId,
+        int? settlementId = null,
         CancellationToken cancellationToken = default)
     {
         if (userId is int uid)
@@ -70,11 +72,11 @@ public sealed class CartService : ICartService
         {
             var cart = lines.Count == 0
                 ? null
-                : await ToPriceResponseAsync(lines, deliveryMethod, cancellationToken);
+                : await ToPriceResponseAsync(lines, deliveryMethod, settlementId, cancellationToken);
             return new CartValidateResponse(false, removed, cart, null);
         }
 
-        var priced = await ToPriceResponseAsync(lines, deliveryMethod, cancellationToken);
+        var priced = await ToPriceResponseAsync(lines, deliveryMethod, settlementId, cancellationToken);
         if (!priced.MeetsMinimumOrder)
         {
             return new CartValidateResponse(false, [], priced, CartErrorCodes.MinimumOrderNotReached);
@@ -191,11 +193,13 @@ public sealed class CartService : ICartService
     private async Task<CartPriceResponse> ToPriceResponseAsync(
         IReadOnlyList<CartLineResponse> lines,
         DeliveryMethod deliveryMethod,
+        int? settlementId,
         CancellationToken cancellationToken)
     {
         var priced = await _pricing.PriceOrderAsync(
             lines.Select(l => (l.VariantId, l.Quantity)),
             deliveryMethod,
+            settlementId,
             cancellationToken);
 
         var minRaw = await _db.Settings.AsNoTracking()

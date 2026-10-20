@@ -1,3 +1,4 @@
+using Mebel.Application.Common.Constants;
 using Mebel.Application.Common.Options;
 using Mebel.Application.Features.Settlements;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +22,7 @@ public sealed class SettlementsQueryService : ISettlementsQueryService
 
     public async Task<IReadOnlyList<SettlementListItem>> ListActiveAsync(CancellationToken cancellationToken = default)
     {
-        return (await _cache.GetOrCreateAsync("settlements-active", async entry =>
+        return (await _cache.GetOrCreateAsync(SettlementsCacheKeys.ActiveList, async entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(_cacheOptions.SettlementsMinutes);
             return await _db.Settlements.AsNoTracking()

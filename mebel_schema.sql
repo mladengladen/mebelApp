@@ -69,7 +69,9 @@ CREATE TABLE Settlements (
     Id           INT IDENTITY PRIMARY KEY,
     Name         NVARCHAR(200) NOT NULL,
     Municipality NVARCHAR(200) NULL,
-    IsActive     BIT           NOT NULL DEFAULT 1
+    IsActive     BIT           NOT NULL DEFAULT 1,
+    -- Optional per-settlement delivery fee (MKD). NULL = use Settings.DeliveryFee global fallback.
+    DeliveryFee  DECIMAL(18,2) NULL
 );
 CREATE UNIQUE INDEX UX_Settlements_Name ON Settlements(Name, Municipality);
 

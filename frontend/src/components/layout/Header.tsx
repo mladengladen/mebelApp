@@ -104,6 +104,12 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
                     {t('admin:jobsNav')}
                   </button>
                   <Link
+                    to="/admin/settlements"
+                    className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
+                  >
+                    {t('admin:settlementsNav')}
+                  </Link>
+                  <Link
                     to="/admin/settings"
                     className="text-sm font-medium text-[var(--color-text)] hover:text-[var(--color-accent)]"
                   >
@@ -196,6 +202,9 @@ export function Header({ cartCount, onOpenCart }: { cartCount: number; onOpenCar
                   <button type="button" disabled={jobsBusy} onClick={() => void onOpenJobs()}>
                     {t('admin:jobsNav')}
                   </button>
+                  <Link to="/admin/settlements" onClick={() => setMenuOpen(false)}>
+                    {t('admin:settlementsNav')}
+                  </Link>
                   <Link to="/admin/settings" onClick={() => setMenuOpen(false)}>
                     {t('admin:settings')}
                   </Link>

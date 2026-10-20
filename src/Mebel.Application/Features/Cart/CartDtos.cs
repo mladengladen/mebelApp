@@ -19,6 +19,8 @@ public sealed class PriceCartRequest
     /// explicitly chooses Delivery (which applies Settings DeliveryFee).
     /// </summary>
     public DeliveryMethod DeliveryMethod { get; set; } = DeliveryMethod.Pickup;
+    /// <summary>When Delivery, optional settlement for per-city fee (null = global Settings fee).</summary>
+    public int? SettlementId { get; set; }
 }
 
 public sealed record CartLineResponse(

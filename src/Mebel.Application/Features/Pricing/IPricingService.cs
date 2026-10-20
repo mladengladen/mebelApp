@@ -15,5 +15,6 @@ public interface IPricingService
     Task<OrderPricingDto> PriceOrderAsync(
         IEnumerable<(int VariantId, int Quantity)> items,
         DeliveryMethod deliveryMethod,
+        int? settlementId = null,
         CancellationToken cancellationToken = default);
 }

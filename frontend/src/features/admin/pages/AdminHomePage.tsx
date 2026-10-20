@@ -23,6 +23,7 @@ const links = [
   { to: '/admin/angles', key: 'openAngles' },
   { to: '/admin/promotions', key: 'openPromotions' },
   { to: '/admin/settings', key: 'openSettings' },
+  { to: '/admin/settlements', key: 'openSettlements' },
 ] as const
 
 export function AdminHomePage() {

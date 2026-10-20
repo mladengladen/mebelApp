@@ -61,11 +61,16 @@ export async function priceCart(
   items: CartLineRequest[],
   deliveryMethod = CART_SUBTOTAL_DELIVERY_METHOD,
   fetcher: ApiFetcher = apiFetch,
+  settlementId?: number | null,
 ): Promise<CartPriceResponse> {
   const res = await fetcher('/api/cart/price', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items, deliveryMethod }),
+    body: JSON.stringify({
+      items,
+      deliveryMethod,
+      settlementId: settlementId && settlementId > 0 ? settlementId : null,
+    }),
   })
   if (!res.ok) throw Object.assign(new Error('cart_price_failed'), { status: res.status })
   return res.json()
@@ -75,11 +80,16 @@ export async function validateCart(
   items: CartLineRequest[],
   deliveryMethod = CART_SUBTOTAL_DELIVERY_METHOD,
   fetcher: ApiFetcher = apiFetch,
+  settlementId?: number | null,
 ): Promise<CartValidateResponse> {
   const res = await fetcher('/api/cart/validate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items, deliveryMethod }),
+    body: JSON.stringify({
+      items,
+      deliveryMethod,
+      settlementId: settlementId && settlementId > 0 ? settlementId : null,
+    }),
   })
   if (!res.ok) throw Object.assign(new Error('cart_validate_failed'), { status: res.status })
   return res.json()

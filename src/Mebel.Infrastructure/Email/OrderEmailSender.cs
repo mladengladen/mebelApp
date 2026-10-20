@@ -59,8 +59,8 @@ public sealed class OrderEmailSender : IOrderEmailSender
     {
         (OrderStatus.InProcess, true) => "Во процес",
         (OrderStatus.InProcess, false) => "In process",
-        (OrderStatus.Processed, true) => "Процесирана",
-        (OrderStatus.Processed, false) => "Processed",
+        (OrderStatus.Processed, true) => "Во подготовка",
+        (OrderStatus.Processed, false) => "Being prepared",
         (OrderStatus.Completed, true) => "Завршена",
         (OrderStatus.Completed, false) => "Completed",
         (OrderStatus.Canceled, true) => "Откажана",

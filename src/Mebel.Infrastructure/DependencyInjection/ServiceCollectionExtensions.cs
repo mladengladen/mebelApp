@@ -95,6 +95,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPublicSettingsService, PublicSettingsService>();
         services.AddScoped<IAdminSettingsService, AdminSettingsService>();
         services.AddScoped<ISettlementsQueryService, SettlementsQueryService>();
+        services.AddScoped<IAdminSettlementService, AdminSettlementService>();
         services.AddScoped<IPricingService, PricingService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IAdminColorService, AdminColorService>();

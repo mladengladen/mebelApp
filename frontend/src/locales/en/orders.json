@@ -28,7 +28,7 @@
   "contact": "Contact",
   "statuses": {
     "1": "In process",
-    "2": "Processed",
+    "2": "Being prepared",
     "3": "Completed",
     "4": "Canceled"
   },

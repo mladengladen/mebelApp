@@ -215,13 +215,14 @@ export function CheckoutPage() {
             })),
             deliveryMethod,
             fetcher,
+            deliveryMethod === DELIVERY ? settlementId : null,
           ),
         )
       } catch {
         setSummary(null)
       }
     })()
-  }, [items, deliveryMethod, fetcher])
+  }, [items, deliveryMethod, settlementId, fetcher])
 
   if (bootstrapping || !checkoutReady) {
     return (

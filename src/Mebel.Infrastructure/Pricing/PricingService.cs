@@ -84,6 +84,7 @@ public sealed class PricingService : IPricingService
     public async Task<OrderPricingDto> PriceOrderAsync(
         IEnumerable<(int VariantId, int Quantity)> items,
         DeliveryMethod deliveryMethod,
+        int? settlementId = null,
         CancellationToken cancellationToken = default)
     {
         var list = items.ToList();
@@ -113,7 +114,20 @@ public sealed class PricingService : IPricingService
         var deliveryFee = 0m;
         if (deliveryMethod == DeliveryMethod.Delivery)
         {
-            var fee = ParseDecimal(settings, SettingKeys.DeliveryFee);
+            var globalFee = ParseDecimal(settings, SettingKeys.DeliveryFee);
+            var fee = globalFee;
+            if (settlementId is int sid)
+            {
+                var settlementFee = await _db.Settlements.AsNoTracking()
+                    .Where(s => s.Id == sid && s.IsActive)
+                    .Select(s => s.DeliveryFee)
+                    .FirstOrDefaultAsync(cancellationToken);
+                if (settlementFee is decimal localFee)
+                {
+                    fee = localFee;
+                }
+            }
+
             var freeAt = ParseDecimal(settings, SettingKeys.FreeDeliveryThreshold);
             deliveryFee = freeAt > 0 && afterDiscount >= freeAt ? 0m : fee;
         }

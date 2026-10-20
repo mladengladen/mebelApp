@@ -31,6 +31,7 @@ import { AdminReturnsPage } from '../features/admin/pages/AdminReturnsPage'
 import { AdminReturnDetailPage } from '../features/admin/pages/AdminReturnDetailPage'
 import { AdminAnalysisPage } from '../features/admin/pages/AdminAnalysisPage'
 import { AdminUsersPage } from '../features/admin/pages/AdminUsersPage'
+import { AdminSettlementsPage } from '../features/admin/pages/AdminSettlementsPage'
 import { RequireAuth } from './RequireAuth'
 
 export function AppRoutes() {
@@ -61,6 +62,7 @@ export function AppRoutes() {
           <Route path="admin/analysis" element={<AdminAnalysisPage />} />
           <Route path="admin/users" element={<AdminUsersPage />} />
           <Route path="admin/settings" element={<AdminSettingsPage />} />
+          <Route path="admin/settlements" element={<AdminSettlementsPage />} />
           <Route path="admin/orders" element={<AdminOrdersPage />} />
           <Route path="admin/orders/:id" element={<AdminOrderDetailPage />} />
           <Route path="admin/colors" element={<AdminColorsPage />} />
