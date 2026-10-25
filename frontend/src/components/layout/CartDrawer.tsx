@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Modal } from '../ui/Modal'
 import { Spinner } from '../ui/Spinner'
+import { Icon } from '../ui/Icon'
+import { useDialog } from '../../hooks/useDialog'
+import { usePublicSettings } from '../../hooks/usePublicSettings'
 import { useCart } from '../../lib/cart/CartContext'
 import { useAuth } from '../../lib/auth/AuthContext'
 import { apiFetch } from '../../lib/api/client'
@@ -18,7 +21,7 @@ import {
 
 export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation(['common', 'checkout'])
-  const { items, removeItem, setQuantity, removeMany, replaceMeta } = useCart()
+  const { items, count, removeItem, setQuantity, removeMany, replaceMeta } = useCart()
   const { user, authFetch } = useAuth()
   const fetcher = user ? authFetch : apiFetch
   const navigate = useNavigate()
@@ -29,14 +32,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const [ordering, setOrdering] = useState(false)
   const [removed, setRemoved] = useState<RemovedCartItem[] | null>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  const panelRef = useRef<HTMLElement>(null)
+  useDialog(panelRef, open, onClose)
+  const settings = usePublicSettings()
+  const freeDeliveryThreshold = Number(settings?.freeDeliveryThreshold ?? 0)
 
   const cartKey = items.map((i) => `${i.variantId}:${i.quantity}`).join('|')
 
@@ -117,60 +116,98 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[var(--z-drawer)]" role="dialog" aria-modal="true" aria-label={t('common:cart')}>
-      <button type="button" className="absolute inset-0 bg-[var(--color-overlay)]" aria-label={t('common:close')} onClick={onClose} />
-      <aside className="animate-drawer-in absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-[var(--color-bg-elevated)] shadow-[var(--shadow-md)]">
-        <div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
-          <h2 className="text-lg font-semibold">{t('common:cart')}</h2>
-          <Button variant="ghost" type="button" onClick={onClose}>
-            {t('common:close')}
-          </Button>
+    <div className="fixed inset-0 z-[var(--z-drawer)]">
+      <div className="animate-fade-in absolute inset-0 bg-[var(--color-overlay)]" aria-hidden="true" onClick={onClose} />
+      <aside
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('common:cart')}
+        tabIndex={-1}
+        className="animate-drawer-in absolute inset-y-0 right-0 flex w-full flex-col bg-[var(--color-bg)] shadow-[var(--shadow-md)] outline-none sm:max-w-[28rem]"
+      >
+        <div className="flex h-[var(--header-h)] shrink-0 items-center justify-between border-b border-[var(--color-border)] px-6">
+          <h2 className="text-[1.75rem] leading-none">
+            {t('common:cart')}
+            {items.length > 0 ? (
+              <span className="ml-3 align-middle font-sans text-sm tracking-normal text-[var(--color-text-muted)] tabular-nums">
+                ({count})
+              </span>
+            ) : null}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('common:close')}
+            className="-mr-3 inline-flex size-11 items-center justify-center rounded-[var(--radius-md)] hover:bg-[var(--color-surface)]"
+          >
+            <Icon name="close" size={22} />
+          </button>
         </div>
-        <div className="flex-1 overflow-auto px-4 py-4" aria-live="polite">
+
+        <div className="flex-1 overflow-auto px-6" aria-live="polite">
           {items.length === 0 ? (
-            <EmptyState title={t('common:cartEmpty')} description={t('common:cartEmptyHint')} />
+            <EmptyState
+              title={t('common:cartEmpty')}
+              description={t('common:cartEmptyHint')}
+              action={
+                <Link to="/articles" onClick={onClose} className="eyebrow link-underline">
+                  {t('common:browseArticles')}
+                </Link>
+              }
+            />
           ) : (
-            <ul className="space-y-4">
+            <ul className="divide-y divide-[var(--color-border)]">
               {items.map((item) => (
-                <li key={item.variantId} className="flex gap-3 border-b border-[var(--color-border)] pb-4">
-                  {item.imageUrl ? (
-                    <img src={item.imageUrl} alt="" className="h-16 w-16 rounded-[var(--radius-md)] object-cover" />
-                  ) : (
-                    <div className="h-16 w-16 rounded-[var(--radius-md)] bg-[var(--color-surface)]" />
-                  )}
-                  <div className="flex-1 space-y-1">
-                    {item.articleSlug ? (
-                      <Link to={`/articles/${item.articleSlug}`} className="font-medium" onClick={onClose}>
-                        {item.articleName ?? `#${item.variantId}`}
-                      </Link>
-                    ) : (
-                      <p className="font-medium">{item.articleName ?? `#${item.variantId}`}</p>
-                    )}
-                    <p className="text-sm tabular-nums">
-                      {item.finalPrice != null ? formatMKD(item.finalPrice, locale) : '—'}
-                    </p>
-                    <div className="flex items-center gap-2">
+                <li key={item.variantId} className="flex gap-4 py-6">
+                  <div className="aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-surface)]">
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt="" width={80} height={100} className="h-full w-full object-cover" />
+                    ) : null}
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      {item.articleSlug ? (
+                        <Link
+                          to={`/articles/${item.articleSlug}`}
+                          className="font-display text-[1.25rem] font-medium leading-snug hover:underline"
+                          onClick={onClose}
+                        >
+                          {item.articleName ?? `#${item.variantId}`}
+                        </Link>
+                      ) : (
+                        <p className="font-display text-[1.25rem] font-medium leading-snug">{item.articleName ?? `#${item.variantId}`}</p>
+                      )}
+                      <p className="shrink-0 text-sm font-medium tabular-nums">
+                        {item.finalPrice != null ? formatMKD(item.finalPrice, locale) : '—'}
+                      </p>
+                    </div>
+                    <div className="mt-auto flex items-center justify-between pt-3">
+                      <div className="flex items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)]">
+                        <button
+                          type="button"
+                          aria-label={t('common:decreaseQuantity')}
+                          className="inline-flex size-11 items-center justify-center hover:bg-[var(--color-surface)]"
+                          onClick={() => setQuantity(item.variantId, item.quantity - 1)}
+                        >
+                          <Icon name="minus" size={16} />
+                        </button>
+                        <span className="min-w-8 text-center text-sm tabular-nums">{item.quantity}</span>
+                        <button
+                          type="button"
+                          aria-label={t('common:increaseQuantity')}
+                          className="inline-flex size-11 items-center justify-center hover:bg-[var(--color-surface)]"
+                          onClick={() => setQuantity(item.variantId, item.quantity + 1)}
+                        >
+                          <Icon name="plus" size={16} />
+                        </button>
+                      </div>
                       <button
                         type="button"
-                        className="min-h-11 min-w-11 rounded border border-[var(--color-border)]"
-                        onClick={() => setQuantity(item.variantId, item.quantity - 1)}
-                      >
-                        −
-                      </button>
-                      <span className="tabular-nums">{item.quantity}</span>
-                      <button
-                        type="button"
-                        className="min-h-11 min-w-11 rounded border border-[var(--color-border)]"
-                        onClick={() => setQuantity(item.variantId, item.quantity + 1)}
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        className="ml-auto text-sm text-[var(--color-text-muted)]"
+                        className="min-h-11 text-xs text-[var(--color-text-muted)] underline-offset-4 hover:text-[var(--color-text)] hover:underline"
                         onClick={() => removeItem(item.variantId)}
                       >
-                        {t('common:close')}
+                        {t('common:remove')}
                       </button>
                     </div>
                   </div>
@@ -179,25 +216,45 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
             </ul>
           )}
         </div>
-        <div className="sticky bottom-0 border-t border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4">
-          <div className="mb-1 space-y-1 text-sm">
+
+        <div className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6 pb-6 pt-5">
+          <dl className="mb-1 space-y-1 text-sm">
             {discountTotal > 0 ? (
               <div className="flex justify-between text-[var(--color-text-muted)]">
-                <span>{t('checkout:discount')}</span>
-                <span className="tabular-nums">−{formatMKD(discountTotal, locale)}</span>
+                <dt>{t('checkout:discount')}</dt>
+                <dd className="tabular-nums">−{formatMKD(discountTotal, locale)}</dd>
               </div>
             ) : null}
-            <div className="flex justify-between">
-              <span>{t('checkout:subtotal')}</span>
-              <span className="font-semibold tabular-nums">
+            <div className="flex items-baseline justify-between">
+              <dt className="eyebrow">{t('checkout:subtotal')}</dt>
+              <dd className="font-display text-[1.5rem] font-medium lining-nums tabular-nums">
                 {loading ? <Spinner /> : formatMKD(subtotal, locale)}
-              </span>
+              </dd>
             </div>
-          </div>
-          <p className="mb-3 text-xs text-[var(--color-text-muted)]">{t('checkout:deliveryAtCheckout')}</p>
-          <Button type="button" className="w-full" disabled={items.length === 0 || ordering || loading} onClick={() => void onOrder()}>
+          </dl>
+          <p className="mb-4 text-xs text-[var(--color-text-muted)]">{t('checkout:deliveryAtCheckout')}</p>
+          <Button
+            type="button"
+            size="lg"
+            className="w-full"
+            disabled={items.length === 0 || ordering || loading}
+            onClick={() => void onOrder()}
+          >
             {t('common:order')}
+            <Icon name="arrowRight" size={16} />
           </Button>
+          <ul className="mt-4 space-y-1 text-xs text-[var(--color-text-muted)]">
+            {freeDeliveryThreshold > 0 ? (
+              <li className="flex items-center gap-2">
+                <Icon name="truck" size={16} />
+                {t('common:announceFreeDelivery', { amount: formatMKD(freeDeliveryThreshold, locale) })}
+              </li>
+            ) : null}
+            <li className="flex items-center gap-2">
+              <Icon name="card" size={16} />
+              {t('common:announcePayment')}
+            </li>
+          </ul>
         </div>
       </aside>
 

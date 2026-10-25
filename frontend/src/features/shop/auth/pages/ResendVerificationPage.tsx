@@ -1,9 +1,13 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Alert } from '../../../../components/ui/Alert'
 import { Button } from '../../../../components/ui/Button'
+import { ButtonLink } from '../../../../components/ui/ButtonLink'
+import { FormField } from '../../../../components/ui/FormField'
 import { Input } from '../../../../components/ui/Input'
 import { apiFetch } from '../../../../lib/api/client'
+import { AuthLayout } from '../components/AuthLayout'
 
 export function ResendVerificationPage() {
   const { t } = useTranslation('auth')
@@ -38,31 +42,35 @@ export function ResendVerificationPage() {
 
   if (done) {
     return (
-      <div className="animate-fade-up mx-auto max-w-md space-y-4">
-        <h1 className="text-2xl font-semibold">{t('resendDoneTitle')}</h1>
-        <p className="text-[var(--color-text-muted)]">{t('resendDoneBody')}</p>
-        <Link to="/login">{t('goLogin')}</Link>
-      </div>
+      <AuthLayout title={t('resendDoneTitle')} lead={t('resendDoneBody')}>
+        <ButtonLink to="/login" variant="secondary">
+          {t('goLogin')}
+        </ButtonLink>
+      </AuthLayout>
     )
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-md space-y-6">
-      <h1 className="text-2xl font-semibold">{t('resendTitle')}</h1>
-      <form className="space-y-4" onSubmit={onSubmit}>
-        <label className="block space-y-1 text-sm">
-          <span>{t('email')}</span>
-          <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        {error ? (
-          <p className="text-sm text-[var(--color-danger)]" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <Button type="submit" className="w-full" disabled={pending}>
+    <AuthLayout
+      title={t('resendTitle')}
+      lead={t('resendLead')}
+      footer={
+        <Link to="/login" className="underline underline-offset-4 hover:text-[var(--color-text)]">
+          {t('goLogin')}
+        </Link>
+      }
+    >
+      <form className="space-y-5" onSubmit={onSubmit}>
+        <FormField label={t('email')} required>
+          {(field) => (
+            <Input {...field} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          )}
+        </FormField>
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {t('resendSubmit')}
         </Button>
       </form>
-    </div>
+    </AuthLayout>
   )
 }

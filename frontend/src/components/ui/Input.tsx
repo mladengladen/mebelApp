@@ -7,7 +7,7 @@ export function Input({ className, ...props }: InputProps) {
   return (
     <input
       className={clsx(
-        'min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 text-base text-[var(--color-text)] placeholder:text-[var(--color-text-muted)]',
+        'min-h-12 w-full rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] px-4 text-base text-[var(--color-text)] transition-colors duration-[var(--duration-normal)] placeholder:text-[var(--color-text-muted)] hover:border-[var(--color-text-soft)] focus:border-[var(--color-text)] aria-[invalid=true]:border-[var(--color-danger)] disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
       {...props}

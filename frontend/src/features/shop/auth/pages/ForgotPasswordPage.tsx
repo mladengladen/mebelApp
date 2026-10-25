@@ -2,8 +2,11 @@ import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../../components/ui/Button'
+import { ButtonLink } from '../../../../components/ui/ButtonLink'
+import { FormField } from '../../../../components/ui/FormField'
 import { Input } from '../../../../components/ui/Input'
 import { apiFetch } from '../../../../lib/api/client'
+import { AuthLayout } from '../components/AuthLayout'
 
 export function ForgotPasswordPage() {
   const { t } = useTranslation('auth')
@@ -25,26 +28,34 @@ export function ForgotPasswordPage() {
 
   if (done) {
     return (
-      <div className="animate-fade-up mx-auto max-w-md space-y-4">
-        <h1 className="text-2xl font-semibold">{t('forgotDoneTitle')}</h1>
-        <p className="text-[var(--color-text-muted)]">{t('forgotDoneBody')}</p>
-        <Link to="/login">{t('goLogin')}</Link>
-      </div>
+      <AuthLayout title={t('forgotDoneTitle')} lead={t('forgotDoneBody')}>
+        <ButtonLink to="/login" variant="secondary">
+          {t('goLogin')}
+        </ButtonLink>
+      </AuthLayout>
     )
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-md space-y-6">
-      <h1 className="text-2xl font-semibold">{t('forgotTitle')}</h1>
-      <form className="space-y-4" onSubmit={onSubmit}>
-        <label className="block space-y-1 text-sm">
-          <span>{t('email')}</span>
-          <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <Button type="submit" className="w-full" disabled={pending}>
+    <AuthLayout
+      title={t('forgotTitle')}
+      lead={t('forgotLead')}
+      footer={
+        <Link to="/login" className="underline underline-offset-4 hover:text-[var(--color-text)]">
+          {t('goLogin')}
+        </Link>
+      }
+    >
+      <form className="space-y-5" onSubmit={onSubmit}>
+        <FormField label={t('email')} required>
+          {(field) => (
+            <Input {...field} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          )}
+        </FormField>
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {t('forgotSubmit')}
         </Button>
       </form>
-    </div>
+    </AuthLayout>
   )
 }

@@ -1,9 +1,13 @@
 import { type FormEvent, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Alert } from '../../../../components/ui/Alert'
 import { Button } from '../../../../components/ui/Button'
-import { Input } from '../../../../components/ui/Input'
+import { ButtonLink } from '../../../../components/ui/ButtonLink'
+import { FormField } from '../../../../components/ui/FormField'
+import { PasswordInput } from '../../../../components/ui/PasswordInput'
 import { apiFetch } from '../../../../lib/api/client'
+import { AuthLayout } from '../components/AuthLayout'
 
 export function ResetPasswordPage() {
   const { t } = useTranslation('auth')
@@ -35,26 +39,34 @@ export function ResetPasswordPage() {
 
   if (done) {
     return (
-      <div className="animate-fade-up mx-auto max-w-md space-y-4">
-        <h1 className="text-2xl font-semibold">{t('resetDoneTitle')}</h1>
-        <Link to="/login">{t('goLogin')}</Link>
-      </div>
+      <AuthLayout title={t('resetDoneTitle')}>
+        <ButtonLink to="/login" variant="secondary">
+          {t('goLogin')}
+        </ButtonLink>
+      </AuthLayout>
     )
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-md space-y-6">
-      <h1 className="text-2xl font-semibold">{t('resetTitle')}</h1>
-      <form className="space-y-4" onSubmit={onSubmit}>
-        <label className="block space-y-1 text-sm">
-          <span>{t('newPassword')}</span>
-          <Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        {error ? <p className="text-sm text-[var(--color-danger)]">{error}</p> : null}
-        <Button type="submit" className="w-full" disabled={pending}>
+    <AuthLayout title={t('resetTitle')} lead={t('resetLead')}>
+      <form className="space-y-5" onSubmit={onSubmit}>
+        <FormField label={t('newPassword')} required hint={t('passwordHint')}>
+          {(field) => (
+            <PasswordInput
+              {...field}
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
+        </FormField>
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {t('resetSubmit')}
         </Button>
       </form>
-    </div>
+    </AuthLayout>
   )
 }

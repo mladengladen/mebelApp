@@ -14,6 +14,8 @@ import enOrders from '../locales/en/orders.json'
 import mkOrders from '../locales/mk/orders.json'
 import enAdmin from '../locales/en/admin.json'
 import mkAdmin from '../locales/mk/admin.json'
+import enHome from '../locales/en/home.json'
+import mkHome from '../locales/mk/home.json'
 
 const supported = (import.meta.env.VITE_SUPPORTED_LANGUAGES ?? 'en,mk').split(',')
 const fallback = import.meta.env.VITE_DEFAULT_LANGUAGE ?? 'en'
@@ -28,6 +30,7 @@ void i18n.use(initReactI18next).init({
       legal: enLegal,
       orders: enOrders,
       admin: enAdmin,
+      home: enHome,
     },
     mk: {
       common: mkCommon,
@@ -37,12 +40,13 @@ void i18n.use(initReactI18next).init({
       legal: mkLegal,
       orders: mkOrders,
       admin: mkAdmin,
+      home: mkHome,
     },
   },
   lng: localStorage.getItem('mebel_lang') ?? fallback,
   fallbackLng: fallback,
   supportedLngs: supported,
-  ns: ['common', 'auth', 'catalog', 'checkout', 'legal', 'orders', 'admin'],
+  ns: ['common', 'auth', 'catalog', 'checkout', 'legal', 'orders', 'admin', 'home'],
   defaultNS: 'common',
   interpolation: { escapeValue: false },
 })

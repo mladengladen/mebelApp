@@ -1,4 +1,6 @@
 import type { PriceDto } from '../../components/price/Price'
+import { tryMockCheckout, type MockVariant } from './mockCheckout'
+import { tryMockAccount } from './mockAccount'
 
 type StockState = { state: string; stockLeft: number | null }
 type Images = { thumbnail: string | null; card: string | null; full: string | null }
@@ -15,20 +17,10 @@ function price(original: number, final: number, promoId: number | null = null): 
   }
 }
 
-function img(hue: number): Images {
-  // CSS-friendly SVG data URLs so preview works offline with no /media
-  const svg = (w: number, h: number) =>
-    `data:image/svg+xml,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="hsl(${hue} 28% 32%)"/>
-          <stop offset="100%" stop-color="hsl(${hue + 25} 35% 62%)"/>
-        </linearGradient></defs>
-        <rect width="${w}" height="${h}" fill="url(#g)"/>
-        <rect x="${w * 0.15}" y="${h * 0.55}" width="${w * 0.45}" height="${h * 0.22}" rx="12" fill="#f3ebe0" opacity="0.9"/>
-      </svg>`,
-    )}`
-  return { thumbnail: svg(200, 150), card: svg(600, 450), full: svg(1200, 900) }
+/** Demo product photos in public/images/demo (Unsplash License), in the API's three versions. */
+function photo(name: string): Images {
+  const base = `/images/demo/product-${name}`
+  return { thumbnail: `${base}-320.webp`, card: `${base}-800.webp`, full: `${base}-1400.webp` }
 }
 
 const categories = [
@@ -52,7 +44,7 @@ const articles = [
     categorySlug: 'sofas',
     categoryName: 'Sofas',
     description: 'Comfortable corner sofa for the living room.',
-    images: img(28),
+    images: photo('corner-sofa'),
     price: price(45990, 41391, 1),
     showFrom: true,
     stockState: { state: 'InStock', stockLeft: null } as StockState,
@@ -113,7 +105,7 @@ const articles = [
     categorySlug: 'tables',
     categoryName: 'Tables',
     description: 'Oak wood dining table.',
-    images: img(32),
+    images: photo('dining-table'),
     price: price(18990, 18990),
     showFrom: false,
     stockState: { state: 'InStock', stockLeft: null } as StockState,
@@ -142,7 +134,7 @@ const articles = [
     categorySlug: 'chairs',
     categoryName: 'Chairs',
     description: 'Upholstered chair.',
-    images: img(210),
+    images: photo('chair'),
     price: price(4990, 4990),
     showFrom: false,
     stockState: { state: 'LowStock', stockLeft: 2 } as StockState,
@@ -184,7 +176,7 @@ const articles = [
     categorySlug: 'chairs',
     categoryName: 'Chairs',
     description: 'Soft lounge chair for reading corners.',
-    images: img(18),
+    images: photo('lounge-chair'),
     price: price(12990, 10990, 2),
     showFrom: false,
     stockState: { state: 'InStock', stockLeft: null } as StockState,
@@ -228,8 +220,14 @@ const banners = [
   {
     promotionId: 1,
     name: 'Spring offer — 10% off sofas',
-    imageUrl: img(28).card,
+    imageUrl: '/images/banner-sofa-1600.webp',
     articleSlug: 'skopje-corner-sofa',
+  },
+  {
+    promotionId: 2,
+    name: 'The reading corner — Prilep lounge chair',
+    imageUrl: '/images/editorial-texture-1400.webp',
+    articleSlug: 'prilep-lounge-chair',
   },
 ]
 
@@ -254,15 +252,39 @@ function cardOf(a: (typeof articles)[number]) {
   }
 }
 
+function findMockVariant(variantId: number): MockVariant | null {
+  for (const a of articles) {
+    const v = a.variants.find((x) => x.id === variantId)
+    if (v) {
+      return {
+        variantId: v.id,
+        articleName: a.name,
+        articleSlug: a.slug,
+        imageUrl: a.images.thumbnail,
+        price: v.price,
+        stockState: v.stockState.state,
+        stockLeft: v.stockState.stockLeft,
+      }
+    }
+  }
+  return null
+}
+
 export function tryMockApi(input: string, init: RequestInit = {}): Response | null {
   const url = new URL(input, 'http://mock.local')
   const path = url.pathname
   const method = (init.method ?? 'GET').toUpperCase()
 
+  const checkout = tryMockCheckout(path, method, init, findMockVariant)
+  if (checkout) return checkout
+  const account = tryMockAccount(path, method, init)
+  if (account) return account
+
   if (method !== 'GET') {
     // Auth/profile/etc. — quiet success so UI does not explode in mock preview
     if (path.startsWith('/api/auth/refresh')) return jsonResponse({ accessToken: null }, 401)
-    if (path.startsWith('/api/')) return jsonResponse(null, 204)
+    // A 204 must have no body (new Response('null', { status: 204 }) throws).
+    if (path.startsWith('/api/')) return new Response(null, { status: 204 })
     return null
   }
 

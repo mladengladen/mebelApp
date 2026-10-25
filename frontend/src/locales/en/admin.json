@@ -262,5 +262,13 @@
     "InvalidPromotionDates": "Check the promotion date range.",
     "InvalidDiscountValue": "Invalid discount value.",
     "ValidationFailed": "Validation failed."
-  }
+  },
+  "adminNav": "Admin sections",
+  "dashboardNav": "Dashboard",
+  "sizesNav": "Sizes",
+  "anglesNav": "Angles",
+  "navGroupOverview": "Overview",
+  "navGroupSales": "Sales",
+  "navGroupCatalog": "Catalog",
+  "navGroupShop": "Shop setup"
 }

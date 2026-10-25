@@ -6,15 +6,23 @@
   --color-bg: var(--color-bg);
   --color-bg-elevated: var(--color-bg-elevated);
   --color-surface: var(--color-surface);
+  --color-surface-strong: var(--color-surface-strong);
   --color-text: var(--color-text);
+  --color-text-soft: var(--color-text-soft);
   --color-text-muted: var(--color-text-muted);
   --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-primary-contrast: var(--color-primary-contrast);
   --color-accent: var(--color-accent);
   --color-accent-hover: var(--color-accent-hover);
   --color-accent-contrast: var(--color-accent-contrast);
   --color-danger: var(--color-danger);
+  --color-success: var(--color-success);
   --color-focus: var(--color-focus);
   --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
@@ -28,31 +36,104 @@ body,
   min-height: 100%;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-body);
   color: var(--color-text);
-  background:
-    radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 60%),
-    linear-gradient(180deg, var(--color-bg) 0%, color-mix(in srgb, var(--color-surface) 70%, var(--color-bg)) 100%);
-  background-attachment: fixed;
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    letter-spacing: var(--tracking-display);
+    line-height: var(--leading-tight);
+    font-variant-numeric: lining-nums;
+    font-synthesis: none;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
 }
 
 *:focus-visible {
   outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
+}
+
+/* Page container: one max width and one fluid gutter everywhere */
+@utility container-page {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+/* Small uppercase label above headings */
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-eyebrow);
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+/* Large editorial serif heading */
+@utility display-heading {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-display);
+  font-variant-numeric: lining-nums;
+  font-synthesis: none;
+}
+
+/* Text link with a hairline underline that draws in on hover */
+@utility link-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  padding-bottom: 2px;
+  transition: background-size var(--duration-slow) var(--ease-luxe);
+
+  &:hover {
+    background-size: 0% 1px;
+    background-position: 100% 100%;
+  }
 }
 
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(0.5rem);
+    transform: translateY(0.75rem);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -65,10 +146,60 @@ body {
   }
 }
 
-.animate-fade-up {
-  animation: fade-up var(--duration-normal) var(--ease-out) both;
+@keyframes drawer-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
-.animate-drawer-in {
-  animation: drawer-in var(--duration-normal) var(--ease-out) both;
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-zoom {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Animations as utilities so responsive variants (sm:animate-fade-up) work */
+@utility animate-fade-up {
+  animation: fade-up var(--duration-slow) var(--ease-luxe) both;
+}
+
+@utility animate-fade-in {
+  animation: fade-in var(--duration-slow) var(--ease-luxe) both;
+}
+
+@utility animate-drawer-in {
+  animation: drawer-in var(--duration-slow) var(--ease-luxe) both;
+}
+
+@utility animate-drawer-in-left {
+  animation: drawer-in-left var(--duration-slow) var(--ease-luxe) both;
+}
+
+@utility animate-sheet-in {
+  animation: sheet-in var(--duration-slow) var(--ease-luxe) both;
+}
+
+@utility animate-hero-zoom {
+  animation: hero-zoom 2400ms var(--ease-luxe) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-zoom {
+    animation: none;
+  }
 }

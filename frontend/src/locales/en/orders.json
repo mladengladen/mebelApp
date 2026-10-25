@@ -1,7 +1,6 @@
 {
   "title": "My Orders",
   "emptyTitle": "No orders yet",
-  "emptyGuest": "Orders placed as a guest in this browser appear here. If you cleared cookies or the session expired, use the tracking link from your email.",
   "emptyCustomer": "When you place an order, it will show up here.",
   "browseArticles": "Browse articles",
   "orderNumber": "Order",
@@ -26,6 +25,21 @@
   "trackNotFound": "This tracking link is invalid or the order was not found.",
   "shipTo": "Ship to",
   "contact": "Contact",
+  "eyebrowCustomer": "Your account",
+  "leadCustomer": "Follow your orders, cancel while it is still possible, and request a return for completed ones.",
+  "itemCount_one": "{{count}} item",
+  "itemCount_other": "{{count}} items",
+  "discount": "Discount",
+  "free": "Free",
+  "vatIncluded": "Includes {{amount}} VAT ({{rate}}%)",
+  "canceledNote": "This order was canceled. Nothing will be delivered or charged.",
+  "progressLabel": "Order progress",
+  "progress": {
+    "1": "Received",
+    "2": "Being prepared",
+    "3": "Completed"
+  },
+  "detailsAside": "Order details",
   "statuses": {
     "1": "In process",
     "2": "Being prepared",
@@ -57,8 +71,10 @@
     "noneEligible": "No items are eligible for return right now.",
     "myRequests": "My return requests",
     "noRequests": "You have not submitted any return requests.",
-    "guestsCannot": "Guests cannot request returns. Sign in to manage returns for your orders.",
     "adminNote": "Admin note",
+    "intro": "Choose an item from a completed order, tell us what happened, and add a photo if it helps.",
+    "quantityHint": "Up to {{count}}",
+    "imageHint": "JPG, PNG or WebP.",
     "statuses": {
       "Pending": "Pending",
       "Approved": "Approved",

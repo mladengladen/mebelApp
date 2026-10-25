@@ -262,5 +262,13 @@
     "InvalidPromotionDates": "Проверете го временскиот опсег.",
     "InvalidDiscountValue": "Невалидна вредност на попуст.",
     "ValidationFailed": "Валидацијата не успеа."
-  }
+  },
+  "adminNav": "Админ делови",
+  "dashboardNav": "Преглед",
+  "sizesNav": "Големини",
+  "anglesNav": "Агли",
+  "navGroupOverview": "Преглед",
+  "navGroupSales": "Продажба",
+  "navGroupCatalog": "Каталог",
+  "navGroupShop": "Поставки на продавница"
 }

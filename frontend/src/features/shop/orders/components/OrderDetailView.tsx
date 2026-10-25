@@ -1,19 +1,29 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Alert } from '../../../../components/ui/Alert'
 import { Button } from '../../../../components/ui/Button'
 import { Modal } from '../../../../components/ui/Modal'
 import { formatMKD } from '../../../../lib/formatMKD'
 import { formatStoreDateTime } from '../../../../lib/formatStoreDateTime'
 import type { OrderDetail } from '../api/ordersQueryApi'
+import { DELIVERY_METHOD } from '../constants/orderStatus'
+import { OrderStatusPill } from './OrderStatusPill'
+import { OrderProgress } from './OrderProgress'
+import { OrderTimeline } from './OrderTimeline'
+import { OrderInfoCard } from './OrderInfoCard'
 
+/** Order page body shared by My Orders (account or guest session) and the tracking link. */
 export function OrderDetailView({
   order,
   onCancel,
   cancelPending,
+  eyebrow,
 }: {
   order: OrderDetail
   onCancel: () => Promise<void>
   cancelPending?: boolean
+  /** Small label above the order number, e.g. "Order tracking". */
+  eyebrow?: string
 }) {
   const { t, i18n } = useTranslation(['orders', 'common'])
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
@@ -44,113 +54,123 @@ export function OrderDetailView({
     order.shipApartment,
   ].filter(Boolean)
 
+  const money = (amount: number) => formatMKD(amount, locale)
+
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
-        <p className="text-sm text-[var(--color-text-muted)]">
-          {t('orders:placedAt')}: {formatStoreDateTime(order.createdAt, locale)}
-        </p>
-        <h1 className="text-2xl font-semibold tabular-nums">
-          {t('orders:orderNumber')} {order.orderNumber}
-        </h1>
-        <p className="text-sm">
-          {t('orders:status')}: <strong>{t(`orders:statuses.${order.status}`)}</strong>
-          {' · '}
-          {t('orders:payment')}: {t(`orders:paymentStatuses.${order.paymentStatus}`)} ({t(`orders:paymentMethods.${order.paymentMethod}`)})
-          {' · '}
-          {t('orders:delivery')}: {t(`orders:deliveryMethods.${order.deliveryMethod}`)}
-        </p>
-        {order.canCancel && order.cancelDeadlineUtc ? (
-          <p className="text-sm text-[var(--color-text-muted)]">
-            {t('orders:cancelDeadline', { time: formatStoreDateTime(order.cancelDeadlineUtc, locale) })}
-          </p>
-        ) : null}
+    <div className="space-y-12">
+      <header className="space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div className="space-y-3">
+            <p className="eyebrow text-[var(--color-text-muted)]">
+              {eyebrow ? `${eyebrow} · ` : ''}
+              {t('orders:placedAt')} {formatStoreDateTime(order.createdAt, locale)}
+            </p>
+            <h1 className="display-heading text-[length:var(--text-4xl)] lining-nums tabular-nums">
+              {t('orders:orderNumber')} {order.orderNumber}
+            </h1>
+          </div>
+          <OrderStatusPill status={order.status} />
+        </div>
+        <OrderProgress status={order.status} />
       </header>
 
-      {(order.contactEmail || order.contactPhone) && (
-        <section className="space-y-1 text-sm">
-          <h2 className="font-medium">{t('orders:contact')}</h2>
-          {order.contactEmail ? <p>{order.contactEmail}</p> : null}
-          {order.contactPhone ? <p className="tabular-nums">{order.contactPhone}</p> : null}
-        </section>
-      )}
-
-      {order.deliveryMethod === 2 && address.length > 0 ? (
-        <section className="space-y-1 text-sm">
-          <h2 className="font-medium">{t('orders:shipTo')}</h2>
-          {address.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </section>
-      ) : null}
-
-      <section className="space-y-3">
-        <h2 className="font-medium">{t('orders:items')}</h2>
-        <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
-          {order.items.map((item) => (
-            <li key={`${item.variantId}-${item.sku}`} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm">
-              <div>
-                <p className="font-medium">{item.articleName}</p>
-                <p className="text-[var(--color-text-muted)]">
-                  {t('orders:qty')} {item.quantity} · {formatMKD(item.finalUnitPrice, locale)}
-                </p>
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_22rem] xl:gap-20">
+        <div className="space-y-12">
+          <section aria-labelledby="order-items-title">
+            <h2 id="order-items-title" className="mb-4 text-[1.75rem] leading-tight">
+              {t('orders:items')}
+            </h2>
+            <ul className="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+              {order.items.map((item) => (
+                <li key={`${item.variantId}-${item.sku}`} className="flex items-start justify-between gap-6 py-5">
+                  <div className="min-w-0">
+                    <p className="font-display text-lg font-medium leading-snug">{item.articleName}</p>
+                    <p className="mt-1 text-xs text-[var(--color-text-muted)] tabular-nums">
+                      {item.quantity} × {money(item.finalUnitPrice)}
+                      {item.sku ? <span className="ml-2 font-mono">{item.sku}</span> : null}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-sm font-medium tabular-nums">{money(item.lineTotal)}</p>
+                </li>
+              ))}
+            </ul>
+            <dl className="ml-auto mt-6 max-w-sm space-y-2 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-[var(--color-text-soft)]">{t('orders:subtotal')}</dt>
+                <dd className="tabular-nums">{money(order.subtotal)}</dd>
               </div>
-              <p className="tabular-nums font-medium">{formatMKD(item.lineTotal, locale)}</p>
-            </li>
-          ))}
-        </ul>
-        <dl className="space-y-1 text-sm">
-          <div className="flex justify-between">
-            <dt>{t('orders:subtotal')}</dt>
-            <dd className="tabular-nums">{formatMKD(order.subtotal, locale)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>{t('orders:deliveryFee')}</dt>
-            <dd className="tabular-nums">{formatMKD(order.deliveryFee, locale)}</dd>
-          </div>
-          <div className="flex justify-between font-semibold">
-            <dt>{t('orders:total')}</dt>
-            <dd className="tabular-nums">{formatMKD(order.total, locale)}</dd>
-          </div>
-        </dl>
-      </section>
+              {order.discountTotal > 0 ? (
+                <div className="flex justify-between text-[var(--color-accent)]">
+                  <dt>{t('orders:discount')}</dt>
+                  <dd className="tabular-nums">−{money(order.discountTotal)}</dd>
+                </div>
+              ) : null}
+              <div className="flex justify-between">
+                <dt className="text-[var(--color-text-soft)]">{t('orders:deliveryFee')}</dt>
+                <dd className="tabular-nums">{order.deliveryFee === 0 ? t('orders:free') : money(order.deliveryFee)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between border-t border-[var(--color-border)] pt-4">
+                <dt className="eyebrow">{t('orders:total')}</dt>
+                <dd className="font-display text-[1.75rem] font-medium lining-nums tabular-nums">{money(order.total)}</dd>
+              </div>
+              {order.vatRatePercent > 0 ? (
+                <p className="text-right text-xs text-[var(--color-text-muted)]">
+                  {t('orders:vatIncluded', { amount: money(order.vatAmount), rate: order.vatRatePercent })}
+                </p>
+              ) : null}
+            </dl>
+          </section>
 
-      <section className="space-y-2">
-        <h2 className="font-medium">{t('orders:history')}</h2>
-        <ol className="space-y-2 border-l border-[var(--color-border)] pl-4 text-sm">
-          {order.history.map((h) => (
-            <li key={h.id}>
-              <p>
-                {h.oldStatus != null ? `${t(`orders:statuses.${h.oldStatus}`)} → ` : null}
-                <strong>{t(`orders:statuses.${h.newStatus}`)}</strong>
-              </p>
-              <p className="text-[var(--color-text-muted)]">
-                {formatStoreDateTime(h.createdAt, locale)}
-                {h.note ? ` — ${h.note}` : null}
-              </p>
-            </li>
-          ))}
-        </ol>
-      </section>
+          {order.history.length > 0 ? (
+            <section aria-labelledby="order-history-title">
+              <h2 id="order-history-title" className="mb-6 text-[1.75rem] leading-tight">
+                {t('orders:history')}
+              </h2>
+              <OrderTimeline history={order.history} />
+            </section>
+          ) : null}
+        </div>
 
-      {order.canCancel ? (
-        <Button type="button" variant="ghost" className="text-[var(--color-danger)]" onClick={() => setConfirmOpen(true)}>
-          {t('orders:cancel')}
-        </Button>
-      ) : null}
+        <aside className="space-y-4" aria-label={t('orders:detailsAside')}>
+          <OrderInfoCard title={t('orders:delivery')}>
+            <p className="font-medium text-[var(--color-text)]">{t(`orders:deliveryMethods.${order.deliveryMethod}`)}</p>
+            {order.deliveryMethod === DELIVERY_METHOD.Delivery && address.length > 0
+              ? address.map((line) => <p key={line}>{line}</p>)
+              : null}
+          </OrderInfoCard>
+          {order.contactEmail || order.contactPhone ? (
+            <OrderInfoCard title={t('orders:contact')}>
+              {order.contactEmail ? <p className="break-all">{order.contactEmail}</p> : null}
+              {order.contactPhone ? <p className="tabular-nums">{order.contactPhone}</p> : null}
+            </OrderInfoCard>
+          ) : null}
+          <OrderInfoCard title={t('orders:payment')}>
+            <p className="font-medium text-[var(--color-text)]">{t(`orders:paymentMethods.${order.paymentMethod}`)}</p>
+            <p>{t(`orders:paymentStatuses.${order.paymentStatus}`)}</p>
+          </OrderInfoCard>
+          {order.canCancel ? (
+            <div className="space-y-3 pt-4">
+              <Button type="button" variant="danger" className="w-full" onClick={() => setConfirmOpen(true)}>
+                {t('orders:cancel')}
+              </Button>
+              {order.cancelDeadlineUtc ? (
+                <p className="text-center text-xs text-[var(--color-text-muted)]">
+                  {t('orders:cancelDeadline', { time: formatStoreDateTime(order.cancelDeadlineUtc, locale) })}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </aside>
+      </div>
 
       <Modal open={confirmOpen} title={t('orders:cancelConfirmTitle')} onClose={() => setConfirmOpen(false)}>
-        <p className="mb-4 text-sm text-[var(--color-text-muted)]">{t('orders:cancelConfirmBody')}</p>
-        {error ? (
-          <p className="mb-3 text-sm text-[var(--color-danger)]" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <p className="mb-6 text-sm leading-relaxed text-[var(--color-text-soft)]">{t('orders:cancelConfirmBody')}</p>
+        {error ? <Alert tone="danger" className="mb-4">{error}</Alert> : null}
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button type="button" disabled={cancelPending} onClick={() => void confirmCancel()}>
             {t('orders:cancelConfirm')}
           </Button>
-          <Button type="button" variant="ghost" onClick={() => setConfirmOpen(false)}>
+          <Button type="button" variant="secondary" onClick={() => setConfirmOpen(false)}>
             {t('orders:cancelKeep')}
           </Button>
         </div>

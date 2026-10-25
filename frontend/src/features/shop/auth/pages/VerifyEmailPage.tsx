@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiFetch } from '../../../../lib/api/client'
+import { ButtonLink } from '../../../../components/ui/ButtonLink'
 import { Spinner } from '../../../../components/ui/Spinner'
+import { AuthLayout } from '../components/AuthLayout'
 
 /**
  * Email links land here: /verify-email?token=…
@@ -60,10 +62,13 @@ export function VerifyEmailPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-md space-y-4">
-      <h1 className="text-2xl font-semibold">{status === 'ok' ? t('verifyOkTitle') : t('verifyErrorTitle')}</h1>
-      <p className="text-[var(--color-text-muted)]">{status === 'ok' ? t('verifyOkBody') : t('verifyErrorBody')}</p>
-      <Link to="/login">{t('goLogin')}</Link>
-    </div>
+    <AuthLayout
+      title={status === 'ok' ? t('verifyOkTitle') : t('verifyErrorTitle')}
+      lead={status === 'ok' ? t('verifyOkBody') : t('verifyErrorBody')}
+    >
+      <ButtonLink to={status === 'ok' ? '/login' : '/resend-verification'} variant={status === 'ok' ? 'primary' : 'secondary'}>
+        {status === 'ok' ? t('loginSubmit') : t('resendLink')}
+      </ButtonLink>
+    </AuthLayout>
   )
 }

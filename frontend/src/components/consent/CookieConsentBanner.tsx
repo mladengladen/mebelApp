@@ -72,57 +72,61 @@ export function CookieConsentBanner() {
 
   return (
     <>
-      <div className="fixed inset-x-0 bottom-0 z-[var(--z-modal)] border-t border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-4 shadow-[var(--shadow-md)]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <p className="text-sm">
-            {t('cookieBanner')}{' '}
-            <Link to="/legal/cookies" className="underline">
-              {t('cookies')}
-            </Link>{' '}
-            ·{' '}
-            <Link to="/legal/privacy" className="underline">
-              {t('privacy')}
-            </Link>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => save({ preferences: true, analytics: true })}>
-              {t('acceptAll')}
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => save({ preferences: false, analytics: false })}>
-              {t('rejectNonEssential')}
-            </Button>
-            <Button type="button" variant="ghost" onClick={() => setManage(true)}>
-              {t('managePreferences')}
-            </Button>
-          </div>
+      <div
+        role="region"
+        aria-label={t('cookiePreferences')}
+        className="animate-fade-up fixed inset-x-0 bottom-0 z-[var(--z-modal)] border-t border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-4 shadow-[var(--shadow-md)] sm:inset-x-auto sm:bottom-6 sm:right-6 sm:max-w-md sm:rounded-[var(--radius-lg)] sm:border sm:p-6"
+      >
+        <p className="text-sm leading-relaxed text-[var(--color-text-soft)]">
+          {t('cookieBanner')}{' '}
+          <Link to="/legal/cookies" className="underline underline-offset-4">
+            {t('cookies')}
+          </Link>{' '}
+          ·{' '}
+          <Link to="/legal/privacy" className="underline underline-offset-4">
+            {t('privacy')}
+          </Link>
+        </p>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" onClick={() => save({ preferences: true, analytics: true })}>
+            {t('acceptAll')}
+          </Button>
+          <Button type="button" size="sm" variant="secondary" onClick={() => save({ preferences: false, analytics: false })}>
+            {t('rejectNonEssential')}
+          </Button>
+          <Button type="button" variant="link" className="ml-2 min-h-11 text-xs" onClick={() => setManage(true)}>
+            {t('managePreferences')}
+          </Button>
         </div>
       </div>
 
       <Modal open={manage} title={t('cookiePreferences')} onClose={() => setManage(false)}>
-        <div className="space-y-4 text-sm">
-          <label className="flex items-center justify-between gap-4">
+        <div className="text-sm">
+          <div className="divide-y divide-[var(--color-border)] border-y border-[var(--color-border)]">
+          <label className="flex min-h-14 items-center justify-between gap-4">
             <span>{t('consentNecessary')}</span>
-            <input type="checkbox" checked disabled className="min-h-5 min-w-5" />
+            <input type="checkbox" checked disabled className="size-5 accent-[var(--color-primary)]" />
           </label>
-          <label className="flex items-center justify-between gap-4">
+          <label className="flex min-h-14 items-center justify-between gap-4">
             <span>{t('consentPreferences')}</span>
             <input
               type="checkbox"
-              className="min-h-5 min-w-5"
+              className="size-5 accent-[var(--color-primary)]"
               checked={preferences}
               onChange={(e) => setPreferences(e.target.checked)}
             />
           </label>
-          <label className="flex items-center justify-between gap-4">
+          <label className="flex min-h-14 items-center justify-between gap-4">
             <span>{t('consentAnalytics')}</span>
             <input
               type="checkbox"
-              className="min-h-5 min-w-5"
+              className="size-5 accent-[var(--color-primary)]"
               checked={analytics}
               onChange={(e) => setAnalytics(e.target.checked)}
             />
           </label>
-          <Button type="button" className="w-full" onClick={() => save({ preferences, analytics })}>
+          </div>
+          <Button type="button" size="lg" className="mt-6 w-full" onClick={() => save({ preferences, analytics })}>
             {t('savePreferences')}
           </Button>
         </div>

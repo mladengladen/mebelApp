@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import { AppShell } from '../components/layout/AppShell'
 import { HomePage } from '../features/shop/home/HomePage'
@@ -17,22 +18,29 @@ import { LegalPage } from '../features/shop/legal/LegalPage'
 import { MyOrdersPage } from '../features/shop/orders/pages/MyOrdersPage'
 import { OrderDetailPage } from '../features/shop/orders/pages/OrderDetailPage'
 import { OrderTrackingPage } from '../features/shop/orders/pages/OrderTrackingPage'
-import { AdminHomePage } from '../features/admin/pages/AdminHomePage'
-import { AdminSettingsPage } from '../features/admin/pages/AdminSettingsPage'
-import { AdminOrdersPage } from '../features/admin/pages/AdminOrdersPage'
-import { AdminOrderDetailPage } from '../features/admin/pages/AdminOrderDetailPage'
-import { AdminColorsPage, AdminSizesPage, AdminAnglesPage } from '../features/admin/pages/AdminOptionsPage'
-import { AdminCategoriesPage } from '../features/admin/pages/AdminCategoriesPage'
-import { AdminArticlesPage } from '../features/admin/pages/AdminArticlesPage'
-import { AdminArticleEditPage } from '../features/admin/pages/AdminArticleEditPage'
-import { AdminPromotionsPage } from '../features/admin/pages/AdminPromotionsPage'
-import { AdminPromotionEditPage } from '../features/admin/pages/AdminPromotionEditPage'
-import { AdminReturnsPage } from '../features/admin/pages/AdminReturnsPage'
-import { AdminReturnDetailPage } from '../features/admin/pages/AdminReturnDetailPage'
-import { AdminAnalysisPage } from '../features/admin/pages/AdminAnalysisPage'
-import { AdminUsersPage } from '../features/admin/pages/AdminUsersPage'
-import { AdminSettlementsPage } from '../features/admin/pages/AdminSettlementsPage'
 import { RequireAuth } from './RequireAuth'
+
+// The admin is split out of the shop bundle: these load only when an admin route opens.
+const AdminLayout = lazy(() =>
+  import('../features/admin/components/AdminLayout').then((m) => ({ default: m.AdminLayout })),
+)
+const AdminHomePage = lazy(() => import('../features/admin/pages/AdminHomePage').then((m) => ({ default: m.AdminHomePage })))
+const AdminSettingsPage = lazy(() => import('../features/admin/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })))
+const AdminOrdersPage = lazy(() => import('../features/admin/pages/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })))
+const AdminOrderDetailPage = lazy(() => import('../features/admin/pages/AdminOrderDetailPage').then((m) => ({ default: m.AdminOrderDetailPage })))
+const AdminColorsPage = lazy(() => import('../features/admin/pages/AdminOptionsPage').then((m) => ({ default: m.AdminColorsPage })))
+const AdminSizesPage = lazy(() => import('../features/admin/pages/AdminOptionsPage').then((m) => ({ default: m.AdminSizesPage })))
+const AdminAnglesPage = lazy(() => import('../features/admin/pages/AdminOptionsPage').then((m) => ({ default: m.AdminAnglesPage })))
+const AdminCategoriesPage = lazy(() => import('../features/admin/pages/AdminCategoriesPage').then((m) => ({ default: m.AdminCategoriesPage })))
+const AdminArticlesPage = lazy(() => import('../features/admin/pages/AdminArticlesPage').then((m) => ({ default: m.AdminArticlesPage })))
+const AdminArticleEditPage = lazy(() => import('../features/admin/pages/AdminArticleEditPage').then((m) => ({ default: m.AdminArticleEditPage })))
+const AdminPromotionsPage = lazy(() => import('../features/admin/pages/AdminPromotionsPage').then((m) => ({ default: m.AdminPromotionsPage })))
+const AdminPromotionEditPage = lazy(() => import('../features/admin/pages/AdminPromotionEditPage').then((m) => ({ default: m.AdminPromotionEditPage })))
+const AdminReturnsPage = lazy(() => import('../features/admin/pages/AdminReturnsPage').then((m) => ({ default: m.AdminReturnsPage })))
+const AdminReturnDetailPage = lazy(() => import('../features/admin/pages/AdminReturnDetailPage').then((m) => ({ default: m.AdminReturnDetailPage })))
+const AdminAnalysisPage = lazy(() => import('../features/admin/pages/AdminAnalysisPage').then((m) => ({ default: m.AdminAnalysisPage })))
+const AdminUsersPage = lazy(() => import('../features/admin/pages/AdminUsersPage').then((m) => ({ default: m.AdminUsersPage })))
+const AdminSettlementsPage = lazy(() => import('../features/admin/pages/AdminSettlementsPage').then((m) => ({ default: m.AdminSettlementsPage })))
 
 export function AppRoutes() {
   return (
@@ -41,9 +49,8 @@ export function AppRoutes() {
         <Route index element={<HomePage />} />
         <Route path="articles" element={<CatalogPage />} />
         <Route path="articles/:slug" element={<ArticleDetailsPage />} />
-        <Route path="orders" element={<MyOrdersPage />} />
+        {/* Guests follow their order through the tracking link in the confirmation email. */}
         <Route path="orders/track/:token" element={<OrderTrackingPage />} />
-        <Route path="orders/:id" element={<OrderDetailPage />} />
         <Route path="checkout" element={<CheckoutPage />} />
         <Route path="checkout/confirmation" element={<CheckoutConfirmationPage />} />
         <Route path="payments/mock" element={<MockPaymentPage />} />
@@ -56,25 +63,29 @@ export function AppRoutes() {
         <Route path="legal/:page" element={<LegalPage />} />
         <Route element={<RequireAuth />}>
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="orders" element={<MyOrdersPage />} />
+          <Route path="orders/:id" element={<OrderDetailPage />} />
         </Route>
         <Route element={<RequireAuth roles={['Admin']} />}>
-          <Route path="admin" element={<AdminHomePage />} />
-          <Route path="admin/analysis" element={<AdminAnalysisPage />} />
-          <Route path="admin/users" element={<AdminUsersPage />} />
-          <Route path="admin/settings" element={<AdminSettingsPage />} />
-          <Route path="admin/settlements" element={<AdminSettlementsPage />} />
-          <Route path="admin/orders" element={<AdminOrdersPage />} />
-          <Route path="admin/orders/:id" element={<AdminOrderDetailPage />} />
-          <Route path="admin/colors" element={<AdminColorsPage />} />
-          <Route path="admin/sizes" element={<AdminSizesPage />} />
-          <Route path="admin/angles" element={<AdminAnglesPage />} />
-          <Route path="admin/categories" element={<AdminCategoriesPage />} />
-          <Route path="admin/articles" element={<AdminArticlesPage />} />
-          <Route path="admin/articles/:id" element={<AdminArticleEditPage />} />
-          <Route path="admin/promotions" element={<AdminPromotionsPage />} />
-          <Route path="admin/promotions/:id" element={<AdminPromotionEditPage />} />
-          <Route path="admin/returns" element={<AdminReturnsPage />} />
-          <Route path="admin/returns/:id" element={<AdminReturnDetailPage />} />
+          <Route element={<AdminLayout />}>
+            <Route path="admin" element={<AdminHomePage />} />
+            <Route path="admin/analysis" element={<AdminAnalysisPage />} />
+            <Route path="admin/users" element={<AdminUsersPage />} />
+            <Route path="admin/settings" element={<AdminSettingsPage />} />
+            <Route path="admin/settlements" element={<AdminSettlementsPage />} />
+            <Route path="admin/orders" element={<AdminOrdersPage />} />
+            <Route path="admin/orders/:id" element={<AdminOrderDetailPage />} />
+            <Route path="admin/colors" element={<AdminColorsPage />} />
+            <Route path="admin/sizes" element={<AdminSizesPage />} />
+            <Route path="admin/angles" element={<AdminAnglesPage />} />
+            <Route path="admin/categories" element={<AdminCategoriesPage />} />
+            <Route path="admin/articles" element={<AdminArticlesPage />} />
+            <Route path="admin/articles/:id" element={<AdminArticleEditPage />} />
+            <Route path="admin/promotions" element={<AdminPromotionsPage />} />
+            <Route path="admin/promotions/:id" element={<AdminPromotionEditPage />} />
+            <Route path="admin/returns" element={<AdminReturnsPage />} />
+            <Route path="admin/returns/:id" element={<AdminReturnDetailPage />} />
+          </Route>
         </Route>
       </Route>
     </Routes>

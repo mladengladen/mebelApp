@@ -1,9 +1,13 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Alert } from '../../../../components/ui/Alert'
 import { Button } from '../../../../components/ui/Button'
+import { FormField } from '../../../../components/ui/FormField'
 import { Input } from '../../../../components/ui/Input'
 import { Modal } from '../../../../components/ui/Modal'
+import { Select } from '../../../../components/ui/Select'
 import { Spinner } from '../../../../components/ui/Spinner'
+import { Textarea } from '../../../../components/ui/Textarea'
 import {
   clampReturnQuantity,
   createReturnRequest,
@@ -108,61 +112,69 @@ export function ReturnRequestModal({
           <Spinner />
         </div>
       ) : items.length === 0 ? (
-        <p className="text-sm text-[var(--color-text-muted)]">{t('orders:returns.noneEligible')}</p>
+        <div className="space-y-6">
+          <p className="text-sm leading-relaxed text-[var(--color-text-soft)]">{t('orders:returns.noneEligible')}</p>
+          <Button type="button" variant="secondary" className="w-full" onClick={onClose}>
+            {t('common:close')}
+          </Button>
+        </div>
       ) : (
-        <form className="space-y-4" onSubmit={(e) => void onSubmit(e)}>
-          <label className="block space-y-1 text-sm">
-            <span>{t('orders:returns.pickItem')}</span>
-            <select
-              className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
-              value={orderItemId}
-              onChange={(e) => {
-                const id = Number(e.target.value)
-                setOrderItemId(id)
-                const next = items.find((i) => i.orderItemId === id)
-                setQuantity(clampReturnQuantity(1, next?.availableQuantity ?? 1))
-              }}
-              required
-            >
-              {items.map((i) => (
-                <option key={i.orderItemId} value={i.orderItemId}>
-                  {formatEligibleReturnLabel(i, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span>{t('orders:returns.quantity')}</span>
-            <Input
-              type="number"
-              min={1}
-              max={eligibleMax}
-              value={String(quantity)}
-              onChange={(e) => setClampedQuantity(Number(e.target.value))}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span>{t('orders:returns.reason')}</span>
-            <textarea
-              className="min-h-24 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              maxLength={2000}
-              required
-            />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span>{t('orders:returns.imageOptional')}</span>
-            <Input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => setImage(e.target.files?.[0] ?? null)}
-            />
-          </label>
-          {error ? <p className="text-sm text-[var(--color-danger)]">{error}</p> : null}
-          <div className="flex gap-2">
-            <Button type="submit" disabled={saving}>
+        <form className="space-y-5" onSubmit={(e) => void onSubmit(e)}>
+          <p className="text-sm leading-relaxed text-[var(--color-text-soft)]">{t('orders:returns.intro')}</p>
+          <FormField label={t('orders:returns.pickItem')} required>
+            {(field) => (
+              <Select
+                {...field}
+                className="w-full"
+                value={orderItemId}
+                onChange={(e) => {
+                  const id = Number(e.target.value)
+                  setOrderItemId(id)
+                  const next = items.find((i) => i.orderItemId === id)
+                  setQuantity(clampReturnQuantity(1, next?.availableQuantity ?? 1))
+                }}
+                required
+              >
+                {items.map((i) => (
+                  <option key={i.orderItemId} value={i.orderItemId}>
+                    {formatEligibleReturnLabel(i, locale)}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+          <FormField label={t('orders:returns.quantity')} required hint={t('orders:returns.quantityHint', { count: eligibleMax })}>
+            {(field) => (
+              <Input
+                {...field}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={eligibleMax}
+                value={String(quantity)}
+                onChange={(e) => setClampedQuantity(Number(e.target.value))}
+                required
+                className="max-w-32"
+              />
+            )}
+          </FormField>
+          <FormField label={t('orders:returns.reason')} required>
+            {(field) => <Textarea {...field} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} required />}
+          </FormField>
+          <FormField label={t('orders:returns.imageOptional')} hint={t('orders:returns.imageHint')}>
+            {(field) => (
+              <Input
+                {...field}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => setImage(e.target.files?.[0] ?? null)}
+                className="py-2.5 text-sm file:mr-4 file:rounded-[var(--radius-sm)] file:border-0 file:bg-[var(--color-surface)] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:uppercase file:tracking-[var(--tracking-button)] file:text-[var(--color-text)]"
+              />
+            )}
+          </FormField>
+          {error ? <Alert tone="danger">{error}</Alert> : null}
+          <div className="flex flex-col gap-2 pt-2 sm:flex-row-reverse">
+            <Button type="submit" disabled={saving} className="sm:flex-1">
               {saving ? t('orders:returns.submitting') : t('orders:returns.submit')}
             </Button>
             <Button type="button" variant="secondary" onClick={onClose}>

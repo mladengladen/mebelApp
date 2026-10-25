@@ -22,7 +22,6 @@ function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso.slice(0, 16)
-  const pad = (n: number) => String(n).padStart(2, '0')
   // Show store-ish local by using UTC offset from formatter — use en-GB parts in Europe/Skopje
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: (import.meta.env.VITE_STORE_TIMEZONE as string) || 'Europe/Skopje',
@@ -124,10 +123,10 @@ export function AdminPromotionEditPage() {
     } catch (err) {
       const e = err as {
         code?: string
-        params?: { conflicts?: PromotionConflict[] } | { Conflicts?: PromotionConflict[] }
+        params?: { conflicts?: PromotionConflict[]; Conflicts?: PromotionConflict[] }
         status?: number
       }
-      const list = e.params && ('conflicts' in e.params ? e.params.conflicts : e.params.Conflicts)
+      const list = e.params?.conflicts ?? e.params?.Conflicts
       if (e.code === 'PromotionConflict' && list?.length) {
         setConflicts(list)
         setPendingBody(body)

@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Seo } from '../../../../components/seo/Seo'
+import { ButtonLink } from '../../../../components/ui/ButtonLink'
+import { EmptyState } from '../../../../components/ui/EmptyState'
+import { Icon } from '../../../../components/ui/Icon'
 import { Spinner } from '../../../../components/ui/Spinner'
 import { useAuth } from '../../../../lib/auth/AuthContext'
 import { apiFetch } from '../../../../lib/api/client'
@@ -45,7 +49,7 @@ export function OrderDetailPage() {
 
   if (bootstrapping || loading) {
     return (
-      <div className="flex justify-center py-16">
+      <div className="flex justify-center py-24">
         <Spinner />
       </div>
     )
@@ -53,19 +57,26 @@ export function OrderDetailPage() {
 
   if (notFound || !order) {
     return (
-      <div className="animate-fade-up space-y-4">
-        <p role="alert">{t('orders:errors.OrderNotFound')}</p>
-        <Link to="/orders" className="inline-flex min-h-11 items-center text-[var(--color-accent)]">
-          {t('orders:backToList')}
-        </Link>
-      </div>
+      <EmptyState
+        title={t('orders:errors.OrderNotFound')}
+        action={
+          <ButtonLink to="/orders" variant="secondary">
+            {t('orders:backToList')}
+          </ButtonLink>
+        }
+      />
     )
   }
 
   return (
-    <div className="animate-fade-up space-y-6">
-      <Link to="/orders" className="inline-flex min-h-11 items-center text-sm text-[var(--color-accent)]">
-        ← {t('orders:backToList')}
+    <div className="space-y-6">
+      <Seo title={`${t('orders:orderNumber')} ${order.orderNumber} — Mebel`} />
+      <Link
+        to="/orders"
+        className="eyebrow inline-flex min-h-11 items-center gap-2 text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+      >
+        <Icon name="arrowLeft" size={16} />
+        {t('orders:backToList')}
       </Link>
       <OrderDetailView
         order={order}

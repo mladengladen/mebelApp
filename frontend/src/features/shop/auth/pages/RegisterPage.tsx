@@ -1,9 +1,15 @@
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Seo } from '../../../../components/seo/Seo'
+import { Alert } from '../../../../components/ui/Alert'
 import { Button } from '../../../../components/ui/Button'
+import { ButtonLink } from '../../../../components/ui/ButtonLink'
+import { FormField } from '../../../../components/ui/FormField'
 import { Input } from '../../../../components/ui/Input'
+import { PasswordInput } from '../../../../components/ui/PasswordInput'
 import { useAuth } from '../../../../lib/auth/AuthContext'
+import { AuthLayout } from '../components/AuthLayout'
 
 export function RegisterPage() {
   const { t, i18n } = useTranslation('auth')
@@ -39,44 +45,59 @@ export function RegisterPage() {
 
   if (done) {
     return (
-      <div className="animate-fade-up mx-auto max-w-md space-y-4">
-        <h1 className="text-2xl font-semibold">{t('registerDoneTitle')}</h1>
-        <p className="text-[var(--color-text-muted)]">{t('registerDoneBody')}</p>
-        <Link to="/login" className="text-[var(--color-accent)]">
+      <AuthLayout title={t('registerDoneTitle')} lead={t('registerDoneBody')}>
+        <ButtonLink to="/login" variant="secondary">
           {t('goLogin')}
-        </Link>
-      </div>
+        </ButtonLink>
+      </AuthLayout>
     )
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-md space-y-6">
-      <h1 className="text-2xl font-semibold">{t('registerTitle')}</h1>
-      <form className="space-y-4" onSubmit={onSubmit}>
-        <label className="block space-y-1 text-sm">
-          <span>{t('firstName')}</span>
-          <Input required value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('lastName')}</span>
-          <Input required value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('email')}</span>
-          <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('password')}</span>
-          <Input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-        </label>
-        {error ? <p className="text-sm text-[var(--color-danger)]" role="alert">{error}</p> : null}
-        <Button type="submit" className="w-full" disabled={pending}>
+    <AuthLayout
+      title={t('registerTitle')}
+      lead={t('registerLead')}
+      footer={
+        <p>
+          {t('haveAccount')}{' '}
+          <Link to="/login" className="font-medium text-[var(--color-text)] underline underline-offset-4">
+            {t('loginSubmit')}
+          </Link>
+        </p>
+      }
+    >
+      <Seo title={`${t('registerTitle')} — Mebel`} />
+      <form className="space-y-5" onSubmit={onSubmit}>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <FormField label={t('firstName')} required>
+            {(field) => <Input {...field} required value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" />}
+          </FormField>
+          <FormField label={t('lastName')} required>
+            {(field) => <Input {...field} required value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />}
+          </FormField>
+        </div>
+        <FormField label={t('email')} required>
+          {(field) => (
+            <Input {...field} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          )}
+        </FormField>
+        <FormField label={t('password')} required hint={t('passwordHint')}>
+          {(field) => (
+            <PasswordInput
+              {...field}
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+            />
+          )}
+        </FormField>
+        {error ? <Alert tone="danger">{error}</Alert> : null}
+        <Button type="submit" size="lg" className="w-full" disabled={pending}>
           {t('registerSubmit')}
         </Button>
       </form>
-      <Link to="/login" className="text-sm">
-        {t('goLogin')}
-      </Link>
-    </div>
+    </AuthLayout>
   )
 }

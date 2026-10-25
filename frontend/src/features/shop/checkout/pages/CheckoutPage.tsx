@@ -1,9 +1,11 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Seo } from '../../../../components/seo/Seo'
+import { Alert } from '../../../../components/ui/Alert'
 import { Button } from '../../../../components/ui/Button'
-import { Input } from '../../../../components/ui/Input'
-import { PhoneInput } from '../../../../components/ui/PhoneInput'
+import { Checkbox } from '../../../../components/ui/Checkbox'
+import { Icon } from '../../../../components/ui/Icon'
 import { Spinner } from '../../../../components/ui/Spinner'
 import { useAuth } from '../../../../lib/auth/AuthContext'
 import { useCart } from '../../../../lib/cart/CartContext'
@@ -12,6 +14,14 @@ import { apiFetch } from '../../../../lib/api/client'
 import { DEFAULT_DIAL_CODE, isLikelyE164, splitPhone } from '../../../../lib/phone/countryDialCodes'
 import { priceCart, type CartPriceResponse } from '../../cart/api/cartApi'
 import { placeOrder } from '../api/ordersApi'
+import { COD, DELIVERY, PICKUP } from '../constants/checkoutMethods'
+import { CheckoutGate } from '../components/CheckoutGate'
+import { CheckoutSection } from '../components/CheckoutSection'
+import { DeliveryMethodPicker } from '../components/DeliveryMethodPicker'
+import { ContactFields } from '../components/ContactFields'
+import { AddressFields } from '../components/AddressFields'
+import { PaymentMethodPicker } from '../components/PaymentMethodPicker'
+import { OrderSummary } from '../components/OrderSummary'
 
 type Settlement = { id: number; name: string }
 type Address = {
@@ -39,11 +49,6 @@ type PublicSettings = {
   allowStorePickup?: boolean
 }
 
-const DELIVERY = 2
-const PICKUP = 1
-const CARD = 1
-const COD = 2
-
 function pickText(...values: Array<string | null | undefined>): string {
   for (const v of values) {
     if (v != null && String(v).trim() !== '') return String(v).trim()
@@ -66,6 +71,10 @@ export function CheckoutPage() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [checkoutReady, setCheckoutReady] = useState(false)
+  // Set right before the cart is cleared after a COD order. React Router applies the
+  // navigation to the confirmation page as a transition, so this page renders once more
+  // with an empty cart and must not redirect home in that render.
+  const [orderPlaced, setOrderPlaced] = useState(false)
   const idemKey = useMemo(() => {
     const existing = sessionStorage.getItem('mebel_checkout_idem')
     if (existing) return existing
@@ -226,39 +235,29 @@ export function CheckoutPage() {
 
   if (bootstrapping || !checkoutReady) {
     return (
-      <div className="flex justify-center py-16">
+      <div className="flex justify-center py-24">
         <Spinner />
       </div>
     )
   }
 
   if (items.length === 0) {
+    if (orderPlaced) {
+      return (
+        <div className="flex justify-center py-24">
+          <Spinner />
+        </div>
+      )
+    }
     return <Navigate to="/" replace />
   }
 
   if (!user && !gateDone) {
     return (
-      <div className="animate-fade-up mx-auto grid max-w-4xl gap-8 md:grid-cols-2">
-        <div className="space-y-4">
-          <h1 className="text-2xl font-semibold">{t('checkout:guestContinue')}</h1>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('checkout:guestHint')}</p>
-          <Button type="button" className="w-full" onClick={() => setGateDone(true)}>
-            {t('checkout:continueAsGuest')}
-          </Button>
-        </div>
-        <div className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] p-6">
-          <h2 className="text-xl font-semibold">{t('auth:loginTitle')}</h2>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('checkout:loginHint')}</p>
-          <Link to="/login" state={{ from: '/checkout' }} className="inline-flex min-h-11 items-center text-[var(--color-accent)]">
-            {t('auth:loginSubmit')}
-          </Link>
-          <div>
-            <Link to="/register" className="text-sm">
-              {t('auth:goRegister')}
-            </Link>
-          </div>
-        </div>
-      </div>
+      <>
+        <Seo title={`${t('checkout:title')} — Mebel`} />
+        <CheckoutGate onGuest={() => setGateDone(true)} />
+      </>
     )
   }
 
@@ -326,6 +325,7 @@ export function CheckoutPage() {
         }
         return
       }
+      setOrderPlaced(true)
       clear()
       navigate(`/checkout/confirmation?order=${encodeURIComponent(result.order?.orderNumber ?? '')}`)
     } catch (err) {
@@ -342,167 +342,113 @@ export function CheckoutPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto grid max-w-5xl gap-10 lg:grid-cols-[1fr_20rem]">
-      <form className="space-y-8" onSubmit={(e) => void onSubmit(e)}>
-        <h1 className="text-2xl font-semibold">{t('checkout:title')}</h1>
+    <div className="space-y-10">
+      <Seo title={`${t('checkout:title')} — Mebel`} />
+      <div className="space-y-4">
+        <p className="eyebrow text-[var(--color-text-muted)]">{t('checkout:secureCheckout')}</p>
+        <h1 className="display-heading text-[length:var(--text-4xl)]">{t('checkout:title')}</h1>
+      </div>
 
-        <fieldset className="space-y-3">
-          <legend className="font-medium">{t('checkout:deliveryMethod')}</legend>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="radio" checked={deliveryMethod === DELIVERY} onChange={() => setDeliveryMethod(DELIVERY)} />
-            {t('checkout:delivery')}
-          </label>
-          {allowStorePickup ? (
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="radio" checked={deliveryMethod === PICKUP} onChange={() => setDeliveryMethod(PICKUP)} />
-              {t('checkout:pickup')}
-            </label>
-          ) : null}
-        </fieldset>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          {user ? (
-            <label className="block space-y-1 text-sm sm:col-span-2">
-              <span>{t('auth:email')}</span>
-              <Input type="email" value={email || user.email} readOnly disabled autoComplete="email" />
-              <span className="text-xs text-[var(--color-text-muted)]">{t('checkout:accountEmailHint')}</span>
-            </label>
-          ) : (
-            <label className="block space-y-1 text-sm sm:col-span-2">
-              <span>{t('auth:email')} *</span>
-              <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-            </label>
-          )}
-          <div className="space-y-1 text-sm sm:col-span-2">
-            <span>{t('auth:phone')} *</span>
-            <PhoneInput
-              dial={phoneDial}
-              national={phoneNational}
-              onDialChange={setPhoneDial}
-              onNationalChange={setPhoneNational}
-              required
-            />
-          </div>
-          <label className="block space-y-1 text-sm">
-            <span>{t('auth:firstName')} *</span>
-            <Input required value={firstName} onChange={(e) => setFirstName(e.target.value)} autoComplete="given-name" />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span>{t('auth:lastName')} *</span>
-            <Input required value={lastName} onChange={(e) => setLastName(e.target.value)} autoComplete="family-name" />
-          </label>
-          {deliveryMethod === DELIVERY ? (
-            <>
-              <label className="block space-y-1 text-sm sm:col-span-2">
-                <span>{t('auth:settlement')} *</span>
-                <select
-                  className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-base"
-                  required
-                  value={settlementId}
-                  onChange={(e) => setSettlementId(Number(e.target.value))}
-                >
-                  <option value={0}>{t('checkout:selectSettlement')}</option>
-                  {settlements.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>{t('auth:street')}</span>
-                <Input value={street} onChange={(e) => setStreet(e.target.value)} autoComplete="address-line1" />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>{t('auth:streetNumber')}</span>
-                <Input value={streetNumber} onChange={(e) => setStreetNumber(e.target.value)} />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>{t('checkout:buildingNumber')}</span>
-                <Input value={buildingNumber} onChange={(e) => setBuildingNumber(e.target.value)} />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>{t('checkout:blockEntrance')}</span>
-                <Input value={blockEntrance} onChange={(e) => setBlockEntrance(e.target.value)} />
-              </label>
-              <label className="block space-y-1 text-sm sm:col-span-2">
-                <span>{t('checkout:apartment')}</span>
-                <Input value={apartment} onChange={(e) => setApartment(e.target.value)} />
-              </label>
-            </>
-          ) : null}
-        </div>
-
-        <fieldset className="space-y-3">
-          <legend className="font-medium">{t('checkout:paymentMethod')}</legend>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="radio" checked={paymentMethod === COD} onChange={() => setPaymentMethod(COD)} />
-            {t('checkout:cod')}
-          </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="radio" checked={paymentMethod === CARD} onChange={() => setPaymentMethod(CARD)} />
-            {t('checkout:card')}
-          </label>
-        </fieldset>
-
-        <label className="flex items-start gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1 min-h-5 min-w-5"
-            checked={terms}
-            onChange={(e) => setTerms(e.target.checked)}
-            required
-          />
-          <span>
-            {t('checkout:termsAgree')}{' '}
-            <Link to="/legal/terms" className="underline">
-              {t('common:terms')}
-            </Link>{' '}
-            /{' '}
-            <Link to="/legal/returns" className="underline">
-              {t('common:returns')}
-            </Link>
+      <details className="group rounded-[var(--radius-sm)] bg-[var(--color-surface)] lg:hidden">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2 text-sm">
+            {t('checkout:showSummary')}
+            <Icon name="chevronDown" size={16} className="transition-transform group-open:rotate-180" />
           </span>
-        </label>
+          <span className="font-display text-xl font-medium lining-nums tabular-nums">
+            {summary ? formatMKD(summary.total, locale) : '—'}
+          </span>
+        </summary>
+        <div className="border-t border-[var(--color-border)] px-5 py-6">
+          <OrderSummary summary={summary} />
+        </div>
+      </details>
 
-        {error ? (
-          <p className="text-sm text-[var(--color-danger)]" role="alert">
-            {error}
-          </p>
-        ) : null}
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] xl:gap-20">
+        <form className="space-y-10" onSubmit={(e) => void onSubmit(e)}>
+          <CheckoutSection step={1} title={t('checkout:deliveryMethod')}>
+            <DeliveryMethodPicker value={deliveryMethod} allowStorePickup={allowStorePickup} onChange={setDeliveryMethod} />
+          </CheckoutSection>
 
-        <Button type="submit" className="w-full" disabled={!terms || pending}>
-          {pending ? t('common:loading') : t('checkout:placeOrder')}
-        </Button>
-      </form>
+          <CheckoutSection step={2} title={t('checkout:contactDetails')}>
+            <ContactFields
+              accountEmail={user ? user.email : null}
+              email={email}
+              setEmail={setEmail}
+              phoneDial={phoneDial}
+              setPhoneDial={setPhoneDial}
+              phoneNational={phoneNational}
+              setPhoneNational={setPhoneNational}
+              firstName={firstName}
+              setFirstName={setFirstName}
+              lastName={lastName}
+              setLastName={setLastName}
+            />
+          </CheckoutSection>
 
-      <aside className="h-fit space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] p-4 lg:sticky lg:top-24">
-        <h2 className="font-semibold">{t('checkout:summary')}</h2>
-        {summary ? (
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between">
-              <dt>{t('checkout:subtotal')}</dt>
-              <dd className="tabular-nums">{formatMKD(summary.subtotal, locale)}</dd>
-            </div>
-            {summary.discountTotal > 0 ? (
-              <div className="flex justify-between text-[var(--color-text-muted)]">
-                <dt>{t('checkout:discount')}</dt>
-                <dd className="tabular-nums">−{formatMKD(summary.discountTotal, locale)}</dd>
-              </div>
-            ) : null}
-            <div className="flex justify-between">
-              <dt>{t('checkout:deliveryFee')}</dt>
-              <dd className="tabular-nums">{formatMKD(summary.deliveryFee, locale)}</dd>
-            </div>
-            <div className="flex justify-between border-t border-[var(--color-border)] pt-2 font-semibold">
-              <dt>{t('common:total')}</dt>
-              <dd className="tabular-nums">{formatMKD(summary.total, locale)}</dd>
-            </div>
-          </dl>
-        ) : (
-          <Spinner />
-        )}
-      </aside>
+          {deliveryMethod === DELIVERY ? (
+            <CheckoutSection step={3} title={t('checkout:addressDetails')}>
+              <AddressFields
+                settlements={settlements}
+                settlementId={settlementId}
+                setSettlementId={setSettlementId}
+                street={street}
+                setStreet={setStreet}
+                streetNumber={streetNumber}
+                setStreetNumber={setStreetNumber}
+                buildingNumber={buildingNumber}
+                setBuildingNumber={setBuildingNumber}
+                blockEntrance={blockEntrance}
+                setBlockEntrance={setBlockEntrance}
+                apartment={apartment}
+                setApartment={setApartment}
+              />
+            </CheckoutSection>
+          ) : null}
+
+          <CheckoutSection step={deliveryMethod === DELIVERY ? 4 : 3} title={t('checkout:paymentMethod')}>
+            <PaymentMethodPicker value={paymentMethod} onChange={setPaymentMethod} />
+          </CheckoutSection>
+
+          <div className="space-y-6 border-t border-[var(--color-border)] pt-8">
+            <Checkbox
+              checked={terms}
+              onChange={(e) => setTerms(e.target.checked)}
+              required
+              label={
+                <span className="leading-relaxed">
+                  {t('checkout:termsAgree')}{' '}
+                  <Link to="/legal/terms" className="underline underline-offset-4">
+                    {t('common:terms')}
+                  </Link>{' '}
+                  /{' '}
+                  <Link to="/legal/returns" className="underline underline-offset-4">
+                    {t('common:returns')}
+                  </Link>
+                </span>
+              }
+            />
+
+            {error ? <Alert tone="danger">{error}</Alert> : null}
+
+            <Button type="submit" size="lg" className="w-full" disabled={!terms || pending}>
+              {pending ? t('common:loading') : t('checkout:placeOrder')}
+              {!pending && summary ? <span className="font-normal tracking-normal opacity-80">· {formatMKD(summary.total, locale)}</span> : null}
+            </Button>
+            <p className="flex items-center justify-center gap-2 text-xs text-[var(--color-text-muted)]">
+              <Icon name="lock" size={14} />
+              {t('checkout:privacyNote')}
+            </p>
+          </div>
+        </form>
+
+        <aside className="hidden lg:block" aria-label={t('checkout:summary')}>
+          <div className="sticky top-[calc(var(--header-h)+2rem)] rounded-[var(--radius-sm)] bg-[var(--color-surface)] p-8">
+            <h2 className="mb-6 text-[1.75rem] leading-tight">{t('checkout:summary')}</h2>
+            <OrderSummary summary={summary} />
+          </div>
+        </aside>
+      </div>
     </div>
   )
 }

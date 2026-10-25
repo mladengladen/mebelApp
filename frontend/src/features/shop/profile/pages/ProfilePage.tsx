@@ -1,11 +1,23 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { Seo } from '../../../../components/seo/Seo'
 import { Button } from '../../../../components/ui/Button'
-import { Input } from '../../../../components/ui/Input'
-import { PhoneInput } from '../../../../components/ui/PhoneInput'
+import { Icon } from '../../../../components/ui/Icon'
+import { Toast } from '../../../../components/ui/Toast'
 import { useAuth } from '../../../../lib/auth/AuthContext'
 import { Spinner } from '../../../../components/ui/Spinner'
 import { DEFAULT_DIAL_CODE, isLikelyE164, splitPhone } from '../../../../lib/phone/countryDialCodes'
+import { ProfileSection } from '../components/ProfileSection'
+import { PersonalInfoForm } from '../components/PersonalInfoForm'
+import { PasswordForm } from '../components/PasswordForm'
+import { AddressBook } from '../components/AddressBook'
+
+const SECTIONS = [
+  { id: 'personal', key: 'personalInfo' },
+  { id: 'addresses', key: 'addresses' },
+  { id: 'password', key: 'changePassword' },
+] as const
 
 type Address = {
   id: number
@@ -193,170 +205,104 @@ export function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-16">
+      <div className="flex justify-center py-24">
         <Spinner />
       </div>
     )
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-2xl space-y-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{t('profileTitle')}</h1>
-        <Button type="button" variant="secondary" onClick={() => void logout()}>
-          {t('logout')}
-        </Button>
+    <div className="space-y-12">
+      <Seo title={`${t('profileTitle')} — Mebel`} />
+      <header className="space-y-4">
+        <p className="eyebrow text-[var(--color-text-muted)]">{t('accountEyebrow')}</p>
+        <h1 className="display-heading text-[length:var(--text-4xl)]">
+          {firstName ? t('greeting', { name: firstName }) : t('profileTitle')}
+        </h1>
+      </header>
+
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-20">
+        <nav aria-label={t('profileTitle')} className="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+2rem)] lg:self-start">
+          <ul className="-mx-[var(--gutter)] flex gap-1 overflow-x-auto px-[var(--gutter)] lg:mx-0 lg:flex-col lg:px-0">
+            {SECTIONS.map((section) => (
+              <li key={section.id}>
+                <a
+                  href={`#${section.id}`}
+                  className="flex min-h-11 items-center whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm text-[var(--color-text-soft)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]"
+                >
+                  {t(section.key)}
+                </a>
+              </li>
+            ))}
+            <li>
+              <Link
+                to="/orders"
+                className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm text-[var(--color-text-soft)] hover:bg-[var(--color-surface)] hover:text-[var(--color-text)]"
+              >
+                {t('myOrdersLink')}
+                <Icon name="arrowRight" size={14} />
+              </Link>
+            </li>
+          </ul>
+          <Button type="button" variant="link" className="mt-6 hidden text-xs lg:inline-flex" onClick={() => void logout()}>
+            {t('logout')}
+          </Button>
+        </nav>
+
+        <div className="min-w-0 space-y-16">
+          <ProfileSection id="personal" title={t('personalInfo')} lead={t('personalInfoLead')}>
+            <PersonalInfoForm
+              email={user?.email ?? ''}
+              firstName={firstName}
+              setFirstName={setFirstName}
+              lastName={lastName}
+              setLastName={setLastName}
+              phoneDial={phoneDial}
+              setPhoneDial={setPhoneDial}
+              phoneNational={phoneNational}
+              setPhoneNational={setPhoneNational}
+              language={language}
+              setLanguage={setLanguage}
+              saving={profileSaving}
+              justSaved={profileJustSaved}
+              onSubmit={saveProfile}
+            />
+          </ProfileSection>
+
+          <ProfileSection id="addresses" title={t('addresses')} lead={t('addressesLead')}>
+            <AddressBook
+              addresses={addresses}
+              settlements={settlements}
+              form={addrForm}
+              setForm={setAddrForm}
+              saving={addrSaving}
+              onAdd={addAddress}
+              onRemove={(id) => void removeAddress(id)}
+            />
+          </ProfileSection>
+
+          <ProfileSection id="password" title={t('changePassword')} lead={t('changePasswordLead')}>
+            <PasswordForm
+              currentPassword={currentPassword}
+              setCurrentPassword={setCurrentPassword}
+              newPassword={newPassword}
+              setNewPassword={setNewPassword}
+              confirmPassword={confirmPassword}
+              setConfirmPassword={setConfirmPassword}
+              saving={passwordSaving}
+              onSubmit={changePassword}
+            />
+          </ProfileSection>
+
+          <div className="border-t border-[var(--color-border)] pt-10 lg:hidden">
+            <Button type="button" variant="secondary" onClick={() => void logout()}>
+              {t('logout')}
+            </Button>
+          </div>
+        </div>
       </div>
 
-      {toast ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className={
-            toast.kind === 'success'
-              ? 'rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-4 py-3 text-sm text-[var(--color-text)]'
-              : 'rounded-[var(--radius-md)] border border-[var(--color-danger)] bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-bg))] px-4 py-3 text-sm text-[var(--color-danger)]'
-          }
-        >
-          {toast.text}
-        </div>
-      ) : null}
-
-      <form className="space-y-4" onSubmit={saveProfile}>
-        <h2 className="text-lg font-medium">{t('personalInfo')}</h2>
-        <label className="block space-y-1 text-sm">
-          <span>{t('firstName')}</span>
-          <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('lastName')}</span>
-          <Input value={lastName} onChange={(e) => setLastName(e.target.value)} required />
-        </label>
-        <div className="space-y-1 text-sm">
-          <span>{t('phone')}</span>
-          <PhoneInput
-            dial={phoneDial}
-            national={phoneNational}
-            onDialChange={setPhoneDial}
-            onNationalChange={setPhoneNational}
-          />
-        </div>
-        <label className="block space-y-1 text-sm">
-          <span>{t('language')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-          >
-            <option value="en">EN</option>
-            <option value="mk">MK</option>
-          </select>
-        </label>
-        <Button type="submit" disabled={profileSaving}>
-          {profileSaving ? t('saving') : profileJustSaved ? t('saved') : t('saveProfile')}
-        </Button>
-      </form>
-
-      <form className="space-y-4 border-t border-[var(--color-border)] pt-8" onSubmit={changePassword}>
-        <h2 className="text-lg font-medium">{t('changePassword')}</h2>
-        <label className="block space-y-1 text-sm">
-          <span>{t('currentPassword')}</span>
-          <Input
-            type="password"
-            autoComplete="current-password"
-            required
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('newPassword')}</span>
-          <Input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('confirmPassword')}</span>
-          <Input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-          />
-        </label>
-        <Button type="submit" disabled={passwordSaving}>
-          {passwordSaving ? t('saving') : t('changePasswordSubmit')}
-        </Button>
-      </form>
-
-      <section className="space-y-4 border-t border-[var(--color-border)] pt-8">
-        <h2 className="text-lg font-medium">{t('addresses')}</h2>
-        <ul className="space-y-3">
-          {addresses.map((a) => (
-            <li key={a.id} className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-4">
-              <p className="font-medium">
-                {a.settlementName}
-                {a.isDefault ? ` (${t('defaultAddress')})` : ''}
-              </p>
-              <p className="text-sm text-[var(--color-text-muted)]">
-                {[a.street, a.streetNumber].filter(Boolean).join(' ')}
-              </p>
-              <Button type="button" variant="ghost" className="mt-2" onClick={() => void removeAddress(a.id)}>
-                {t('deleteAddress')}
-              </Button>
-            </li>
-          ))}
-        </ul>
-
-        <form className="space-y-3 border-t border-[var(--color-border)] pt-4" onSubmit={addAddress}>
-          <h3 className="font-medium">{t('addAddress')}</h3>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('addressUsesProfileContact')}</p>
-          <label className="block space-y-1 text-sm">
-            <span>{t('settlement')}</span>
-            <select
-              className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
-              value={addrForm.settlementId}
-              onChange={(e) => setAddrForm({ ...addrForm, settlementId: Number(e.target.value) })}
-              required
-            >
-              {settlements.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span>{t('street')}</span>
-            <Input value={addrForm.street} onChange={(e) => setAddrForm({ ...addrForm, street: e.target.value })} />
-          </label>
-          <label className="block space-y-1 text-sm">
-            <span>{t('streetNumber')}</span>
-            <Input
-              value={addrForm.streetNumber}
-              onChange={(e) => setAddrForm({ ...addrForm, streetNumber: e.target.value })}
-            />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={addrForm.isDefault}
-              onChange={(e) => setAddrForm({ ...addrForm, isDefault: e.target.checked })}
-            />
-            {t('defaultAddress')}
-          </label>
-          <Button type="submit" disabled={addrSaving}>
-            {addrSaving ? t('saving') : t('saveAddress')}
-          </Button>
-        </form>
-      </section>
+      <Toast toast={toast} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { formatMKD } from '../../lib/formatMKD'
 
@@ -23,13 +24,11 @@ export function Price({
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
 
   return (
-    <span className={className}>
-      {showFrom ? <span className="mr-1 text-sm text-[var(--color-text-muted)]">{t('from')}</span> : null}
-      <span className="font-semibold tabular-nums">{formatMKD(price.finalPrice, locale)}</span>
+    <span className={clsx('inline-flex flex-wrap items-baseline gap-x-2', className)}>
+      {showFrom ? <span className="text-[0.85em] text-[var(--color-text-muted)]">{t('from')}</span> : null}
+      <span className="font-medium tabular-nums text-[var(--color-text)]">{formatMKD(price.finalPrice, locale)}</span>
       {price.hasPromotion && price.originalPrice > price.finalPrice ? (
-        <span className="ml-2 text-sm text-[var(--color-text-muted)] line-through tabular-nums">
-          {formatMKD(price.originalPrice, locale)}
-        </span>
+        <s className="text-[0.85em] text-[var(--color-text-muted)] tabular-nums">{formatMKD(price.originalPrice, locale)}</s>
       ) : null}
     </span>
   )
