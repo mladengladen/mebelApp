@@ -51,9 +51,13 @@ public sealed class UpsertAdminPromotionRequest
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
     public List<int> ArticleIds { get; set; } = [];
+    /// <summary>Id from POST /api/admin/promotions/banner/stage; applies a 3:1 banner uploaded before the promotion exists.</summary>
+    public Guid? BannerStagingId { get; set; }
     /// <summary>When conflicts exist, pass "DeleteExisting" to soft-delete conflicting promotions and save.</summary>
     public string? ResolveConflicts { get; set; }
 }
+
+public sealed record StagedBannerDto(Guid StagingId, string Url);
 
 public static class PromotionResolveConflicts
 {

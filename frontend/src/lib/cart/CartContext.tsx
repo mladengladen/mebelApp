@@ -12,9 +12,16 @@ export type CartDisplayMeta = {
   articleName?: string
   finalPrice?: number
   imageUrl?: string | null
+  fabricMaterialName?: string | null
+  fabricName?: string | null
+  colorName?: string | null
+  dimensions?: string | null
 }
 
 export type CartItem = CartStoredItem & CartDisplayMeta
+
+/** Identity of a cart line: one variant (combination) per line. */
+export const cartLineKey = (item: { variantId: number }) => String(item.variantId)
 
 type CartContextValue = {
   items: CartItem[]
@@ -22,38 +29,51 @@ type CartContextValue = {
   addItem: (item: CartItem) => void
   removeItem: (variantId: number) => void
   setQuantity: (variantId: number, quantity: number) => void
-  removeMany: (variantIds: number[]) => void
+  removeMany: (lines: { variantId: number }[]) => void
   clear: () => void
   replaceMeta: (lines: CartItem[]) => void
 }
 
-const STORAGE_KEY = 'mebel_cart_v1'
+const STORAGE_KEY = 'mebel_cart_v2'
 const CartContext = createContext<CartContextValue | null>(null)
 
 function load(): CartItem[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem('mebel_cart_v1')
     if (!raw) return []
     const parsed = JSON.parse(raw) as CartItem[]
     if (!Array.isArray(parsed)) return []
-    return parsed
-      .filter((i) => i.variantId && i.quantity > 0)
-      .map((i) => ({
+    // Collapse legacy fabricColorId lines onto variantId (last wins).
+    const byVariant = new Map<number, CartItem>()
+    for (const i of parsed) {
+      if (!i.variantId || !(i.quantity > 0)) continue
+      const prev = byVariant.get(i.variantId)
+      byVariant.set(i.variantId, {
         variantId: i.variantId,
-        quantity: i.quantity,
+        quantity: (prev?.quantity ?? 0) + i.quantity,
         articleSlug: i.articleSlug,
         articleName: i.articleName,
         finalPrice: i.finalPrice,
         imageUrl: i.imageUrl,
-      }))
+        fabricMaterialName: i.fabricMaterialName,
+        fabricName: i.fabricName,
+        colorName: i.colorName,
+        dimensions: i.dimensions,
+      })
+    }
+    return [...byVariant.values()]
   } catch {
     return []
   }
 }
 
 function persist(items: CartItem[]) {
-  const stored: CartStoredItem[] = items.map((i) => ({ variantId: i.variantId, quantity: i.quantity }))
+  const stored: CartStoredItem[] = items.map((i) => ({
+    variantId: i.variantId,
+    quantity: i.quantity,
+  }))
   localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
+  localStorage.removeItem('mebel_cart_v1')
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -68,9 +88,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const existing = prev.find((p) => p.variantId === item.variantId)
       if (existing) {
         return prev.map((p) =>
-          p.variantId === item.variantId
-            ? { ...p, ...item, quantity: p.quantity + item.quantity }
-            : p,
+          p.variantId === item.variantId ? { ...p, ...item, quantity: p.quantity + item.quantity } : p,
         )
       }
       return [...prev, item]
@@ -81,9 +99,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems((prev) => prev.filter((p) => p.variantId !== variantId))
   }, [])
 
-  const removeMany = useCallback((variantIds: number[]) => {
-    const set = new Set(variantIds)
-    setItems((prev) => prev.filter((p) => !set.has(p.variantId)))
+  const removeMany = useCallback((lines: { variantId: number }[]) => {
+    const ids = new Set(lines.map((l) => l.variantId))
+    setItems((prev) => prev.filter((p) => !ids.has(p.variantId)))
   }, [])
 
   const setQuantity = useCallback((variantId: number, quantity: number) => {

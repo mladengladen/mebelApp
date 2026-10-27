@@ -29,9 +29,13 @@ const AdminSettingsPage = lazy(() => import('../features/admin/pages/AdminSettin
 const AdminOrdersPage = lazy(() => import('../features/admin/pages/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })))
 const AdminOrderDetailPage = lazy(() => import('../features/admin/pages/AdminOrderDetailPage').then((m) => ({ default: m.AdminOrderDetailPage })))
 const AdminColorsPage = lazy(() => import('../features/admin/pages/AdminOptionsPage').then((m) => ({ default: m.AdminColorsPage })))
-const AdminSizesPage = lazy(() => import('../features/admin/pages/AdminOptionsPage').then((m) => ({ default: m.AdminSizesPage })))
-const AdminAnglesPage = lazy(() => import('../features/admin/pages/AdminOptionsPage').then((m) => ({ default: m.AdminAnglesPage })))
+const AdminMaterialsPage = lazy(() => import('../features/admin/pages/AdminNamedOptionsPage').then((m) => ({ default: m.AdminMaterialsPage })))
+const AdminFabricMaterialsPage = lazy(() =>
+  import('../features/admin/pages/AdminNamedOptionsPage').then((m) => ({ default: m.AdminFabricMaterialsPage })),
+)
+const AdminFabricsPage = lazy(() => import('../features/admin/pages/AdminNamedOptionsPage').then((m) => ({ default: m.AdminFabricsPage })))
 const AdminCategoriesPage = lazy(() => import('../features/admin/pages/AdminCategoriesPage').then((m) => ({ default: m.AdminCategoriesPage })))
+const AdminCategoryEditPage = lazy(() => import('../features/admin/pages/AdminCategoryEditPage').then((m) => ({ default: m.AdminCategoryEditPage })))
 const AdminArticlesPage = lazy(() => import('../features/admin/pages/AdminArticlesPage').then((m) => ({ default: m.AdminArticlesPage })))
 const AdminArticleEditPage = lazy(() => import('../features/admin/pages/AdminArticleEditPage').then((m) => ({ default: m.AdminArticleEditPage })))
 const AdminPromotionsPage = lazy(() => import('../features/admin/pages/AdminPromotionsPage').then((m) => ({ default: m.AdminPromotionsPage })))
@@ -76,9 +80,12 @@ export function AppRoutes() {
             <Route path="admin/orders" element={<AdminOrdersPage />} />
             <Route path="admin/orders/:id" element={<AdminOrderDetailPage />} />
             <Route path="admin/colors" element={<AdminColorsPage />} />
-            <Route path="admin/sizes" element={<AdminSizesPage />} />
-            <Route path="admin/angles" element={<AdminAnglesPage />} />
+            <Route path="admin/materials" element={<AdminMaterialsPage />} />
+            <Route path="admin/fabric-materials" element={<AdminFabricMaterialsPage />} />
+            <Route path="admin/fabrics" element={<AdminFabricsPage />} />
             <Route path="admin/categories" element={<AdminCategoriesPage />} />
+            <Route path="admin/categories/new" element={<AdminCategoryEditPage />} />
+            <Route path="admin/categories/:id" element={<AdminCategoryEditPage />} />
             <Route path="admin/articles" element={<AdminArticlesPage />} />
             <Route path="admin/articles/:id" element={<AdminArticleEditPage />} />
             <Route path="admin/promotions" element={<AdminPromotionsPage />} />

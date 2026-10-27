@@ -14,7 +14,7 @@ export function OrderSummary({ summary }: { summary: CartPriceResponse | null })
       <div className="space-y-4" aria-busy="true">
         {[0, 1].map((i) => (
           <div key={i} className="flex gap-4">
-            <Skeleton className="aspect-[4/5] w-16" />
+            <Skeleton className="aspect-[3/2] w-20" />
             <div className="flex-1 space-y-2 pt-1">
               <Skeleton className="h-4 w-3/4" />
               <Skeleton className="h-3 w-1/3" />
@@ -29,10 +29,14 @@ export function OrderSummary({ summary }: { summary: CartPriceResponse | null })
   return (
     <div className="space-y-6">
       <ul className="space-y-4">
-        {summary.lines.map((line) => (
+        {summary.lines.map((line) => {
+          const options = [line.fabricMaterialName, line.fabricName, line.colorName, line.dimensions]
+            .filter(Boolean)
+            .join(' · ')
+          return (
           <li key={line.variantId} className="flex gap-4">
-            <div className="relative aspect-[4/5] w-16 shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-surface)]">
-              {line.imageUrl ? <img src={line.imageUrl} alt="" width={64} height={80} className="h-full w-full object-cover" /> : null}
+            <div className="relative aspect-[3/2] w-20 shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-surface)]">
+              {line.imageUrl ? <img src={line.imageUrl} alt="" width={80} height={53} className="h-full w-full object-cover" /> : null}
               <span className="absolute right-0 top-0 inline-flex min-w-5 items-center justify-center rounded-bl-[var(--radius-sm)] bg-[var(--color-primary)] px-1 text-[0.625rem] font-semibold leading-5 text-[var(--color-primary-contrast)] tabular-nums">
                 {line.quantity}
               </span>
@@ -40,12 +44,14 @@ export function OrderSummary({ summary }: { summary: CartPriceResponse | null })
             <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="font-display text-lg font-medium leading-snug">{line.articleName}</p>
+                {options ? <p className="text-xs text-[var(--color-text-muted)]">{options}</p> : null}
                 <p className="text-xs text-[var(--color-text-muted)]">{t('checkout:quantity', { count: line.quantity })}</p>
               </div>
               <p className="shrink-0 text-sm tabular-nums">{money(line.lineTotal)}</p>
             </div>
           </li>
-        ))}
+          )
+        })}
       </ul>
 
       <dl className="space-y-2 border-t border-[var(--color-border)] pt-5 text-sm">

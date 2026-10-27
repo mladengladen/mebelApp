@@ -57,6 +57,9 @@ export type AdminOrderDetail = {
     quantity: number
     finalUnitPrice: number
     lineTotal: number
+    dimensions?: string | null
+    color?: string | null
+    fabric?: string | null
   }[]
   history: {
     id: number

@@ -8,6 +8,12 @@ namespace Mebel.Infrastructure.Persistence.Seed;
 
 public sealed class DemoCatalogSeeder
 {
+    // Fixed output sizes (keep in sync with ImageOptions defaults).
+    private const int ThumbW = 300, ThumbH = 200;
+    private const int CardW = 600, CardH = 400;
+    private const int FullW = 1800, FullH = 1200;
+    private const int BannerW = 1800, BannerH = 600;
+
     private readonly AppDbContext _db;
     private readonly IFileStorage _storage;
 
@@ -51,59 +57,116 @@ public sealed class DemoCatalogSeeder
         _db.Categories.AddRange(sofas, tables, chairs);
         await _db.SaveChangesAsync(cancellationToken);
 
+        // Corner sofas are a subcategory (there is no "angle" concept any more).
+        var cornerSofas = new Category
+        {
+            ParentId = sofas.Id,
+            Name = "Аголни каучи",
+            NameEn = "Corner sofas",
+            Slug = "corner-sofas",
+            SortOrder = 0,
+            IsActive = true
+        };
+        _db.Categories.Add(cornerSofas);
+        await _db.SaveChangesAsync(cancellationToken);
+
         var gray = await _db.Colors.FirstAsync(c => c.NameMk == "Сива", cancellationToken);
         var beige = await _db.Colors.FirstAsync(c => c.NameMk == "Беж", cancellationToken);
-        var size200 = await _db.Sizes.FirstAsync(s => s.NameMk == "200x90 cm", cancellationToken);
-        var size180 = await _db.Sizes.FirstAsync(s => s.NameMk == "180x90 cm", cancellationToken);
-        var left = await _db.Angles.FirstAsync(a => a.NameMk == "Лево", cancellationToken);
-        var right = await _db.Angles.FirstAsync(a => a.NameMk == "Десно", cancellationToken);
+        var oak = await _db.Materials.FirstAsync(m => m.NameMk == "Даб", cancellationToken);
+        var walnut = await _db.Materials.FirstAsync(m => m.NameMk == "Орев", cancellationToken);
+        var metal = await _db.Materials.FirstAsync(m => m.NameMk == "Метал", cancellationToken);
+        var polyester = await _db.FabricMaterials.FirstAsync(m => m.NameMk == "Полиестер", cancellationToken);
+        var cotton = await _db.FabricMaterials.FirstAsync(m => m.NameMk == "Памук", cancellationToken);
+        var velvet = await _db.Fabrics.FirstAsync(f => f.NameMk == "Кадифе", cancellationToken);
+        var linen = await _db.Fabrics.FirstAsync(f => f.NameMk == "Лен", cancellationToken);
+        var now = DateTime.UtcNow;
 
-        var sofaImg = await WritePlaceholderAsync("articles/skopje-corner-sofa", MagickColors.Sienna, cancellationToken);
-        var tableImg = await WritePlaceholderAsync("articles/ohrid-dining-table", MagickColors.Peru, cancellationToken);
-        var chairImg = await WritePlaceholderAsync("articles/bitola-chair", MagickColors.DimGray, cancellationToken);
+        // Sample galleries: 3:2 placeholders written at the fixed thumb/card/full sizes.
+        var sofaImg1 = await WriteGalleryImageAsync("articles/gallery/skopje-corner-sofa-1", MagickColors.Sienna, cancellationToken);
+        var sofaImg2 = await WriteGalleryImageAsync("articles/gallery/skopje-corner-sofa-2", MagickColors.Tan, cancellationToken);
+        var tableImg1 = await WriteGalleryImageAsync("articles/gallery/ohrid-dining-table-1", MagickColors.Peru, cancellationToken);
+        var chairImg1 = await WriteGalleryImageAsync("articles/gallery/bitola-chair-1", MagickColors.DimGray, cancellationToken);
+        var chairImg2 = await WriteGalleryImageAsync("articles/gallery/bitola-chair-2", MagickColors.Wheat, cancellationToken);
+
+        var sofaGray = new ArticleImage { ImgPath = sofaImg1, FillColor = "#8B5A2B", SortOrder = 0, CreatedAt = now };
+        var sofaBeige = new ArticleImage { ImgPath = sofaImg2, FillColor = "#D2B48C", SortOrder = 1, CreatedAt = now };
+        var tableOak = new ArticleImage { ImgPath = tableImg1, FillColor = "#CD853F", SortOrder = 0, CreatedAt = now };
+        var chairGray = new ArticleImage { ImgPath = chairImg1, FillColor = "#696969", SortOrder = 0, CreatedAt = now };
+        var chairBeige = new ArticleImage { ImgPath = chairImg2, FillColor = "#F5DEB3", SortOrder = 1, CreatedAt = now };
 
         var cornerSofa = new Article
         {
-            CategoryId = sofas.Id,
+            CategoryId = cornerSofas.Id,
             Name = "Аголен кауч Скопје",
             NameEn = "Skopje Corner Sofa",
             Slug = "skopje-corner-sofa",
             Description = "Удобен аголен кауч за дневна соба.",
             DescriptionEn = "Comfortable corner sofa for the living room.",
-            ImgPath = sofaImg,
+            Width = 280m,
+            Height = 85m,
+            Depth = 160m,
+            Price = 45990m,
+            ImgPath = sofaGray.ImgPath,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = now,
+            Images = { sofaGray, sofaBeige },
+            Materials = { new ArticleMaterial { MaterialId = oak.Id } },
+            FabricMaterials =
+            {
+                new ArticleFabricMaterial { FabricMaterialId = polyester.Id },
+                new ArticleFabricMaterial { FabricMaterialId = cotton.Id },
+            },
+            Fabrics =
+            {
+                new ArticleFabric { FabricId = velvet.Id },
+                new ArticleFabric { FabricId = linen.Id },
+            },
+            Colors =
+            {
+                new ArticleColor { ColorId = gray.Id },
+                new ArticleColor { ColorId = beige.Id },
+            },
+            Attributes =
+            {
+                new ArticleAttribute { Key = "Материјал", Value = "Ткаенина / дрвена конструкција" },
+                new ArticleAttribute { Key = "Гаранција", Value = "2 години" }
+            },
             Variants =
             {
                 new ArticleVariant
                 {
-                    Sku = "SOFA-SKP-200-GRAY-L",
-                    SizeId = size200.Id,
+                    Name = "Gray velvet",
+                    Sku = "SKOPJECO-001",
+                    FabricMaterialId = polyester.Id,
+                    FabricId = velvet.Id,
                     ColorId = gray.Id,
-                    AngleId = left.Id,
-                    Price = 45990m,
-                    Stock = 8,
-                    IsActive = true
+                    IsActive = true,
+                    IsDefault = true,
+                    Image = sofaGray
                 },
                 new ArticleVariant
                 {
-                    Sku = "SOFA-SKP-200-GRAY-R",
-                    SizeId = size200.Id,
+                    Name = "Gray linen compact",
+                    Sku = "SKOPJECO-002",
+                    FabricMaterialId = cotton.Id,
+                    FabricId = linen.Id,
                     ColorId = gray.Id,
-                    AngleId = right.Id,
-                    Price = 45990m,
-                    Stock = 5,
-                    IsActive = true
+                    CustomWidth = 240m,
+                    CustomDepth = 150m,
+                    CustomPrice = 42990m,
+                    IsActive = true,
+                    Image = sofaGray
                 },
                 new ArticleVariant
                 {
-                    Sku = "SOFA-SKP-180-BEIGE-L",
-                    SizeId = size180.Id,
+                    Name = "Beige velvet",
+                    Sku = "SKOPJECO-003",
+                    FabricMaterialId = polyester.Id,
+                    FabricId = velvet.Id,
                     ColorId = beige.Id,
-                    AngleId = left.Id,
-                    Price = 42990m,
-                    Stock = 3,
-                    IsActive = true
+                    CustomPrice = 47990m,
+                    IsActive = true,
+                    Image = sofaBeige
                 }
             }
         };
@@ -116,18 +179,33 @@ public sealed class DemoCatalogSeeder
             Slug = "ohrid-dining-table",
             Description = "Маса од дабово дрво.",
             DescriptionEn = "Oak wood dining table.",
-            ImgPath = tableImg,
+            Width = 200m,
+            Height = 75m,
+            Depth = 90m,
+            Price = 18990m,
+            ImgPath = tableOak.ImgPath,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = now,
+            Images = { tableOak },
+            Materials =
+            {
+                new ArticleMaterial { MaterialId = oak.Id },
+                new ArticleMaterial { MaterialId = walnut.Id },
+            },
+            Attributes =
+            {
+                new ArticleAttribute { Key = "Материјал", Value = "Масивно дрво" }
+            },
             Variants =
             {
+                // Structure materials (oak/walnut) are article-level only; no fabric combo axes.
                 new ArticleVariant
                 {
-                    Sku = "TBL-OHR-200",
-                    SizeId = size200.Id,
-                    Price = 18990m,
-                    Stock = 12,
-                    IsActive = true
+                    Name = "Standard",
+                    Sku = "OHRIDDIN-001",
+                    IsActive = true,
+                    IsDefault = true,
+                    Image = tableOak
                 }
             }
         };
@@ -140,26 +218,44 @@ public sealed class DemoCatalogSeeder
             Slug = "bitola-chair",
             Description = "Тапацирано столче.",
             DescriptionEn = "Upholstered chair.",
-            ImgPath = chairImg,
+            Width = 45m,
+            Height = 90m,
+            Depth = 50m,
+            Price = 4990m,
+            ImgPath = chairGray.ImgPath,
             IsActive = true,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = now,
+            Images = { chairGray, chairBeige },
+            Materials = { new ArticleMaterial { MaterialId = metal.Id } },
+            FabricMaterials = { new ArticleFabricMaterial { FabricMaterialId = cotton.Id } },
+            Fabrics = { new ArticleFabric { FabricId = linen.Id } },
+            Colors =
+            {
+                new ArticleColor { ColorId = gray.Id },
+                new ArticleColor { ColorId = beige.Id },
+            },
             Variants =
             {
                 new ArticleVariant
                 {
-                    Sku = "CHR-BTL-GRAY",
+                    Name = "Gray",
+                    Sku = "BITOLACH-001",
+                    FabricMaterialId = cotton.Id,
+                    FabricId = linen.Id,
                     ColorId = gray.Id,
-                    Price = 4990m,
-                    Stock = 40,
-                    IsActive = true
+                    IsActive = true,
+                    IsDefault = true,
+                    Image = chairGray
                 },
                 new ArticleVariant
                 {
-                    Sku = "CHR-BTL-BEIGE",
+                    Name = "Beige",
+                    Sku = "BITOLACH-002",
+                    FabricMaterialId = cotton.Id,
+                    FabricId = linen.Id,
                     ColorId = beige.Id,
-                    Price = 4990m,
-                    Stock = 2,
-                    IsActive = true
+                    IsActive = true,
+                    Image = chairBeige
                 }
             }
         };
@@ -187,18 +283,20 @@ public sealed class DemoCatalogSeeder
         await _db.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<string> WritePlaceholderAsync(string basePath, MagickColor color, CancellationToken cancellationToken)
+    /// <summary>Writes {basePath}-thumb/-card/-full.webp at 300x200 / 600x400 / 1800x1200 (3:2).</summary>
+    private async Task<string> WriteGalleryImageAsync(string basePath, MagickColor color, CancellationToken cancellationToken)
     {
-        await SaveSizedAsync($"{basePath}-thumb.webp", 200, 150, color, cancellationToken);
-        await SaveSizedAsync($"{basePath}-card.webp", 600, 450, color, cancellationToken);
-        await SaveSizedAsync($"{basePath}-full.webp", 1200, 900, color, cancellationToken);
+        await SaveSizedAsync($"{basePath}-thumb.webp", ThumbW, ThumbH, color, cancellationToken);
+        await SaveSizedAsync($"{basePath}-card.webp", CardW, CardH, color, cancellationToken);
+        await SaveSizedAsync($"{basePath}-full.webp", FullW, FullH, color, cancellationToken);
         return basePath;
     }
 
+    /// <summary>Banner at 1800x600 (3:1).</summary>
     private async Task<string> WriteBannerAsync(string path, CancellationToken cancellationToken)
     {
         var relative = $"{path}.webp";
-        await SaveSizedAsync(relative, 1600, 900, MagickColors.DarkSlateGray, cancellationToken);
+        await SaveSizedAsync(relative, BannerW, BannerH, MagickColors.DarkSlateGray, cancellationToken);
         return relative;
     }
 

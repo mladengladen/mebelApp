@@ -42,6 +42,13 @@ public sealed class CategoriesController : AdminApiControllerBase
         return Ok(await _service.UpdateAsync(id, request, cancellationToken));
     }
 
+    /// <summary>Reorders sibling categories (drag and drop). Returns the full category list.</summary>
+    [HttpPut("reorder")]
+    public async Task<ActionResult<IReadOnlyList<AdminCategoryDto>>> Reorder(
+        [FromBody] ReorderCategoriesRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _service.ReorderAsync(request, cancellationToken));
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {

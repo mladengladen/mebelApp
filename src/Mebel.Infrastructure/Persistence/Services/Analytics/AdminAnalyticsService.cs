@@ -33,7 +33,6 @@ public sealed class AdminAnalyticsService : IAdminAnalyticsService
         var tz = StoreTimeZone.Resolve(_app.StoreTimeZone);
         var today = StoreTimeZone.TodayLocal(_clock, tz);
         var (fromUtc, toUtcExclusive) = AnalyticsDateRange.ToUtcBounds(today, today, tz);
-        var threshold = await GetLowStockThresholdAsync(cancellationToken);
 
         var todayOrders = await _db.Orders.AsNoTracking()
             .Where(o => o.Status != OrderStatus.Canceled
@@ -42,7 +41,7 @@ public sealed class AdminAnalyticsService : IAdminAnalyticsService
             .Select(o => o.Total)
             .ToListAsync(cancellationToken);
 
-        var lowStock = await LoadLowStockAsync(threshold, cancellationToken);
+        var lowStock = NoLowStock;
 
         return new DashboardSummaryDto(
             today,
@@ -60,7 +59,6 @@ public sealed class AdminAnalyticsService : IAdminAnalyticsService
         var today = StoreTimeZone.TodayLocal(_clock, tz);
         var (from, to) = AnalyticsDateRange.Resolve(query.FromDate, query.ToDate, today);
         var (fromUtc, toUtcExclusive) = AnalyticsDateRange.ToUtcBounds(from, to, tz);
-        var threshold = await GetLowStockThresholdAsync(cancellationToken);
 
         var orders = await _db.Orders.AsNoTracking()
             .Where(o => o.CreatedAt >= fromUtc && o.CreatedAt < toUtcExclusive)
@@ -127,7 +125,7 @@ public sealed class AdminAnalyticsService : IAdminAnalyticsService
                 && i.Order.CreatedAt < toUtcExclusive)
             .SumAsync(i => (int?)i.Quantity, cancellationToken) ?? 0;
 
-        var lowStock = await LoadLowStockAsync(threshold, cancellationToken);
+        var lowStock = NoLowStock;
 
         return new AnalysisSummaryDto(
             from,
@@ -141,48 +139,6 @@ public sealed class AdminAnalyticsService : IAdminAnalyticsService
             lowStock);
     }
 
-    private async Task<IReadOnlyList<LowStockItemDto>> LoadLowStockAsync(
-        int threshold,
-        CancellationToken cancellationToken)
-    {
-        var rows = await _db.ArticleVariants.AsNoTracking()
-            .Where(v => !v.IsDeleted
-                && v.IsActive
-                && !v.Article.IsDeleted
-                && v.Stock > 0
-                && v.Stock <= threshold)
-            .OrderBy(v => v.Stock)
-            .ThenBy(v => v.Article.Name)
-            .Select(v => new
-            {
-                v.Id,
-                v.ArticleId,
-                ArticleName = v.Article.Name,
-                ArticleNameEn = v.Article.NameEn,
-                v.Sku,
-                v.Stock,
-            })
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .Select(v => new LowStockItemDto(
-                v.Id,
-                v.ArticleId,
-                v.ArticleName,
-                v.ArticleNameEn,
-                v.Sku,
-                v.Stock,
-                StockStateCalculator.FromStock(v.Stock, threshold)))
-            .ToList();
-    }
-
-    private async Task<int> GetLowStockThresholdAsync(CancellationToken cancellationToken)
-    {
-        var raw = await _db.Settings.AsNoTracking()
-            .Where(s => s.Key == SettingKeys.LowStockThreshold)
-            .Select(s => s.Value)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return int.TryParse(raw, out var n) && n >= 0 ? n : 5;
-    }
+    /// <summary>Stock is not tracked any more; the DTO fields are kept (always empty) for client compatibility.</summary>
+    private static readonly IReadOnlyList<LowStockItemDto> NoLowStock = [];
 }

@@ -11,6 +11,7 @@ import { OrderStatusPill } from './OrderStatusPill'
 import { OrderProgress } from './OrderProgress'
 import { OrderTimeline } from './OrderTimeline'
 import { OrderInfoCard } from './OrderInfoCard'
+import { OrderItemOptions } from './OrderItemOptions'
 
 /** Order page body shared by My Orders (account or guest session) and the tracking link. */
 export function OrderDetailView({
@@ -85,6 +86,7 @@ export function OrderDetailView({
                 <li key={`${item.variantId}-${item.sku}`} className="flex items-start justify-between gap-6 py-5">
                   <div className="min-w-0">
                     <p className="font-display text-lg font-medium leading-snug">{item.articleName}</p>
+                    <OrderItemOptions item={item} className="mt-1 text-sm text-[var(--color-text-soft)]" />
                     <p className="mt-1 text-xs text-[var(--color-text-muted)] tabular-nums">
                       {item.quantity} × {money(item.finalUnitPrice)}
                       {item.sku ? <span className="ml-2 font-mono">{item.sku}</span> : null}

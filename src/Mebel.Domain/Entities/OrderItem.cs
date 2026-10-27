@@ -8,12 +8,14 @@ public class OrderItem
     public string ArticleName { get; set; } = string.Empty;
     public string? ArticleNameEn { get; set; }
     public string Sku { get; set; } = string.Empty;
-    public string? SizeMk { get; set; }
-    public string? SizeEn { get; set; }
+    /// <summary>Snapshot of the variant dimensions, e.g. "200 x 90 x 80 cm".</summary>
+    public string? Dimensions { get; set; }
     public string? ColorMk { get; set; }
     public string? ColorEn { get; set; }
-    public string? AngleMk { get; set; }
-    public string? AngleEn { get; set; }
+    public string? FabricMk { get; set; }
+    public string? FabricEn { get; set; }
+    public string? MaterialMk { get; set; }
+    public string? MaterialEn { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal FinalUnitPrice { get; set; }

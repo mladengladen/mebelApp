@@ -2,10 +2,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Price, type PriceDto } from '../../../components/price/Price'
 import { Badge } from '../../../components/ui/Badge'
-import { ARTICLE_CARD_SIZES, ARTICLE_IMAGE_WIDTHS } from '../../../constants/images'
+import { ARTICLE_CARD_SIZES, ARTICLE_IMAGE_ASPECT, ARTICLE_IMAGE_WIDTHS } from '../../../constants/images'
 import { articleSrcSet, type ArticleImages } from '../../../lib/articleSrcSet'
-
-type StockState = { state: string; stockLeft: number | null }
 
 type ArticleCardProps = {
   slug: string
@@ -13,19 +11,36 @@ type ArticleCardProps = {
   images: ArticleImages
   price: PriceDto
   showFrom: boolean
-  stockState: StockState
   hasPromotion: boolean
+  /** From the API when a color filter matched (or the default variant's color). */
+  preselectColorId?: number | null
+  imageFillColor?: string | null
   eager?: boolean
+  /** @deprecated stock is unused */
+  stockState?: { state: string; stockLeft: number | null }
 }
 
-export function ArticleCard({ slug, name, images, price, showFrom, stockState, hasPromotion, eager }: ArticleCardProps) {
+export function ArticleCard({
+  slug,
+  name,
+  images,
+  price,
+  showFrom,
+  hasPromotion,
+  preselectColorId,
+  imageFillColor,
+  eager,
+}: ArticleCardProps) {
   const { t } = useTranslation('catalog')
   const src = images.card ?? images.full ?? images.thumbnail
-  const outOfStock = stockState.state === 'OutOfStock'
+  const to = preselectColorId != null ? `/articles/${slug}?color=${preselectColorId}` : `/articles/${slug}`
 
   return (
-    <Link to={`/articles/${slug}`} className="group block animate-fade-up focus-visible:outline-offset-4">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-surface)]">
+    <Link to={to} className="group block animate-fade-up focus-visible:outline-offset-4">
+      <div
+        className="relative aspect-[3/2] overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-surface)]"
+        style={imageFillColor ? { backgroundColor: imageFillColor } : undefined}
+      >
         {src ? (
           <img
             src={src}
@@ -33,7 +48,7 @@ export function ArticleCard({ slug, name, images, price, showFrom, stockState, h
             sizes={ARTICLE_CARD_SIZES}
             alt={name}
             width={ARTICLE_IMAGE_WIDTHS.card}
-            height={Math.round(ARTICLE_IMAGE_WIDTHS.card * 1.25)}
+            height={Math.round(ARTICLE_IMAGE_WIDTHS.card / ARTICLE_IMAGE_ASPECT)}
             loading={eager ? 'eager' : 'lazy'}
             decoding="async"
             className="h-full w-full object-cover transition-transform duration-[var(--duration-reveal)] ease-[var(--ease-luxe)] group-hover:scale-[1.04]"
@@ -56,11 +71,6 @@ export function ArticleCard({ slug, name, images, price, showFrom, stockState, h
           </span>
         </h3>
         <Price price={price} showFrom={showFrom} className="text-sm" />
-        {stockState.state === 'LowStock' ? (
-          <p className="text-xs font-medium text-[var(--color-accent)]">{t('onlyNLeft', { count: stockState.stockLeft ?? 0 })}</p>
-        ) : outOfStock ? (
-          <p className="text-xs text-[var(--color-text-muted)]">{t('outOfStock')}</p>
-        ) : null}
       </div>
     </Link>
   )

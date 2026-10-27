@@ -15,7 +15,7 @@ export function useCatalogArticles({ page, sort, category, search, filters }: Qu
   const [totalPages, setTotalPages] = useState(0)
   const [totalCount, setTotalCount] = useState(0)
   const [loading, setLoading] = useState(true)
-  const { minPrice, maxPrice, inStock, colorIds, sizeIds, angleIds } = filters
+  const { minPrice, maxPrice, inStock, colorIds, minWidth, maxWidth, minHeight, maxHeight, minDepth, maxDepth } = filters
 
   useEffect(() => {
     let cancelled = false
@@ -31,8 +31,11 @@ export function useCatalogArticles({ page, sort, category, search, filters }: Qu
       if (maxPrice) qs.set('maxPrice', maxPrice)
       if (inStock) qs.set('inStock', 'true')
       colorIds.forEach((id) => qs.append('colorIds', String(id)))
-      sizeIds.forEach((id) => qs.append('sizeIds', String(id)))
-      angleIds.forEach((id) => qs.append('angleIds', String(id)))
+      // Dimension ranges are in cm; the API filters on the variants' width / height / depth.
+      const ranges = { minWidth, maxWidth, minHeight, maxHeight, minDepth, maxDepth }
+      Object.entries(ranges).forEach(([key, value]) => {
+        if (value) qs.set(key, value)
+      })
 
       const res = await apiFetch(`/api/articles?${qs}`, {
         headers: { 'Accept-Language': i18n.language.startsWith('mk') ? 'mk' : 'en' },
@@ -50,7 +53,7 @@ export function useCatalogArticles({ page, sort, category, search, filters }: Qu
     return () => {
       cancelled = true
     }
-  }, [page, sort, category, search, minPrice, maxPrice, inStock, colorIds, sizeIds, angleIds, i18n.language])
+  }, [page, sort, category, search, minPrice, maxPrice, inStock, colorIds, minWidth, maxWidth, minHeight, maxHeight, minDepth, maxDepth, i18n.language])
 
   return { items, totalPages, totalCount, loading }
 }

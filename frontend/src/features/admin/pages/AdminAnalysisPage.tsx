@@ -215,26 +215,6 @@ export function AdminAnalysisPage() {
             )}
           </section>
 
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold">{t('admin:lowStockItems')}</h2>
-            {data.lowStockItems.length === 0 ? (
-              <p className="text-sm text-[var(--color-text-muted)]">{t('admin:lowStockEmpty')}</p>
-            ) : (
-              <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
-                {data.lowStockItems.map((item) => (
-                  <li key={item.variantId} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm">
-                    <div>
-                      <p className="font-medium">{articleDisplayName(item, locale)}</p>
-                      <p className="text-[var(--color-text-muted)]">{item.sku}</p>
-                    </div>
-                    <p className="tabular-nums text-[var(--color-accent)]">
-                      {t('admin:stockLeft', { count: item.stock })}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </>
       )}
     </div>

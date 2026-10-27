@@ -28,7 +28,7 @@ public interface IOrderStatusService
 
     /// <summary>
     /// Admin status change (Processed / Completed / Canceled). Enforces payment rules,
-    /// restores stock on cancel, writes history, sends status email, saves.
+    /// writes history, sends status email, saves.
     /// </summary>
     Task ChangeStatusByAdminAsync(
         int orderId,

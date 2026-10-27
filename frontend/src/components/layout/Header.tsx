@@ -8,6 +8,7 @@ import { useScrolled } from '../../hooks/useScrolled'
 import { Wordmark } from './Wordmark'
 import { LanguageSwitch } from './LanguageSwitch'
 import { MobileMenu } from './MobileMenu'
+import { SiteSearch } from './SiteSearch'
 
 const navLink =
   'eyebrow inline-flex min-h-11 items-center opacity-80 transition-opacity duration-[var(--duration-normal)] hover:opacity-100 aria-[current=page]:opacity-100'
@@ -25,6 +26,7 @@ export function Header({
   const { t } = useTranslation(['common', 'admin'])
   const { user, logout, bootstrapping } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const scrolled = useScrolled(24)
   const isAdmin = user?.role === 'Admin'
   const transparent = overlay && !scrolled && !menuOpen
@@ -55,7 +57,8 @@ export function Header({
             <NavLink to="/articles" className={navLink}>
               {t('common:articles')}
             </NavLink>
-            {!bootstrapping && user ? (
+            {/* Admins manage orders under /admin/orders, so the customer "My orders" link is hidden for them. */}
+            {!bootstrapping && user && !isAdmin ? (
               <NavLink to="/orders" className={navLink}>
                 {t('common:myOrders')}
               </NavLink>
@@ -94,6 +97,16 @@ export function Header({
           </div>
           <button
             type="button"
+            onClick={() => setSearchOpen((o) => !o)}
+            aria-label={t('common:search')}
+            aria-expanded={searchOpen}
+            aria-controls="header-search"
+            className="relative inline-flex size-11 items-center justify-center"
+          >
+            <Icon name={searchOpen ? 'close' : 'search'} size={22} />
+          </button>
+          <button
+            type="button"
             onClick={onOpenCart}
             aria-label={cartCount > 0 ? t('common:cartWithCount', { count: cartCount }) : t('common:cart')}
             className="-mr-2 relative inline-flex size-11 items-center justify-center"
@@ -115,6 +128,20 @@ export function Header({
           </button>
         </div>
       </div>
+
+      {searchOpen ? (
+        <div
+          id="header-search"
+          className="absolute inset-x-0 top-full border-b border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text)] shadow-[var(--shadow-md)]"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setSearchOpen(false)
+          }}
+        >
+          <div className="container-page py-3">
+            <SiteSearch autoFocus onDone={() => setSearchOpen(false)} />
+          </div>
+        </div>
+      ) : null}
 
       <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>

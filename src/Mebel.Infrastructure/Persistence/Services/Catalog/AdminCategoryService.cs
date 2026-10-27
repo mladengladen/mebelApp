@@ -58,6 +58,7 @@ public sealed class AdminCategoryService : IAdminCategoryService
     public async Task<AdminCategoryDto> CreateAsync(UpsertAdminCategoryRequest request, CancellationToken cancellationToken = default)
     {
         await ValidateParentAsync(request.ParentId, excludeId: null, cancellationToken);
+        await EnsureUniqueNameAsync(request, excludeId: null, cancellationToken);
         var slug = await EnsureUniqueSlugAsync(request.Slug, request.Name, excludeId: null, cancellationToken);
         var entity = new Category
         {
@@ -65,7 +66,7 @@ public sealed class AdminCategoryService : IAdminCategoryService
             Name = request.Name.Trim(),
             NameEn = NormalizeOptional(request.NameEn),
             Slug = slug,
-            SortOrder = request.SortOrder,
+            SortOrder = request.SortOrder ?? await NextSortOrderAsync(request.ParentId, cancellationToken),
             IsActive = request.IsActive,
         };
         _db.Categories.Add(entity);
@@ -79,11 +80,21 @@ public sealed class AdminCategoryService : IAdminCategoryService
         var entity = await _db.Categories.AsTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
             ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Category was not found.", 404);
         await ValidateParentAsync(request.ParentId, id, cancellationToken);
+        await EnsureUniqueNameAsync(request, id, cancellationToken);
+        var parentChanged = entity.ParentId != request.ParentId;
         entity.ParentId = request.ParentId;
         entity.Name = request.Name.Trim();
         entity.NameEn = NormalizeOptional(request.NameEn);
         entity.Slug = await EnsureUniqueSlugAsync(request.Slug, request.Name, id, cancellationToken);
-        entity.SortOrder = request.SortOrder;
+        if (request.SortOrder is int sortOrder)
+        {
+            entity.SortOrder = sortOrder;
+        }
+        else if (parentChanged)
+        {
+            entity.SortOrder = await NextSortOrderAsync(request.ParentId, cancellationToken);
+        }
+
         entity.IsActive = request.IsActive;
         await _db.SaveChangesAsync(cancellationToken);
         CatalogCacheInvalidator.InvalidateShop(_cache);
@@ -107,6 +118,85 @@ public sealed class AdminCategoryService : IAdminCategoryService
         _db.Categories.Remove(entity);
         await _db.SaveChangesAsync(cancellationToken);
         CatalogCacheInvalidator.InvalidateShop(_cache);
+    }
+
+    public async Task<IReadOnlyList<AdminCategoryDto>> ReorderAsync(
+        ReorderCategoriesRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request.ParentId is int parentId
+            && !await _db.Categories.AsNoTracking().AnyAsync(c => c.Id == parentId, cancellationToken))
+        {
+            throw new BusinessException(CatalogErrorCodes.InvalidParentCategory, "Parent category was not found.", 400);
+        }
+
+        var ordered = request.OrderedIds.Distinct().ToList();
+        var siblings = await _db.Categories.AsTracking()
+            .Where(c => c.ParentId == request.ParentId)
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
+            .ToListAsync(cancellationToken);
+
+        var siblingIds = siblings.Select(s => s.Id).ToHashSet();
+        if (ordered.Any(id => !siblingIds.Contains(id)))
+        {
+            throw new BusinessException(
+                CatalogErrorCodes.InvalidReorder,
+                "All categories must be siblings under the given parent.",
+                400);
+        }
+
+        var byId = siblings.ToDictionary(s => s.Id);
+        var finalOrder = ordered.Select(id => byId[id])
+            .Concat(siblings.Where(s => !ordered.Contains(s.Id)))
+            .ToList();
+        for (var i = 0; i < finalOrder.Count; i++)
+        {
+            finalOrder[i].SortOrder = i;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        CatalogCacheInvalidator.InvalidateShop(_cache);
+        return await ListAsync(cancellationToken);
+    }
+
+    private async Task<int> NextSortOrderAsync(int? parentId, CancellationToken cancellationToken)
+    {
+        var max = await _db.Categories.AsNoTracking()
+            .Where(c => c.ParentId == parentId)
+            .MaxAsync(c => (int?)c.SortOrder, cancellationToken);
+        return (max ?? -1) + 1;
+    }
+
+    /// <summary>Names must be unique among siblings (same parent); MK and EN are both checked.</summary>
+    private async Task EnsureUniqueNameAsync(
+        UpsertAdminCategoryRequest request,
+        int? excludeId,
+        CancellationToken cancellationToken)
+    {
+        var name = request.Name.Trim();
+        var parentId = request.ParentId;
+        if (await _db.Categories.AsNoTracking().AnyAsync(
+                c => c.ParentId == parentId && c.Name == name && (!excludeId.HasValue || c.Id != excludeId.Value),
+                cancellationToken))
+        {
+            throw new BusinessException(
+                CatalogErrorCodes.NameAlreadyExists,
+                "A category with this name already exists here.",
+                400,
+                new { field = "name" });
+        }
+
+        var nameEn = NormalizeOptional(request.NameEn);
+        if (nameEn is not null && await _db.Categories.AsNoTracking().AnyAsync(
+                c => c.ParentId == parentId && c.NameEn == nameEn && (!excludeId.HasValue || c.Id != excludeId.Value),
+                cancellationToken))
+        {
+            throw new BusinessException(
+                CatalogErrorCodes.NameAlreadyExists,
+                "A category with this English name already exists here.",
+                400,
+                new { field = "nameEn" });
+        }
     }
 
     private async Task ValidateParentAsync(int? parentId, int? excludeId, CancellationToken cancellationToken)

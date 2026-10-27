@@ -25,7 +25,7 @@ export function CatalogPage() {
   const query = useCatalogQuery()
   const { page, sort, category, search, filters, updateParams, categoryHref, applyFilters, clearFilters } = query
   const { items, totalPages, totalCount, loading } = useCatalogArticles(query)
-  const { categories, options } = useCatalogOptions()
+  const { categories, options } = useCatalogOptions(category)
   const chips = useActiveFilterChips(filters, search, options, updateParams)
   const [filtersOpen, setFiltersOpen] = useState(false)
 
@@ -37,7 +37,7 @@ export function CatalogPage() {
     ...(current ? [{ label: current.name }] : []),
   ]
   // Remount the filter forms when the URL filters change so their drafts start from the URL again.
-  const filtersKey = JSON.stringify(filters)
+  const filtersKey = JSON.stringify([filters, options])
   const filterCount = chips.filter((c) => c.key !== 'search').length
 
   function onApply(next: CatalogFilters) {

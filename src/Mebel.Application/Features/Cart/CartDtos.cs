@@ -29,8 +29,15 @@ public sealed record CartLineResponse(
     string ArticleName,
     string ArticleSlug,
     string? ImageUrl,
+    /// <summary>Variant option names (English when present, otherwise Macedonian).</summary>
+    string? FabricMaterialName,
+    string? FabricName,
+    string? ColorName,
+    /// <summary>Effective dimensions text, e.g. "200 x 90 x 80 cm".</summary>
+    string? Dimensions,
     PriceDto UnitPrice,
     decimal LineTotal,
+    /// <summary>Always InStock for orderable variants (stock is not tracked).</summary>
     string StockState,
     int? StockLeft);
 

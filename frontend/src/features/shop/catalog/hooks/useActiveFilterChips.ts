@@ -2,7 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { formatMKD } from '../../../../lib/formatMKD'
 import type { FilterOptionsDto } from '../../types/catalog'
 import type { ActiveFilterChip } from '../components/ActiveFilters'
-import type { CatalogFilters } from './useCatalogQuery'
+import { DIMENSIONS, type CatalogFilters } from './useCatalogQuery'
+
+const cap = (d: (typeof DIMENSIONS)[number]) => (d.charAt(0).toUpperCase() + d.slice(1)) as Capitalize<typeof d>
 
 /** One removable chip per filter currently in the URL. Removing a chip updates the URL directly. */
 export function useActiveFilterChips(
@@ -23,21 +25,22 @@ export function useActiveFilterChips(
   if (filters.maxPrice) {
     chips.push({ key: 'max', label: t('priceTo', { amount: amount(filters.maxPrice) }), onRemove: () => updateParams({ maxPrice: null }) })
   }
-  if (filters.inStock) chips.push({ key: 'stock', label: t('inStockOnly'), onRemove: () => updateParams({ inStock: null }) })
 
-  const groups = [
-    { param: 'colors', ids: filters.colorIds, list: options.colors },
-    { param: 'sizes', ids: filters.sizeIds, list: options.sizes },
-    { param: 'angles', ids: filters.angleIds, list: options.angles },
-  ] as const
+  for (const d of DIMENSIONS) {
+    const min = filters[`min${cap(d)}`]
+    const max = filters[`max${cap(d)}`]
+    if (!min && !max) continue
+    const label = t(`dimensionRange.${d}`, {
+      range: min && max ? `${min}–${max}` : min ? `≥ ${min}` : `≤ ${max}`,
+    })
+    chips.push({ key: `dim-${d}`, label, onRemove: () => updateParams({ [`min${cap(d)}`]: null, [`max${cap(d)}`]: null }) })
+  }
 
-  for (const g of groups) {
-    for (const id of g.ids) {
-      const name = g.list.find((o) => o.id === id)?.name
-      if (!name) continue
-      const rest = g.ids.filter((x) => x !== id)
-      chips.push({ key: `${g.param}-${id}`, label: name, onRemove: () => updateParams({ [g.param]: rest.length ? rest.join(',') : null }) })
-    }
+  for (const id of filters.colorIds) {
+    const name = options.colors.find((o) => o.id === id)?.name
+    if (!name) continue
+    const rest = filters.colorIds.filter((x) => x !== id)
+    chips.push({ key: `colors-${id}`, label: name, onRemove: () => updateParams({ colors: rest.length ? rest.join(',') : null }) })
   }
 
   return chips

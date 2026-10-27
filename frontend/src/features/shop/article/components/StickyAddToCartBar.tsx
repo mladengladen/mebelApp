@@ -12,15 +12,15 @@ export function StickyAddToCartBar({
   price,
   canAdd,
   added,
-  outOfStock,
+  needsCombination,
   onAdd,
 }: {
   visible: boolean
+  needsCombination?: boolean
   name: string
   price: PriceDto
   canAdd: boolean
   added: boolean
-  outOfStock: boolean
   onAdd: () => void
 }) {
   return (
@@ -37,7 +37,7 @@ export function StickyAddToCartBar({
           <p className="truncate font-display text-lg leading-tight">{name}</p>
           <Price price={price} className="text-sm" />
         </div>
-        <AddToCartButton canAdd={canAdd} added={added} outOfStock={outOfStock} onAdd={onAdd} className="shrink-0" />
+        <AddToCartButton canAdd={canAdd} added={added} needsCombination={needsCombination} onAdd={onAdd} className="shrink-0" />
       </div>
     </div>
   )

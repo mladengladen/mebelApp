@@ -13,12 +13,13 @@ public sealed class OrderItemConfiguration : IEntityTypeConfiguration<OrderItem>
         builder.Property(x => x.ArticleName).HasMaxLength(300).IsRequired();
         builder.Property(x => x.ArticleNameEn).HasMaxLength(300);
         builder.Property(x => x.Sku).HasMaxLength(64).IsRequired();
-        builder.Property(x => x.SizeMk).HasMaxLength(100);
-        builder.Property(x => x.SizeEn).HasMaxLength(100);
+        builder.Property(x => x.Dimensions).HasMaxLength(100);
         builder.Property(x => x.ColorMk).HasMaxLength(100);
         builder.Property(x => x.ColorEn).HasMaxLength(100);
-        builder.Property(x => x.AngleMk).HasMaxLength(100);
-        builder.Property(x => x.AngleEn).HasMaxLength(100);
+        builder.Property(x => x.FabricMk).HasMaxLength(100);
+        builder.Property(x => x.FabricEn).HasMaxLength(100);
+        builder.Property(x => x.MaterialMk).HasMaxLength(100);
+        builder.Property(x => x.MaterialEn).HasMaxLength(100);
         builder.Property(x => x.UnitPrice).HasPrecision(18, 2);
         builder.Property(x => x.DiscountAmount).HasPrecision(18, 2).HasDefaultValue(0m);
         builder.Property(x => x.FinalUnitPrice).HasPrecision(18, 2);

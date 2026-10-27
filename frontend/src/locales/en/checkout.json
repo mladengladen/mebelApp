@@ -66,7 +66,9 @@
     "MinimumOrderNotReached": "Minimum order amount not reached",
     "CartEmpty": "Cart is empty",
     "OrderQuantityLimitExceeded": "Quantity limit exceeded",
-    "generic": "Updated — please review your cart"
+    "generic": "Updated — please review your cart",
+    "InvalidFabric": "The chosen fabric is no longer available",
+    "QuantityInvalid": "Invalid quantity"
   },
   "errors": {
     "generic": "Could not place the order. Try again.",
@@ -79,6 +81,8 @@
     "SettlementNotFound": "Choose a valid settlement.",
     "AddressRequired": "Settlement is required for delivery.",
     "Unauthorized": "Your session expired. Please sign in again.",
-    "StorePickupDisabled": "Store pickup is not available. Choose delivery."
-  }
+    "StorePickupDisabled": "Store pickup is not available. Choose delivery.",
+    "InvalidFabric": "Choose a valid fabric for each item in your cart."
+  },
+  "fabricLine": "Fabric: {{name}}"
 }

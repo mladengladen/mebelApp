@@ -29,7 +29,11 @@ internal static class OrderMapping
         i.Sku,
         i.Quantity,
         i.FinalUnitPrice,
-        i.LineTotal);
+        i.LineTotal,
+        i.Dimensions,
+        string.IsNullOrWhiteSpace(i.ColorEn) ? i.ColorMk : i.ColorEn,
+        string.IsNullOrWhiteSpace(i.FabricEn) ? i.FabricMk : i.FabricEn,
+        string.IsNullOrWhiteSpace(i.MaterialEn) ? i.MaterialMk : i.MaterialEn);
 
     public static OrderListItemDto ToListItem(Order order, int cancelWindowMinutes, DateTime utcNow)
     {

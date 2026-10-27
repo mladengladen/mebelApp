@@ -32,7 +32,7 @@ export function Footer() {
                 {t('articles')}
               </Link>
             </li>
-            {user ? (
+            {user && user.role !== 'Admin' ? (
               <li>
                 <Link to="/orders" className={link}>
                   {t('myOrders')}

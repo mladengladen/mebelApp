@@ -11,6 +11,12 @@ public sealed record StockStateDto(string State, int? StockLeft);
 
 public static class StockStateCalculator
 {
+    /// <summary>
+    /// Stock is no longer tracked: every active variant is orderable, so the state is always InStock
+    /// (StockLeft null). Kept in API responses so clients that read stockState keep working.
+    /// </summary>
+    public static StockStateDto Available { get; } = new(StockStates.InStock, null);
+
     public static StockStateDto FromStock(int stock, int lowStockThreshold)
     {
         if (stock <= 0)

@@ -261,3 +261,142 @@ screen needs it, and why. Do not implement it on the frontend side.
 2. (Optional, only if wanted) Category images. Categories have no image field, so the home page
    shows a typographic category list. Image tiles per category would need an image on `Categories`
    and in the category DTO.
+
+### Catalog / images / variants / shop (scope 2026-10-25)
+
+Most of the new product work needs API + schema changes. Frontend can build UI against mocks first,
+but nothing below can ship against the current contract.
+
+3. **Article image gallery (many images).** Today `Article.ImgPath` is a single path; admin upload
+   only works after save (`POST /api/admin/Articles/{id}/image`). Need: gallery of images per
+   article; upload/attach on create (before or with first save); admin list/detail returns all
+   images with thumbnail/card/full URLs; shop details returns the full gallery for the under-image
+   slider. Fixed export size / ratio **3:2**; server validates ratio on upload.
+
+4. **Per-variant image + default variant.** Variants have no image and no `IsDefault`. Need:
+   `IsDefault` (exactly one per article); optional image per variant (upload or pick from article
+   gallery); article default image/color derived from the default variant; card/list DTOs can
+   resolve a color-matched (or default) image when filtering/searching by color; details main
+   image follows the selected variant.
+
+5. **Promotion banner ratio 3:1.** Current `ImageOptions` banner is 1600×900 (16:9). Need fixed
+   **3:1** export size and server ratio validation. One image per promotion (already true).
+
+6. **Remove Angles entirely.** Drop `Angles` entity/table, admin controller/API, seeder data,
+   `ArticleVariant.AngleId`, uniqueness index that includes angle, filter options, details
+   `availableAngles`, order-item angle snapshots, translations. Corner products become a normal
+   subcategory if the admin creates one. Variant uniqueness = without angle.
+
+7. **Remove Sizes entity; use W×H×D on the variant.** Drop `Sizes` table/admin API/seeder. Replace
+   `SizeId` with three numeric fields (width, height, depth in cm). Shop filters become width /
+   height / depth ranges (not size IDs). Details show dimensions instead of size chips. Order-item
+   size name fields need a replacement (e.g. formatted dimensions string).
+
+8. **Category reorder by drag-and-drop.** Remove reliance on a manual `sortOrder` input. Need an
+   endpoint (or upsert payload) to set order among siblings after drag on the list and on create
+   (among siblings). List already returns `childCount` / `sortOrder`.
+
+9. **Fabrics (Штоф).** New article-level multi-select of colors (fabric options). Shop details:
+   own section; customer must pick one when fabrics exist. Persist fabric color id on cart line
+   and order item (no price effect). Cart today stores only `variantId` + `quantity` — contract
+   must widen (and checkout / order item DTOs).
+
+10. **SKU auto-generation + optional custom SKU.** Server generates SKU per variant; optional
+    custom SKU field linked to it. Admin form stops requiring a hand-typed SKU as the only path.
+
+11. **Category-scoped filter options.** `FilterOptions` (or list query) must return only values
+    that exist on articles in the current category: colors, price min/max, dimension ranges,
+    in-stock. Frontend hides any filter with fewer than two values.
+
+12. **Search suggestions (articles + categories).** Header search needs a suggest endpoint (or
+    query) returning articles and categories in MK/EN. Admin articles list already has search;
+    categories list needs search support if not covered by existing list.
+
+13. **Duplicate checks.** Server already has some `NameAlreadyExists` / SKU checks. Need
+    consistent create/edit duplicate checks (and ideally a lightweight check endpoint or clear
+    error codes) for categories, articles, promotions, colors, and other create-form entities so
+    the UI can show inline errors.
+
+14. **Image crop/fill validation.** Admin editor exports exact fixed pixels (articles 3:2,
+    promotions 3:1) with optional fill color for letterboxing. Server must accept the fill and
+    validate dimensions/ratio (reject wrong ratio).
+
+15. **Split structure Material vs FabricMaterial.** `Material` = furniture structure (wood, metal)
+    — article-level only via `materialIds` / `ArticleMaterial`; never on the variant combo.
+    New `FabricMaterial` entity (material of the fabric: cotton, linen, …) with admin CRUD at
+    `/api/admin/FabricMaterials`, article-level `fabricMaterialIds`, and variant axis
+    `fabricMaterialId` (with `fabricId` + `colorId`). Unique combo =
+    `(ArticleId, FabricMaterialId, FabricId, ColorId)`. Shop details:
+    `availableFabricMaterials` + variant `fabricMaterialId`/`fabricMaterialName`. Cart/order
+    Cart/priced lines use `fabricMaterialName` (not `materialName`). Order-item snapshots may
+    still expose a localized `material` string filled from the fabric material.
+    Remove any variant `MaterialId` if it was wired to structure materials.
+
+#### Exact contract the frontend now codes against (2026-10-25)
+
+The UI and `npm run dev:mock` already use these shapes (see `types/catalog.ts`, `adminCatalogApi.ts`,
+`cartApi.ts`, and `lib/api/mock*.ts`). Anything the server does differently needs a one-line
+adjustment on the frontend, so please tell us.
+
+- `GET /api/filter-options?category={slug}` → `{ colors: [{id,name,hexCode}], width|height|depth|price: {min,max} }`
+  scoped to the category (a main category includes its subcategories). Removed: `sizes`, `angles`.
+- `GET /api/articles` query: `minWidth|maxWidth|minHeight|maxHeight|minDepth|maxDepth` (cm), `colorIds`,
+  `minPrice`, `maxPrice`, `inStock`. Removed: `sizeIds`, `angleIds`. Card DTO gets
+  `colorImages: [{colorId, images:{thumbnail,card,full}}]` (optional, used with `?color=`).
+- `GET /api/articles/{slug}`: variants carry `width,height,depth` (cm, nullable), `isDefault`,
+  optional `images`; the article has `gallery: images[]` (3:2) and `fabrics: [{id,name,hexCode}]`.
+  Removed: `availableSizes`, `availableAngles`, variant `sizeId`/`angleId`.
+- Cart lines: `{variantId, quantity}` on price / validate / place order (no `fabricColorId` — fabric is part of
+  the variant combination). Priced lines return `fabricMaterialName`, `fabricName`, `colorName`, `dimensions`.
+  Order items snapshot material / fabric / color / dimensions for history (`material` = fabric material).
+- Admin articles: `POST/PUT` body has article-level `width|height|depth|price`, `materialIds` (structure),
+  `fabricMaterialIds` (material of the fabric), `fabricIds`, `colorIds`, `specifications: {key,value}[]`, and
+  variants with `name?`, `fabricMaterialId?`, `fabricId?`, `colorId?`, `customPrice?`, `customWidth|Height|Depth?`,
+  `customSku?`, `isDefault`, `imageId`. Structure `Material` is article-only (not on variants). No stock.
+  Response returns `images: [{id,thumbUrl,cardUrl,fullUrl,sortOrder}]` and variants (including generated `sku`
+  and effective price/dims). Admin CRUD: `/api/admin/Materials`, `/api/admin/FabricMaterials`, `/api/admin/Fabrics`.
+  Fabrics admin page can also quick-create fabric materials and colors.
+- Admin categories: `POST/PUT` body has no `sortOrder` (a new category goes last among its siblings);
+  `PUT /api/admin/Categories/reorder` with `{ parentId: number|null, orderedIds: number[] }`.
+- Optional `GET /api/admin/{Articles|Categories|Colors|Promotions}/exists?field=name|slug|sku&value=&excludeId=&parentId=`
+  → `{ exists: boolean }`. If missing, the frontend relies on `NameAlreadyExists` / `SlugAlreadyExists` /
+  `SkuAlreadyExists` from save.
+- Search suggestions use the existing `GET /api/articles?search=` and `GET /api/categories`; no new endpoint.
+- Promotion banner uploads are 1800×600 and article images 1200×800 (the editor exports exact pixels).
+
+## Scope readiness (frontend vs current code, 2026-10-25)
+
+Read against the live frontend + current API shapes. Status: **blocked on backend for most of it**;
+admin/shop UI can be redesigned in parallel with mocks.
+
+| Area | Current | Needed |
+|------|---------|--------|
+| Article images | 1 image, upload after save, no crop editor | Gallery on create, 3:2 frame + zoom/drag/fill editor, variant image + gallery pick |
+| Default variant | None | Default checkbox → article default image/color |
+| Shop card by color | Always default article image; link is `/articles/:slug` | Color-matched image; link preselects color (query) |
+| Details gallery | Single `ArticleImage` 4:5 | Main follows variant; slider of all article images + arrows |
+| Home banners | After New Arrivals | Directly under hero |
+| Aspect ratios | Cards/details 4:5; banner 16:9 | Articles 3:2; promotions 3:1 |
+| Categories admin | Inline create/edit on one page + sortOrder input | List like articles + Create page; DnD order; subcats in dropdown; Subcategories count column |
+| Article category | Flat `<select>` | Category + searchable Subcategory when children exist |
+| Angles | Full stack (admin, variant, filter, details) | Remove completely (frontend + needs backend #6) |
+| Sizes | Option table + chips/filter | W/H/D cm inputs on variant; range filters (backend #7) |
+| My Orders in admin | Shop header still shows My Orders for any signed-in user incl. Admin; admin nav has Orders (management) | Clarify: hide shop “My Orders” for Admin role? (frontend-only if so) |
+| Color form | Hex text field | Color picker fills hex |
+| Variant color | Raw `<select>` | Searchable dropdown (MK+EN) |
+| Fabrics | None | Multi-select colors + details section + cart/order (backend #9) |
+| Specs | `attributes` on API/details; **no admin UI** to edit rows | Specs section (label/value rows) on create/edit; already shown on details |
+| SKU | Required manual | Auto + optional custom (backend #10) |
+| Bilingual inputs | Separate MK / EN fields | One field + MK/EN language toggle above |
+| Searchable dropdowns | Mostly native selects | Searchable; search in MK and EN |
+| Duplicate UX | Some server errors only | Inline + server for create entities |
+| Catalog filters | Global colors/sizes/angles | Category-scoped; hide if &lt;2 values; W/H/D ranges |
+| Header search | Home intro search only → catalog `?search=` | Suggestions for articles + categories |
+
+**Frontend-only slices** (can start without waiting): remove angles/sizes admin routes & nav &
+filters/pickers (against mock); move banners under hero; categories list/create UX shell; bilingual
+field + searchable select components; image crop editor UI (export blob); hide My Orders for Admin
+if that is the intent; wire specs rows to existing `attributes`; aspect-ratio CSS to 3:2 / 3:1.
+
+**Do not change without collaborator:** anything under `src/`, cart persist shape rules beyond
+what the API accepts, generated OpenAPI types, image upload endpoints.

@@ -99,8 +99,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPricingService, PricingService>();
         services.AddScoped<ICatalogService, CatalogService>();
         services.AddScoped<IAdminColorService, AdminColorService>();
-        services.AddScoped<IAdminSizeService, AdminSizeService>();
-        services.AddScoped<IAdminAngleService, AdminAngleService>();
+        services.AddScoped<IAdminMaterialService, AdminMaterialService>();
+        services.AddScoped<IAdminFabricMaterialService, AdminFabricMaterialService>();
+        services.AddScoped<IAdminFabricService, AdminFabricService>();
         services.AddScoped<IAdminCategoryService, AdminCategoryService>();
         services.AddScoped<IAdminArticleService, AdminArticleService>();
         services.AddScoped<IPromotionConflictService, PromotionConflictService>();

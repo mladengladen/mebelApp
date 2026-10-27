@@ -5,6 +5,7 @@ using Mebel.Application.Common.Helpers;
 using Mebel.Application.Common.Interfaces;
 using Mebel.Application.Common.Options;
 using Mebel.Application.Features.Cart;
+using Mebel.Application.Features.Catalog;
 using Mebel.Application.Features.GuestSessions;
 using Mebel.Application.Features.Orders;
 using Mebel.Application.Features.Pricing;
@@ -293,27 +294,8 @@ public sealed class OrderPlacementService : IOrderPlacementService
             return (null, validation);
         }
 
+        // Stock is not tracked: availability is just "variant and article are active" (checked by validation).
         var lines = validation.Cart.Lines;
-        foreach (var line in lines)
-        {
-            var affected = await _db.ArticleVariants
-                .Where(v => v.Id == line.VariantId
-                            && v.Stock >= line.Quantity
-                            && v.IsActive
-                            && !v.IsDeleted)
-                .ExecuteUpdateAsync(
-                    s => s.SetProperty(v => v.Stock, v => v.Stock - line.Quantity),
-                    cancellationToken);
-            if (affected == 0)
-            {
-                await tx.RollbackAsync(cancellationToken);
-                return (null, new CartValidateResponse(
-                    false,
-                    [new RemovedCartItemDto(line.VariantId, line.ArticleName, CartErrorCodes.OutOfStock)],
-                    null,
-                    CartErrorCodes.OutOfStock));
-            }
-        }
 
         var priced = await _pricing.PriceOrderAsync(
             lines.Select(l => (l.VariantId, l.Quantity)),
@@ -323,7 +305,6 @@ public sealed class OrderPlacementService : IOrderPlacementService
 
         var orderNumber = await NextOrderNumberAsync(now, cancellationToken);
         var variantMeta = await LoadVariantSnapshotsAsync(lines.Select(l => l.VariantId).ToList(), cancellationToken);
-
         var order = new Order
         {
             OrderNumber = orderNumber,
@@ -371,12 +352,13 @@ public sealed class OrderPlacementService : IOrderPlacementService
                 ArticleName = meta.NameMk,
                 ArticleNameEn = meta.NameEn,
                 Sku = meta.Sku,
-                SizeMk = meta.SizeMk,
-                SizeEn = meta.SizeEn,
+                Dimensions = meta.Dimensions,
                 ColorMk = meta.ColorMk,
                 ColorEn = meta.ColorEn,
-                AngleMk = meta.AngleMk,
-                AngleEn = meta.AngleEn,
+                FabricMk = meta.FabricMk,
+                FabricEn = meta.FabricEn,
+                MaterialMk = meta.MaterialMk,
+                MaterialEn = meta.MaterialEn,
                 UnitPrice = line.UnitPrice.OriginalPrice,
                 DiscountAmount = line.UnitPrice.DiscountAmount,
                 FinalUnitPrice = line.UnitPrice.FinalPrice,
@@ -464,19 +446,29 @@ public sealed class OrderPlacementService : IOrderPlacementService
     {
         var rows = await _db.ArticleVariants.AsNoTracking()
             .Where(v => variantIds.Contains(v.Id))
-            .Select(v => new VariantSnap(
+            .Select(v => new VariantRow(
                 v.Id,
                 v.Sku,
                 v.Article.Name,
                 v.Article.NameEn,
-                v.Size != null ? v.Size.NameMk : null,
-                v.Size != null ? v.Size.NameEn : null,
+                v.CustomWidth ?? v.Article.Width,
+                v.CustomHeight ?? v.Article.Height,
+                v.CustomDepth ?? v.Article.Depth,
                 v.Color != null ? v.Color.NameMk : null,
                 v.Color != null ? v.Color.NameEn : null,
-                v.Angle != null ? v.Angle.NameMk : null,
-                v.Angle != null ? v.Angle.NameEn : null))
+                v.Fabric != null ? v.Fabric.NameMk : null,
+                v.Fabric != null ? v.Fabric.NameEn : null,
+                v.FabricMaterial != null ? v.FabricMaterial.NameMk : null,
+                v.FabricMaterial != null ? v.FabricMaterial.NameEn : null))
             .ToListAsync(cancellationToken);
-        return rows.ToDictionary(r => r.Id);
+        return rows.ToDictionary(
+            r => r.Id,
+            r => new VariantSnap(
+                r.Id, r.Sku, r.NameMk, r.NameEn,
+                DimensionFormatter.Format(r.Width, r.Height, r.Depth),
+                r.ColorMk, r.ColorEn,
+                r.FabricMk, r.FabricEn,
+                r.MaterialMk, r.MaterialEn));
     }
 
     private async Task<string> ResolveContactEmailAsync(int? userId, string? guestEmail, CancellationToken cancellationToken)
@@ -518,17 +510,37 @@ public sealed class OrderPlacementService : IOrderPlacementService
             i.Sku,
             i.Quantity,
             i.FinalUnitPrice,
-            i.LineTotal)).ToList());
+            i.LineTotal,
+            i.Dimensions,
+            string.IsNullOrWhiteSpace(i.ColorEn) ? i.ColorMk : i.ColorEn,
+            string.IsNullOrWhiteSpace(i.FabricEn) ? i.FabricMk : i.FabricEn,
+            string.IsNullOrWhiteSpace(i.MaterialEn) ? i.MaterialMk : i.MaterialEn)).ToList());
 
     private sealed record VariantSnap(
         int Id,
         string Sku,
         string NameMk,
         string? NameEn,
-        string? SizeMk,
-        string? SizeEn,
+        string? Dimensions,
         string? ColorMk,
         string? ColorEn,
-        string? AngleMk,
-        string? AngleEn);
+        string? FabricMk,
+        string? FabricEn,
+        string? MaterialMk,
+        string? MaterialEn);
+
+    private sealed record VariantRow(
+        int Id,
+        string Sku,
+        string NameMk,
+        string? NameEn,
+        decimal? Width,
+        decimal? Height,
+        decimal? Depth,
+        string? ColorMk,
+        string? ColorEn,
+        string? FabricMk,
+        string? FabricEn,
+        string? MaterialMk,
+        string? MaterialEn);
 }

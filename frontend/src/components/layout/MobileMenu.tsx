@@ -50,7 +50,7 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
             {t('common:articles')}
             <Icon name="arrowRight" size={22} />
           </Link>
-          {!bootstrapping && user ? (
+          {!bootstrapping && user && !isAdmin ? (
             <Link to="/orders" className={bigLink} onClick={onClose}>
               {t('common:myOrders')}
               <Icon name="arrowRight" size={22} />

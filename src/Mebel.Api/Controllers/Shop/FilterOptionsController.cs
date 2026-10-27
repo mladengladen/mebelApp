@@ -14,9 +14,11 @@ public sealed class FilterOptionsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(FilterOptionsDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<FilterOptionsDto>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<FilterOptionsDto>> Get(
+        [FromQuery] string? categorySlug,
+        CancellationToken cancellationToken)
     {
         var lang = Request.Headers.AcceptLanguage.ToString();
-        return Ok(await _catalog.GetFilterOptionsAsync(lang, cancellationToken));
+        return Ok(await _catalog.GetFilterOptionsAsync(categorySlug, lang, cancellationToken));
     }
 }

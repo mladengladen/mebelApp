@@ -29,7 +29,7 @@ public sealed class AdminColorService : IAdminColorService
 
     public async Task<AdminOptionDto> CreateAsync(UpsertAdminOptionRequest request, CancellationToken cancellationToken = default)
     {
-        await EnsureUniqueNameAsync(request.NameMk, excludeId: null, cancellationToken);
+        await EnsureUniqueNameAsync(request, excludeId: null, cancellationToken);
         var entity = new Color
         {
             NameMk = request.NameMk.Trim(),
@@ -48,7 +48,7 @@ public sealed class AdminColorService : IAdminColorService
     {
         var entity = await _db.Colors.AsTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
             ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Color was not found.", 404);
-        await EnsureUniqueNameAsync(request.NameMk, id, cancellationToken);
+        await EnsureUniqueNameAsync(request, id, cancellationToken);
         entity.NameMk = request.NameMk.Trim();
         entity.NameEn = NormalizeOptional(request.NameEn);
         entity.HexCode = NormalizeHex(request.HexCode);
@@ -64,12 +64,13 @@ public sealed class AdminColorService : IAdminColorService
     {
         var entity = await _db.Colors.AsTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken)
             ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Color was not found.", 404);
-        var inUse = await _db.ArticleVariants.AsNoTracking().AnyAsync(v => v.ColorId == id, cancellationToken);
+        var inUse = await _db.ArticleVariants.AsNoTracking().AnyAsync(v => v.ColorId == id, cancellationToken)
+            || await _db.ArticleColors.AsNoTracking().AnyAsync(c => c.ColorId == id, cancellationToken);
         if (inUse)
         {
             throw new BusinessException(
                 CatalogErrorCodes.OptionInUse,
-                "This color is used by a variant. Deactivate it instead.",
+                "This color is used by an article or variant. Deactivate it instead.",
                 400);
         }
 
@@ -78,14 +79,29 @@ public sealed class AdminColorService : IAdminColorService
         CatalogCacheInvalidator.InvalidateShop(_cache);
     }
 
-    private async Task EnsureUniqueNameAsync(string nameMk, int? excludeId, CancellationToken cancellationToken)
+    private async Task EnsureUniqueNameAsync(UpsertAdminOptionRequest request, int? excludeId, CancellationToken cancellationToken)
     {
-        var name = nameMk.Trim();
-        var exists = await _db.Colors.AsNoTracking()
-            .AnyAsync(c => c.NameMk == name && (!excludeId.HasValue || c.Id != excludeId.Value), cancellationToken);
-        if (exists)
+        var name = request.NameMk.Trim();
+        if (await _db.Colors.AsNoTracking()
+                .AnyAsync(c => c.NameMk == name && (!excludeId.HasValue || c.Id != excludeId.Value), cancellationToken))
         {
-            throw new BusinessException(CatalogErrorCodes.NameAlreadyExists, "A color with this Macedonian name already exists.", 400);
+            throw new BusinessException(
+                CatalogErrorCodes.NameAlreadyExists,
+                "A color with this Macedonian name already exists.",
+                400,
+                new { field = "nameMk" });
+        }
+
+        var nameEn = NormalizeOptional(request.NameEn);
+        if (nameEn is not null
+            && await _db.Colors.AsNoTracking()
+                .AnyAsync(c => c.NameEn == nameEn && (!excludeId.HasValue || c.Id != excludeId.Value), cancellationToken))
+        {
+            throw new BusinessException(
+                CatalogErrorCodes.NameAlreadyExists,
+                "A color with this English name already exists.",
+                400,
+                new { field = "nameEn" });
         }
     }
 
@@ -96,7 +112,11 @@ public sealed class AdminColorService : IAdminColorService
             .Select(v => v.ColorId!.Value)
             .Distinct()
             .ToListAsync(cancellationToken);
-        return ids.ToHashSet();
+        var articleIds = await _db.ArticleColors.AsNoTracking()
+            .Select(c => c.ColorId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return ids.Concat(articleIds).ToHashSet();
     }
 
     private static AdminOptionDto Map(Color c, bool inUse)

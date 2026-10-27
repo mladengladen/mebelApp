@@ -12,6 +12,10 @@ export type MockVariant = {
   price: PriceDto
   stockState: string
   stockLeft: number | null
+  fabricMaterialName?: string | null
+  fabricName?: string | null
+  colorName?: string | null
+  dimensions?: string | null
 }
 
 type Line = { variantId: number; quantity: number }
@@ -30,6 +34,10 @@ function price(lines: Line[], deliveryMethod: number, find: (id: number) => Mock
       articleName: v.articleName,
       articleSlug: v.articleSlug,
       imageUrl: v.imageUrl,
+      fabricMaterialName: v.fabricMaterialName ?? null,
+      fabricName: v.fabricName ?? null,
+      colorName: v.colorName ?? null,
+      dimensions: v.dimensions ?? null,
       unitPrice: v.price,
       lineTotal: v.price.finalPrice * line.quantity,
       stockState: v.stockState,
@@ -94,6 +102,11 @@ function placeOrder(payload: Record<string, unknown>, cart: ReturnType<typeof pr
       quantity: l.quantity,
       finalUnitPrice: l.unitPrice.finalPrice,
       lineTotal: l.lineTotal,
+      fabricName: l.fabricName,
+      material: l.fabricMaterialName,
+      fabric: l.fabricName,
+      color: l.colorName,
+      dimensions: l.dimensions,
     })),
     history: [{ id: id * 10, oldStatus: null, newStatus: 1, note: null, createdAt: now }],
   }

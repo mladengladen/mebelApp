@@ -5,7 +5,6 @@ import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatMKD } from '../../../lib/formatMKD'
 import {
-  articleDisplayName,
   getDashboardSummary,
   openHangfireDashboard,
   type DashboardSummary,
@@ -19,8 +18,8 @@ const links = [
   { to: '/admin/articles', key: 'openArticles' },
   { to: '/admin/categories', key: 'openCategories' },
   { to: '/admin/colors', key: 'openColors' },
-  { to: '/admin/sizes', key: 'openSizes' },
-  { to: '/admin/angles', key: 'openAngles' },
+  { to: '/admin/materials', key: 'openMaterials' },
+  { to: '/admin/fabrics', key: 'openFabrics' },
   { to: '/admin/promotions', key: 'openPromotions' },
   { to: '/admin/settings', key: 'openSettings' },
   { to: '/admin/settlements', key: 'openSettlements' },
@@ -101,7 +100,7 @@ export function AdminHomePage() {
           </p>
         ) : dash ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] p-4">
                 <p className="text-sm text-[var(--color-text-muted)]">{t('admin:ordersToday')}</p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums">{dash.ordersToday}</p>
@@ -113,31 +112,6 @@ export function AdminHomePage() {
                   {formatMKD(dash.revenueToday, locale)}
                 </p>
               </div>
-              <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] p-4">
-                <p className="text-sm text-[var(--color-text-muted)]">{t('admin:lowStockCount')}</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{dash.lowStockCount}</p>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-sm font-medium">{t('admin:lowStockPreview')}</h3>
-              {dash.lowStockPreview.length === 0 ? (
-                <p className="text-sm text-[var(--color-text-muted)]">{t('admin:lowStockEmpty')}</p>
-              ) : (
-                <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
-                  {dash.lowStockPreview.map((item) => (
-                    <li key={item.variantId} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm">
-                      <div>
-                        <p className="font-medium">{articleDisplayName(item, locale)}</p>
-                        <p className="text-[var(--color-text-muted)]">{item.sku}</p>
-                      </div>
-                      <p className="tabular-nums text-[var(--color-accent)]">
-                        {t('admin:stockLeft', { count: item.stock })}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </div>
           </>
         ) : null}

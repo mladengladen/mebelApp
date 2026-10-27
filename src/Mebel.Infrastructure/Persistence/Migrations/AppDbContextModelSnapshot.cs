@@ -97,42 +97,6 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.ToTable("Addresses", (string)null);
                 });
 
-            modelBuilder.Entity("Mebel.Domain.Entities.Angle", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
-
-                    b.Property<string>("NameEn")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("NameMk")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("SortOrder")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NameMk")
-                        .IsUnique()
-                        .HasDatabaseName("UX_Angles_NameMk");
-
-                    b.ToTable("Angles", (string)null);
-                });
-
             modelBuilder.Entity("Mebel.Domain.Entities.Article", b =>
                 {
                     b.Property<int>("Id")
@@ -149,11 +113,19 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("SYSUTCDATETIME()");
 
+                    b.Property<decimal?>("Depth")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("DescriptionEn")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("Height")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
 
                     b.Property<string>("ImgPath")
                         .HasMaxLength(1000)
@@ -178,6 +150,12 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<decimal>("Price")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -185,6 +163,10 @@ namespace Mebel.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("Width")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
 
                     b.HasKey("Id");
 
@@ -230,6 +212,106 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.ToTable("ArticleAttributes", (string)null);
                 });
 
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleColor", b =>
+                {
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ColorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ArticleId", "ColorId");
+
+                    b.HasIndex("ColorId")
+                        .HasDatabaseName("IX_ArticleColors_Color");
+
+                    b.ToTable("ArticleColors", (string)null);
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleFabric", b =>
+                {
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FabricId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ArticleId", "FabricId");
+
+                    b.HasIndex("FabricId")
+                        .HasDatabaseName("IX_ArticleFabrics_Fabric");
+
+                    b.ToTable("ArticleFabrics", (string)null);
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleFabricMaterial", b =>
+                {
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FabricMaterialId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ArticleId", "FabricMaterialId");
+
+                    b.HasIndex("FabricMaterialId")
+                        .HasDatabaseName("IX_ArticleFabricMaterials_FabricMaterial");
+
+                    b.ToTable("ArticleFabricMaterials", (string)null);
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleImage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<string>("FillColor")
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.Property<string>("ImgPath")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ArticleId", "SortOrder")
+                        .HasDatabaseName("IX_ArticleImages_Article");
+
+                    b.ToTable("ArticleImages", (string)null);
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleMaterial", b =>
+                {
+                    b.Property<int>("ArticleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaterialId")
+                        .HasColumnType("int");
+
+                    b.HasKey("ArticleId", "MaterialId");
+
+                    b.HasIndex("MaterialId")
+                        .HasDatabaseName("IX_ArticleMaterials_Material");
+
+                    b.ToTable("ArticleMaterials", (string)null);
+                });
+
             modelBuilder.Entity("Mebel.Domain.Entities.ArticleVariant", b =>
                 {
                     b.Property<int>("Id")
@@ -238,13 +320,39 @@ namespace Mebel.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int?>("AngleId")
-                        .HasColumnType("int");
-
                     b.Property<int>("ArticleId")
                         .HasColumnType("int");
 
                     b.Property<int?>("ColorId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("CustomDepth")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
+                    b.Property<decimal?>("CustomHeight")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
+                    b.Property<decimal?>("CustomPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("CustomSku")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal?>("CustomWidth")
+                        .HasPrecision(9, 2)
+                        .HasColumnType("decimal(9,2)");
+
+                    b.Property<int?>("FabricId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FabricMaterialId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ImageId")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsActive")
@@ -252,14 +360,19 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("IsDefault")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
-                    b.Property<decimal>("Price")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
+                    b.Property<string>("Name")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -267,44 +380,39 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<int?>("SizeId")
-                        .HasColumnType("int");
-
                     b.Property<string>("Sku")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
-                    b.Property<int>("Stock")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
                     b.HasKey("Id");
-
-                    b.HasIndex("AngleId");
 
                     b.HasIndex("ArticleId")
                         .HasDatabaseName("IX_ArticleVariants_Article");
 
-                    b.HasIndex("ColorId");
+                    b.HasIndex("ColorId")
+                        .HasDatabaseName("IX_ArticleVariants_Color");
 
-                    b.HasIndex("SizeId");
+                    b.HasIndex("FabricId")
+                        .HasDatabaseName("IX_ArticleVariants_Fabric");
+
+                    b.HasIndex("FabricMaterialId")
+                        .HasDatabaseName("IX_ArticleVariants_FabricMaterial");
+
+                    b.HasIndex("ImageId")
+                        .HasDatabaseName("IX_ArticleVariants_Image");
 
                     b.HasIndex("Sku")
                         .IsUnique()
                         .HasDatabaseName("UX_ArticleVariants_Sku")
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.HasIndex("ArticleId", "SizeId", "ColorId", "AngleId")
+                    b.HasIndex("ArticleId", "FabricMaterialId", "FabricId", "ColorId")
                         .IsUnique()
-                        .HasDatabaseName("UX_ArticleVariants_Options")
+                        .HasDatabaseName("UX_ArticleVariants_Combo")
                         .HasFilter("[IsDeleted] = 0");
 
-                    b.ToTable("ArticleVariants", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_ArticleVariants_Stock", "[Stock] >= 0");
-                        });
+                    b.ToTable("ArticleVariants", (string)null);
                 });
 
             modelBuilder.Entity("Mebel.Domain.Entities.AuditLog", b =>
@@ -442,6 +550,87 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.ToTable("Colors", (string)null);
                 });
 
+            modelBuilder.Entity("Mebel.Domain.Entities.Fabric", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("HexCode")
+                        .HasMaxLength(7)
+                        .HasColumnType("nchar(7)")
+                        .IsFixedLength();
+
+                    b.Property<string>("ImgPath")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameMk")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameMk")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Fabrics_NameMk");
+
+                    b.ToTable("Fabrics", (string)null);
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.FabricMaterial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameMk")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameMk")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FabricMaterials_NameMk");
+
+                    b.ToTable("FabricMaterials", (string)null);
+                });
+
             modelBuilder.Entity("Mebel.Domain.Entities.GuestSession", b =>
                 {
                     b.Property<int>("Id")
@@ -470,6 +659,42 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("UX_GuestSessions_Hash");
 
                     b.ToTable("GuestSessions", (string)null);
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.Material", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NameMk")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameMk")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Materials_NameMk");
+
+                    b.ToTable("Materials", (string)null);
                 });
 
             modelBuilder.Entity("Mebel.Domain.Entities.Order", b =>
@@ -709,14 +934,6 @@ namespace Mebel.Infrastructure.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("AngleEn")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("AngleMk")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<string>("ArticleName")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -734,11 +951,23 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("Dimensions")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<decimal>("DiscountAmount")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)")
                         .HasDefaultValue(0m);
+
+                    b.Property<string>("FabricEn")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FabricMk")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal>("FinalUnitPrice")
                         .HasPrecision(18, 2)
@@ -748,6 +977,14 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("MaterialEn")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("MaterialMk")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
 
@@ -756,14 +993,6 @@ namespace Mebel.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
-
-                    b.Property<string>("SizeEn")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("SizeMk")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Sku")
                         .IsRequired()
@@ -1087,42 +1316,6 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.ToTable("Settlements", (string)null);
                 });
 
-            modelBuilder.Entity("Mebel.Domain.Entities.Size", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(true);
-
-                    b.Property<string>("NameEn")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("NameMk")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("SortOrder")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NameMk")
-                        .IsUnique()
-                        .HasDatabaseName("UX_Sizes_NameMk");
-
-                    b.ToTable("Sizes", (string)null);
-                });
-
             modelBuilder.Entity("Mebel.Domain.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -1300,13 +1493,95 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.Navigation("Article");
                 });
 
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleColor", b =>
+                {
+                    b.HasOne("Mebel.Domain.Entities.Article", "Article")
+                        .WithMany("Colors")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Mebel.Domain.Entities.Color", "Color")
+                        .WithMany()
+                        .HasForeignKey("ColorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("Color");
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleFabric", b =>
+                {
+                    b.HasOne("Mebel.Domain.Entities.Article", "Article")
+                        .WithMany("Fabrics")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Mebel.Domain.Entities.Fabric", "Fabric")
+                        .WithMany()
+                        .HasForeignKey("FabricId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("Fabric");
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleFabricMaterial", b =>
+                {
+                    b.HasOne("Mebel.Domain.Entities.Article", "Article")
+                        .WithMany("FabricMaterials")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Mebel.Domain.Entities.FabricMaterial", "FabricMaterial")
+                        .WithMany()
+                        .HasForeignKey("FabricMaterialId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("FabricMaterial");
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleImage", b =>
+                {
+                    b.HasOne("Mebel.Domain.Entities.Article", "Article")
+                        .WithMany("Images")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleMaterial", b =>
+                {
+                    b.HasOne("Mebel.Domain.Entities.Article", "Article")
+                        .WithMany("Materials")
+                        .HasForeignKey("ArticleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Mebel.Domain.Entities.Material", "Material")
+                        .WithMany()
+                        .HasForeignKey("MaterialId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Article");
+
+                    b.Navigation("Material");
+                });
+
             modelBuilder.Entity("Mebel.Domain.Entities.ArticleVariant", b =>
                 {
-                    b.HasOne("Mebel.Domain.Entities.Angle", "Angle")
-                        .WithMany()
-                        .HasForeignKey("AngleId")
-                        .OnDelete(DeleteBehavior.NoAction);
-
                     b.HasOne("Mebel.Domain.Entities.Article", "Article")
                         .WithMany("Variants")
                         .HasForeignKey("ArticleId")
@@ -1318,18 +1593,30 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ColorId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.HasOne("Mebel.Domain.Entities.Size", "Size")
+                    b.HasOne("Mebel.Domain.Entities.Fabric", "Fabric")
                         .WithMany()
-                        .HasForeignKey("SizeId")
+                        .HasForeignKey("FabricId")
                         .OnDelete(DeleteBehavior.NoAction);
 
-                    b.Navigation("Angle");
+                    b.HasOne("Mebel.Domain.Entities.FabricMaterial", "FabricMaterial")
+                        .WithMany()
+                        .HasForeignKey("FabricMaterialId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Mebel.Domain.Entities.ArticleImage", "Image")
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Article");
 
                     b.Navigation("Color");
 
-                    b.Navigation("Size");
+                    b.Navigation("Fabric");
+
+                    b.Navigation("FabricMaterial");
+
+                    b.Navigation("Image");
                 });
 
             modelBuilder.Entity("Mebel.Domain.Entities.AuditLog", b =>
@@ -1498,6 +1785,16 @@ namespace Mebel.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Mebel.Domain.Entities.Article", b =>
                 {
                     b.Navigation("Attributes");
+
+                    b.Navigation("Colors");
+
+                    b.Navigation("FabricMaterials");
+
+                    b.Navigation("Fabrics");
+
+                    b.Navigation("Images");
+
+                    b.Navigation("Materials");
 
                     b.Navigation("PromotionArticles");
 

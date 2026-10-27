@@ -17,10 +17,10 @@ export function HomePage() {
     <>
       <Seo title={`Mebel — ${t('homeHeadline')}`} description={t('homeSubtext')} />
       <HomeHero />
+      <BannerCarousel banners={banners} />
       <HomeIntro />
       <CategoryIndex categories={categories} loading={loading} />
       <NewArrivals articles={articles} loading={loading} />
-      <BannerCarousel banners={banners} />
       <CraftStory />
       <ServiceStrip />
     </>

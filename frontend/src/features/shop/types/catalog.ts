@@ -8,10 +8,15 @@ export type ArticleCardDto = {
   id: number
   name: string
   slug: string
+  categorySlug?: string
   images: ArticleImages
+  imageFillColor?: string | null
+  /** Color of the variant whose image is shown; use as `?color=` on the article link. */
+  preselectColorId?: number | null
   price: PriceDto
   showFrom: boolean
-  stockState: StockStateDto
+  /** Kept for API compat; stock is unused — treat as always available. */
+  stockState?: StockStateDto
   hasPromotion: boolean
 }
 
@@ -19,16 +24,59 @@ export type CategoryDto = { id: number; name: string; slug: string; children: Ca
 
 export type FilterOption = { id: number; name: string; hexCode?: string | null }
 
-export type FilterOptionsDto = { colors: FilterOption[]; sizes: FilterOption[]; angles: FilterOption[] }
+/** Fabric option with optional swatch image (falls back to hexCode). */
+export type FabricOption = FilterOption & { imageUrl?: string | null }
+
+export type RangeDto = { min: number | null; max: number | null }
+
+/**
+ * Normalized filter values for the current category scope.
+ * Built from the API's flat FilterOptionsDto (priceMin/Max, widthMin/Max, …).
+ */
+export type FilterOptionsDto = {
+  colors: FilterOption[]
+  materials?: FilterOption[]
+  fabricMaterials?: FilterOption[]
+  fabrics?: FilterOption[]
+  width: RangeDto
+  height: RangeDto
+  depth: RangeDto
+  price: RangeDto
+  hasInStock?: boolean
+}
+
+export type DimensionsDto = { width: number | null; height: number | null; depth: number | null }
+
+export type ArticleGalleryItem = {
+  id: number
+  sortOrder: number
+  images: ArticleImages
+  fillColor?: string | null
+}
 
 export type ArticleVariantDto = {
   id: number
+  name?: string | null
   sku: string
-  sizeId: number | null
+  /** Material of the fabric (combo axis). Structure materials are article-level only. */
+  fabricMaterialId?: number | null
+  fabricMaterialName?: string | null
+  fabricId?: number | null
+  fabricName?: string | null
   colorId: number | null
-  angleId: number | null
+  colorName?: string | null
+  width: number | null
+  height: number | null
+  depth: number | null
+  dimensions?: string | null
+  isDefault: boolean
+  imageId?: number | null
+  /** The variant's own gallery image; null means use the article default image. */
+  image?: ArticleImages | null
+  imageFillColor?: string | null
   price: PriceDto
-  stockState: StockStateDto
+  /** Kept for API compat; unused in UI. */
+  stockState?: StockStateDto
   isActive: boolean
 }
 
@@ -40,12 +88,32 @@ export type ArticleDetailsDto = {
   categoryName: string
   categorySlug: string
   images: ArticleImages
-  attributes: { key: string; value: string }[]
-  availableSizes: FilterOption[]
+  imageFillColor?: string | null
+  gallery: ArticleGalleryItem[]
+  specifications: { key: string; value: string }[]
+  /** Structure of the furniture (article-level). */
+  availableMaterials?: FilterOption[]
+  /** Materials of fabrics offered for variants. */
+  availableFabricMaterials?: FilterOption[]
+  availableFabrics: FabricOption[]
   availableColors: FilterOption[]
-  availableAngles: FilterOption[]
   variants: ArticleVariantDto[]
+  defaultVariantId?: number | null
   price: PriceDto
   showFrom: boolean
-  stockState: StockStateDto
+  stockState?: StockStateDto
+}
+
+export type SearchSuggestions = {
+  articles: {
+    id: number
+    name: string
+    slug: string
+    categorySlug?: string
+    thumbnailUrl?: string | null
+    price?: PriceDto
+    /** When the query matched a colour/variant, open the article with that colour selected. */
+    preselectColorId?: number | null
+  }[]
+  categories: { id: number; name: string; slug: string; parentName?: string | null }[]
 }

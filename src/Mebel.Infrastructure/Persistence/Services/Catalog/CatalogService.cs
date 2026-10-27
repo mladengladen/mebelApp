@@ -68,34 +68,121 @@ public sealed class CatalogService : ICatalogService
         }))!;
     }
 
-    public async Task<FilterOptionsDto> GetFilterOptionsAsync(string language, CancellationToken cancellationToken = default)
+    public async Task<FilterOptionsDto> GetFilterOptionsAsync(
+        string? categorySlug,
+        string language,
+        CancellationToken cancellationToken = default)
     {
-        var cacheKey = $"filters:{NormalizeLang(language)}";
-        return (await _cache.GetOrCreateAsync(cacheKey, async entry =>
+        var variants = _db.ArticleVariants.AsNoTracking()
+            .Where(v => !v.IsDeleted && v.IsActive && !v.Article.IsDeleted && v.Article.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(categorySlug))
         {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(
-                Math.Min(_cacheOptions.ColorsMinutes, Math.Min(_cacheOptions.SizesMinutes, _cacheOptions.AnglesMinutes)));
+            var categoryIds = await ResolveCategoryIdsAsync(categorySlug, cancellationToken);
+            if (categoryIds is null)
+            {
+                return new FilterOptionsDto([], [], [], [], null, null, null, null, null, null, null, null, false);
+            }
 
-            var colors = await _db.Colors.AsNoTracking()
-                .Where(c => c.IsActive)
-                .OrderBy(c => c.SortOrder)
-                .Select(c => new FilterOptionDto(c.Id, LocalizedName.Resolve(language, c.NameMk, c.NameEn), c.HexCode))
-                .ToListAsync(cancellationToken);
+            variants = variants.Where(v => categoryIds.Contains(v.Article.CategoryId));
+        }
 
-            var sizes = await _db.Sizes.AsNoTracking()
-                .Where(s => s.IsActive)
-                .OrderBy(s => s.SortOrder)
-                .Select(s => new FilterOptionDto(s.Id, LocalizedName.Resolve(language, s.NameMk, s.NameEn), null))
-                .ToListAsync(cancellationToken);
+        var rows = await variants
+            .Select(v => new
+            {
+                v.ArticleId,
+                v.FabricMaterialId,
+                v.FabricId,
+                v.ColorId,
+                Width = v.CustomWidth ?? v.Article.Width,
+                Height = v.CustomHeight ?? v.Article.Height,
+                Depth = v.CustomDepth ?? v.Article.Depth,
+            })
+            .ToListAsync(cancellationToken);
 
-            var angles = await _db.Angles.AsNoTracking()
-                .Where(a => a.IsActive)
-                .OrderBy(a => a.SortOrder)
-                .Select(a => new FilterOptionDto(a.Id, LocalizedName.Resolve(language, a.NameMk, a.NameEn), null))
-                .ToListAsync(cancellationToken);
+        var colorIds = rows.Where(r => r.ColorId != null).Select(r => r.ColorId!.Value).Distinct().ToList();
+        var colors = await _db.Colors.AsNoTracking()
+            .Where(c => c.IsActive && colorIds.Contains(c.Id))
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
+            .Select(c => new FilterOptionDto(c.Id, LocalizedName.Resolve(language, c.NameMk, c.NameEn), c.HexCode))
+            .ToListAsync(cancellationToken);
 
-            return new FilterOptionsDto(colors, sizes, angles);
-        }))!;
+        // Structure materials come from article selections, not the variant combo.
+        var articleIdsForMaterials = rows.Select(r => r.ArticleId).Distinct().ToList();
+        var materialIds = await _db.ArticleMaterials.AsNoTracking()
+            .Where(am => articleIdsForMaterials.Contains(am.ArticleId))
+            .Select(am => am.MaterialId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var materials = await _db.Materials.AsNoTracking()
+            .Where(m => m.IsActive && materialIds.Contains(m.Id))
+            .OrderBy(m => m.SortOrder).ThenBy(m => m.Id)
+            .Select(m => new FilterOptionDto(m.Id, LocalizedName.Resolve(language, m.NameMk, m.NameEn), null))
+            .ToListAsync(cancellationToken);
+
+        var fabricMaterialIds = rows.Where(r => r.FabricMaterialId != null).Select(r => r.FabricMaterialId!.Value).Distinct().ToList();
+        var fabricMaterials = await _db.FabricMaterials.AsNoTracking()
+            .Where(m => m.IsActive && fabricMaterialIds.Contains(m.Id))
+            .OrderBy(m => m.SortOrder).ThenBy(m => m.Id)
+            .Select(m => new FilterOptionDto(m.Id, LocalizedName.Resolve(language, m.NameMk, m.NameEn), null))
+            .ToListAsync(cancellationToken);
+
+        var fabricIds = rows.Where(r => r.FabricId != null).Select(r => r.FabricId!.Value).Distinct().ToList();
+        var fabrics = await _db.Fabrics.AsNoTracking()
+            .Where(f => f.IsActive && fabricIds.Contains(f.Id))
+            .OrderBy(f => f.SortOrder).ThenBy(f => f.Id)
+            .Select(f => new FilterOptionDto(f.Id, LocalizedName.Resolve(language, f.NameMk, f.NameEn), f.HexCode))
+            .ToListAsync(cancellationToken);
+
+        // Prices are the same final card prices the article list filters on.
+        var prices = await _pricing.GetArticlePricesAsync(articleIdsForMaterials, cancellationToken);
+        var finalPrices = prices.Values.Select(p => p.Price.FinalPrice).ToList();
+
+        return new FilterOptionsDto(
+            colors,
+            materials,
+            fabricMaterials,
+            fabrics,
+            finalPrices.Count == 0 ? null : finalPrices.Min(),
+            finalPrices.Count == 0 ? null : finalPrices.Max(),
+            MinOrNull(rows.Select(r => r.Width)),
+            MaxOrNull(rows.Select(r => r.Width)),
+            MinOrNull(rows.Select(r => r.Height)),
+            MaxOrNull(rows.Select(r => r.Height)),
+            MinOrNull(rows.Select(r => r.Depth)),
+            MaxOrNull(rows.Select(r => r.Depth)),
+            rows.Count > 0);
+    }
+
+    private static decimal? MinOrNull(IEnumerable<decimal?> values)
+    {
+        var list = values.Where(v => v is not null).Select(v => v!.Value).ToList();
+        return list.Count == 0 ? null : list.Min();
+    }
+
+    private static decimal? MaxOrNull(IEnumerable<decimal?> values)
+    {
+        var list = values.Where(v => v is not null).Select(v => v!.Value).ToList();
+        return list.Count == 0 ? null : list.Max();
+    }
+
+    /// <summary>Active category (and its active subcategories) for the slug; null when the slug is unknown.</summary>
+    private async Task<List<int>?> ResolveCategoryIdsAsync(string categorySlug, CancellationToken cancellationToken)
+    {
+        var slug = categorySlug.Trim();
+        var matchedId = await _db.Categories.AsNoTracking()
+            .Where(c => c.IsActive && c.Slug == slug)
+            .Select(c => (int?)c.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (matchedId is null)
+        {
+            return null;
+        }
+
+        return await _db.Categories.AsNoTracking()
+            .Where(c => c.IsActive && (c.Id == matchedId.Value || c.ParentId == matchedId.Value))
+            .Select(c => c.Id)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<PagedArticlesDto> GetArticlesAsync(ArticleListQuery query, CancellationToken cancellationToken = default)
@@ -109,20 +196,12 @@ public sealed class CatalogService : ICatalogService
 
         if (!string.IsNullOrWhiteSpace(query.CategorySlug))
         {
-            var slug = query.CategorySlug.Trim();
-            var matched = await _db.Categories.AsNoTracking()
-                .Where(c => c.IsActive && c.Slug == slug)
-                .Select(c => new { c.Id })
-                .FirstOrDefaultAsync(cancellationToken);
-            if (matched is null)
+            var categoryIds = await ResolveCategoryIdsAsync(query.CategorySlug, cancellationToken);
+            if (categoryIds is null)
             {
                 return new PagedArticlesDto([], page, pageSize, 0, 0);
             }
 
-            var categoryIds = await _db.Categories.AsNoTracking()
-                .Where(c => c.IsActive && (c.Id == matched.Id || c.ParentId == matched.Id))
-                .Select(c => c.Id)
-                .ToListAsync(cancellationToken);
             articlesQuery = articlesQuery.Where(a => categoryIds.Contains(a.CategoryId));
         }
 
@@ -133,21 +212,62 @@ public sealed class CatalogService : ICatalogService
                 a.Name.Contains(term)
                 || (a.NameEn != null && a.NameEn.Contains(term))
                 || (a.Description != null && a.Description.Contains(term))
-                || (a.DescriptionEn != null && a.DescriptionEn.Contains(term)));
+                || (a.DescriptionEn != null && a.DescriptionEn.Contains(term))
+                || a.Variants.Any(v =>
+                    !v.IsDeleted
+                    && v.IsActive
+                    && ((v.Name != null && v.Name.Contains(term))
+                        || (v.Color != null && (v.Color.NameMk.Contains(term) || (v.Color.NameEn != null && v.Color.NameEn.Contains(term))))
+                        || (v.Fabric != null && (v.Fabric.NameMk.Contains(term) || (v.Fabric.NameEn != null && v.Fabric.NameEn.Contains(term))))
+                        || (v.FabricMaterial != null && (v.FabricMaterial.NameMk.Contains(term) || (v.FabricMaterial.NameEn != null && v.FabricMaterial.NameEn.Contains(term)))))));
         }
 
-        if (query.ColorIds is { Count: > 0 }
-            || query.SizeIds is { Count: > 0 }
-            || query.AngleIds is { Count: > 0 }
-            || query.InStockOnly == true)
+        var colorIds = query.ColorIds is { Count: > 0 } ? query.ColorIds.ToList() : null;
+        var hasColors = colorIds is not null;
+        colorIds ??= [];
+        var materialIds = query.MaterialIds is { Count: > 0 } ? query.MaterialIds.ToList() : null;
+        var hasMaterials = materialIds is not null;
+        materialIds ??= [];
+        var fabricMaterialIds = query.FabricMaterialIds is { Count: > 0 } ? query.FabricMaterialIds.ToList() : null;
+        var hasFabricMaterials = fabricMaterialIds is not null;
+        fabricMaterialIds ??= [];
+        var fabricIds = query.FabricIds is { Count: > 0 } ? query.FabricIds.ToList() : null;
+        var hasFabrics = fabricIds is not null;
+        fabricIds ??= [];
+        var minWidth = query.MinWidth;
+        var maxWidth = query.MaxWidth;
+        var minHeight = query.MinHeight;
+        var maxHeight = query.MaxHeight;
+        var minDepth = query.MinDepth;
+        var maxDepth = query.MaxDepth;
+
+        // Structure materials are article-level; other filters must match the same variant.
+        if (hasMaterials)
         {
+            articlesQuery = articlesQuery.Where(a =>
+                a.Materials.Any(m => materialIds.Contains(m.MaterialId)));
+        }
+
+        // Stock is no longer tracked: every active variant is orderable, so "in stock only" is always satisfied.
+        if (hasColors || hasFabricMaterials || hasFabrics
+            || minWidth is not null || maxWidth is not null
+            || minHeight is not null || maxHeight is not null
+            || minDepth is not null || maxDepth is not null)
+        {
+            // All variant-level filters must match the same variant; dimensions are effective values
+            // (variant override ?? article default).
             articlesQuery = articlesQuery.Where(a => a.Variants.Any(v =>
                 !v.IsDeleted
                 && v.IsActive
-                && (query.ColorIds == null || query.ColorIds.Count == 0 || (v.ColorId != null && query.ColorIds.Contains(v.ColorId.Value)))
-                && (query.SizeIds == null || query.SizeIds.Count == 0 || (v.SizeId != null && query.SizeIds.Contains(v.SizeId.Value)))
-                && (query.AngleIds == null || query.AngleIds.Count == 0 || (v.AngleId != null && query.AngleIds.Contains(v.AngleId.Value)))
-                && (query.InStockOnly != true || v.Stock > 0)));
+                && (!hasColors || (v.ColorId != null && colorIds.Contains(v.ColorId.Value)))
+                && (!hasFabricMaterials || (v.FabricMaterialId != null && fabricMaterialIds.Contains(v.FabricMaterialId.Value)))
+                && (!hasFabrics || (v.FabricId != null && fabricIds.Contains(v.FabricId.Value)))
+                && (minWidth == null || ((v.CustomWidth ?? a.Width) != null && (v.CustomWidth ?? a.Width) >= minWidth))
+                && (maxWidth == null || ((v.CustomWidth ?? a.Width) != null && (v.CustomWidth ?? a.Width) <= maxWidth))
+                && (minHeight == null || ((v.CustomHeight ?? a.Height) != null && (v.CustomHeight ?? a.Height) >= minHeight))
+                && (maxHeight == null || ((v.CustomHeight ?? a.Height) != null && (v.CustomHeight ?? a.Height) <= maxHeight))
+                && (minDepth == null || ((v.CustomDepth ?? a.Depth) != null && (v.CustomDepth ?? a.Depth) >= minDepth))
+                && (maxDepth == null || ((v.CustomDepth ?? a.Depth) != null && (v.CustomDepth ?? a.Depth) <= maxDepth))));
         }
 
         var candidates = await articlesQuery
@@ -160,13 +280,33 @@ public sealed class CatalogService : ICatalogService
                 a.ImgPath,
                 a.CreatedAt,
                 CategorySlug = a.Category.Slug,
-                Stocks = a.Variants.Where(v => !v.IsDeleted && v.IsActive).Select(v => v.Stock).ToList()
+                Variants = a.Variants
+                    .Where(v => !v.IsDeleted && v.IsActive)
+                    .Select(v => new CardVariant(
+                        v.Id,
+                        v.FabricMaterialId,
+                        v.FabricId,
+                        v.ColorId,
+                        v.IsDefault,
+                        v.Image != null ? v.Image.ImgPath : null,
+                        v.Image != null ? v.Image.FillColor : null,
+                        v.Name,
+                        v.Color != null ? v.Color.NameMk : null,
+                        v.Color != null ? v.Color.NameEn : null,
+                        v.Fabric != null ? v.Fabric.NameMk : null,
+                        v.Fabric != null ? v.Fabric.NameEn : null,
+                        v.FabricMaterial != null ? v.FabricMaterial.NameMk : null,
+                        v.FabricMaterial != null ? v.FabricMaterial.NameEn : null))
+                    .ToList(),
+                FirstImage = a.Images
+                    .OrderBy(i => i.SortOrder).ThenBy(i => i.Id)
+                    .Select(i => new CardImage(i.ImgPath, i.FillColor))
+                    .FirstOrDefault(),
             })
             .ToListAsync(cancellationToken);
 
         var articleIds = candidates.Select(c => c.Id).ToList();
         var prices = await _pricing.GetArticlePricesAsync(articleIds, cancellationToken);
-        var threshold = await GetLowStockThresholdAsync(cancellationToken);
 
         var cards = new List<ArticleCardDto>();
         foreach (var a in candidates)
@@ -186,15 +326,76 @@ public sealed class CatalogService : ICatalogService
                 continue;
             }
 
+            var defaultVariant = a.Variants.FirstOrDefault(v => v.IsDefault) ?? a.Variants.OrderBy(v => v.Id).FirstOrDefault();
+            var searchTerm = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
+
+            // Prefer a variant that matches filters or the search term so the card image reflects the hit.
+            CardVariant? shown;
+            if (hasColors || hasFabricMaterials || hasFabrics)
+            {
+                shown = a.Variants
+                    .Where(v => (!hasColors || (v.ColorId is int cid && colorIds.Contains(cid)))
+                                && (!hasFabricMaterials || (v.FabricMaterialId is int fmid && fabricMaterialIds.Contains(fmid)))
+                                && (!hasFabrics || (v.FabricId is int fid && fabricIds.Contains(fid))))
+                    .OrderByDescending(v => v.ImgPath != null)
+                    .ThenByDescending(v => v.IsDefault)
+                    .ThenBy(v => v.Id)
+                    .FirstOrDefault() ?? defaultVariant;
+            }
+            else if (searchTerm is not null)
+            {
+                shown = a.Variants
+                    .Where(v => VariantMatchesSearch(v, searchTerm))
+                    .OrderByDescending(v => v.ImgPath != null)
+                    .ThenByDescending(v => v.IsDefault)
+                    .ThenBy(v => v.Id)
+                    .FirstOrDefault() ?? defaultVariant;
+            }
+            else
+            {
+                shown = defaultVariant;
+            }
+
+            var cardName = LocalizedName.ResolveArticle(language, a.Name, a.NameEn);
+            if (searchTerm is not null && shown is not null && VariantMatchesSearch(shown, searchTerm) && !string.IsNullOrWhiteSpace(shown.Name))
+            {
+                cardName = $"{cardName} — {shown.Name.Trim()}";
+            }
+
+            string? imgPath;
+            string? fill;
+            if (shown?.ImgPath is not null)
+            {
+                imgPath = shown.ImgPath;
+                fill = shown.FillColor;
+            }
+            else if (defaultVariant?.ImgPath is not null)
+            {
+                imgPath = defaultVariant.ImgPath;
+                fill = defaultVariant.FillColor;
+            }
+            else if (a.FirstImage is not null)
+            {
+                imgPath = a.FirstImage.ImgPath;
+                fill = a.FirstImage.FillColor;
+            }
+            else
+            {
+                imgPath = a.ImgPath;
+                fill = null;
+            }
+
             cards.Add(new ArticleCardDto(
                 a.Id,
-                LocalizedName.ResolveArticle(language, a.Name, a.NameEn),
+                cardName,
                 a.Slug,
                 a.CategorySlug,
-                ImageUrlBuilder.FromBasePath(a.ImgPath),
+                ImageUrlBuilder.FromBasePath(imgPath),
+                fill,
+                shown?.ColorId,
                 priced.Price,
                 priced.ShowFrom,
-                StockStateCalculator.FromVariantStocks(a.Stocks, threshold),
+                StockStateCalculator.Available,
                 priced.Price.HasPromotion));
         }
 
@@ -213,18 +414,48 @@ public sealed class CatalogService : ICatalogService
         return new PagedArticlesDto(pageItems, page, pageSize, total, totalPages);
     }
 
+    private sealed record CardVariant(
+        int Id,
+        int? FabricMaterialId,
+        int? FabricId,
+        int? ColorId,
+        bool IsDefault,
+        string? ImgPath,
+        string? FillColor,
+        string? Name,
+        string? ColorMk,
+        string? ColorEn,
+        string? FabricMk,
+        string? FabricEn,
+        string? FabricMaterialMk,
+        string? FabricMaterialEn);
+
+    private sealed record CardImage(string ImgPath, string? FillColor);
+
+    private static bool VariantMatchesSearch(CardVariant v, string term) =>
+        (!string.IsNullOrEmpty(v.Name) && v.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+        || (!string.IsNullOrEmpty(v.ColorMk) && v.ColorMk.Contains(term, StringComparison.OrdinalIgnoreCase))
+        || (!string.IsNullOrEmpty(v.ColorEn) && v.ColorEn.Contains(term, StringComparison.OrdinalIgnoreCase))
+        || (!string.IsNullOrEmpty(v.FabricMk) && v.FabricMk.Contains(term, StringComparison.OrdinalIgnoreCase))
+        || (!string.IsNullOrEmpty(v.FabricEn) && v.FabricEn.Contains(term, StringComparison.OrdinalIgnoreCase))
+        || (!string.IsNullOrEmpty(v.FabricMaterialMk) && v.FabricMaterialMk.Contains(term, StringComparison.OrdinalIgnoreCase))
+        || (!string.IsNullOrEmpty(v.FabricMaterialEn) && v.FabricMaterialEn.Contains(term, StringComparison.OrdinalIgnoreCase));
+
     public async Task<ArticleDetailsDto?> GetArticleBySlugAsync(string slug, string language, CancellationToken cancellationToken = default)
     {
         language = NormalizeLang(language);
         var article = await _db.Articles.AsNoTracking()
             .Include(a => a.Category)
             .Include(a => a.Attributes)
-            .Include(a => a.Variants.Where(v => !v.IsDeleted && v.IsActive))
-                .ThenInclude(v => v.Size)
+            .Include(a => a.Images)
+            .Include(a => a.Materials)
+                .ThenInclude(m => m.Material)
             .Include(a => a.Variants.Where(v => !v.IsDeleted && v.IsActive))
                 .ThenInclude(v => v.Color)
             .Include(a => a.Variants.Where(v => !v.IsDeleted && v.IsActive))
-                .ThenInclude(v => v.Angle)
+                .ThenInclude(v => v.FabricMaterial)
+            .Include(a => a.Variants.Where(v => !v.IsDeleted && v.IsActive))
+                .ThenInclude(v => v.Fabric)
             .FirstOrDefaultAsync(a => a.Slug == slug && a.IsActive && !a.IsDeleted, cancellationToken);
 
         if (article is null)
@@ -235,46 +466,91 @@ public sealed class CatalogService : ICatalogService
         var variantIds = article.Variants.Select(v => v.Id).ToList();
         var prices = await _pricing.GetVariantPricesAsync(variantIds, cancellationToken);
         var articlePrice = await _pricing.GetArticlePricesAsync([article.Id], cancellationToken);
-        var threshold = await GetLowStockThresholdAsync(cancellationToken);
 
-        var variantDtos = article.Variants.Select(v =>
-        {
-            prices.TryGetValue(v.Id, out var price);
-            price ??= new PriceDto(v.Price, v.Price, 0, null, false, null);
-            return new ArticleVariantDto(
-                v.Id,
-                v.Sku,
-                v.SizeId,
-                v.ColorId,
-                v.AngleId,
-                price,
-                StockStateCalculator.FromStock(v.Stock, threshold),
-                v.IsActive);
-        }).ToList();
+        var gallery = article.Images
+            .OrderBy(i => i.SortOrder).ThenBy(i => i.Id)
+            .ToList();
+        var imageById = gallery.ToDictionary(i => i.Id);
 
-        var sizes = article.Variants
-            .Where(v => v.Size is not null)
-            .GroupBy(v => v.SizeId!.Value)
-            .Select(g => g.First().Size!)
-            .OrderBy(s => s.SortOrder)
-            .Select(s => new VariantOptionDto(s.Id, LocalizedName.Resolve(language, s.NameMk, s.NameEn), null))
+        var variantDtos = article.Variants
+            .OrderBy(v => v.Id)
+            .Select(v =>
+            {
+                prices.TryGetValue(v.Id, out var price);
+                var effectivePrice = VariantRules.EffectivePrice(v.CustomPrice, article.Price);
+                price ??= new PriceDto(effectivePrice, effectivePrice, 0, null, false, null);
+                var image = v.ImageId is int imageId ? imageById.GetValueOrDefault(imageId) : null;
+                var width = VariantRules.EffectiveDimension(v.CustomWidth, article.Width);
+                var height = VariantRules.EffectiveDimension(v.CustomHeight, article.Height);
+                var depth = VariantRules.EffectiveDimension(v.CustomDepth, article.Depth);
+                return new ArticleVariantDto(
+                    v.Id,
+                    v.Sku,
+                    v.Name,
+                    v.FabricMaterialId,
+                    v.FabricMaterial is null
+                        ? null
+                        : LocalizedName.Resolve(language, v.FabricMaterial.NameMk, v.FabricMaterial.NameEn),
+                    v.FabricId,
+                    v.Fabric is null ? null : LocalizedName.Resolve(language, v.Fabric.NameMk, v.Fabric.NameEn),
+                    v.ColorId,
+                    v.Color is null ? null : LocalizedName.Resolve(language, v.Color.NameMk, v.Color.NameEn),
+                    width,
+                    height,
+                    depth,
+                    DimensionFormatter.Format(width, height, depth),
+                    v.IsDefault,
+                    v.ImageId,
+                    image is null ? null : ImageUrlBuilder.FromBasePath(image.ImgPath),
+                    image?.FillColor,
+                    price,
+                    StockStateCalculator.Available,
+                    v.IsActive);
+            }).ToList();
+
+        // Structure materials from the article; fabric materials / fabrics / colours from active variants.
+        var materials = article.Materials
+            .Where(m => m.Material is { IsActive: true })
+            .Select(m => m.Material)
+            .DistinctBy(m => m.Id)
+            .OrderBy(m => m.SortOrder).ThenBy(m => m.Id)
+            .Select(m => new MaterialOptionDto(m.Id, LocalizedName.Resolve(language, m.NameMk, m.NameEn)))
+            .ToList();
+
+        var fabricMaterials = article.Variants
+            .Where(v => v.FabricMaterial is { IsActive: true })
+            .Select(v => v.FabricMaterial!)
+            .DistinctBy(m => m.Id)
+            .OrderBy(m => m.SortOrder).ThenBy(m => m.Id)
+            .Select(m => new MaterialOptionDto(m.Id, LocalizedName.Resolve(language, m.NameMk, m.NameEn)))
+            .ToList();
+
+        var fabrics = article.Variants
+            .Where(v => v.Fabric is { IsActive: true })
+            .Select(v => v.Fabric!)
+            .DistinctBy(f => f.Id)
+            .OrderBy(f => f.SortOrder).ThenBy(f => f.Id)
+            .Select(f => new FabricOptionDto(
+                f.Id,
+                LocalizedName.Resolve(language, f.NameMk, f.NameEn),
+                f.HexCode,
+                string.IsNullOrWhiteSpace(f.ImgPath) ? null : $"/media/{f.ImgPath.TrimStart('/')}"))
             .ToList();
 
         var colors = article.Variants
-            .Where(v => v.Color is not null)
-            .GroupBy(v => v.ColorId!.Value)
-            .Select(g => g.First().Color!)
-            .OrderBy(c => c.SortOrder)
+            .Where(v => v.Color is { IsActive: true })
+            .Select(v => v.Color!)
+            .DistinctBy(c => c.Id)
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
             .Select(c => new VariantOptionDto(c.Id, LocalizedName.Resolve(language, c.NameMk, c.NameEn), c.HexCode))
             .ToList();
 
-        var angles = article.Variants
-            .Where(v => v.Angle is not null)
-            .GroupBy(v => v.AngleId!.Value)
-            .Select(g => g.First().Angle!)
-            .OrderBy(a => a.SortOrder)
-            .Select(a => new VariantOptionDto(a.Id, LocalizedName.Resolve(language, a.NameMk, a.NameEn), null))
-            .ToList();
+        var defaultVariant = variantDtos.FirstOrDefault(v => v.IsDefault) ?? variantDtos.FirstOrDefault();
+        var defaultGalleryImage = (defaultVariant?.ImageId is int defaultImageId ? imageById.GetValueOrDefault(defaultImageId) : null)
+                                  ?? gallery.FirstOrDefault();
+        var defaultImages = defaultGalleryImage is not null
+            ? ImageUrlBuilder.FromBasePath(defaultGalleryImage.ImgPath)
+            : ImageUrlBuilder.FromBasePath(article.ImgPath);
 
         articlePrice.TryGetValue(article.Id, out var cardPrice);
         var fallbackPrice = variantDtos.OrderBy(v => v.Price.FinalPrice).Select(v => v.Price).FirstOrDefault()
@@ -287,17 +563,145 @@ public sealed class CatalogService : ICatalogService
             LocalizedName.ResolveOptional(language, article.Description, article.DescriptionEn),
             LocalizedName.Resolve(language, article.Category.Name, article.Category.NameEn),
             article.Category.Slug,
-            ImageUrlBuilder.FromBasePath(article.ImgPath),
+            defaultImages,
+            defaultGalleryImage?.FillColor,
+            gallery
+                .Select(i => new ArticleImageDto(i.Id, i.SortOrder, ImageUrlBuilder.FromBasePath(i.ImgPath), i.FillColor))
+                .ToList(),
             article.Attributes.Select(a => new ArticleAttributeDto(a.Key, a.Value)).ToList(),
-            sizes,
+            materials,
+            fabricMaterials,
+            fabrics,
             colors,
-            angles,
             variantDtos,
+            defaultVariant?.Id,
             cardPrice?.Price ?? fallbackPrice,
             cardPrice?.ShowFrom ?? variantDtos.Select(v => v.Price.FinalPrice).Distinct().Count() > 1,
-            StockStateCalculator.FromVariantStocks(article.Variants.Select(v => v.Stock), threshold));
+            variantDtos.Count == 0 ? new StockStateDto(StockStates.OutOfStock, 0) : StockStateCalculator.Available);
     }
 
+    public async Task<SuggestResultDto> SuggestAsync(string query, string language, CancellationToken cancellationToken = default)
+    {
+        const int maxArticles = 6;
+        const int maxCategories = 4;
+        language = NormalizeLang(language);
+        var term = (query ?? string.Empty).Trim();
+        if (term.Length < 2)
+        {
+            return new SuggestResultDto([], []);
+        }
+
+        var articles = await _db.Articles.AsNoTracking()
+            .Where(a => a.IsActive && !a.IsDeleted
+                        && (a.Name.Contains(term)
+                            || (a.NameEn != null && a.NameEn.Contains(term))
+                            || a.Variants.Any(v =>
+                                !v.IsDeleted
+                                && v.IsActive
+                                && ((v.Name != null && v.Name.Contains(term))
+                                    || (v.Color != null && (v.Color.NameMk.Contains(term) || (v.Color.NameEn != null && v.Color.NameEn.Contains(term))))
+                                    || (v.Fabric != null && (v.Fabric.NameMk.Contains(term) || (v.Fabric.NameEn != null && v.Fabric.NameEn.Contains(term))))
+                                    || (v.FabricMaterial != null && (v.FabricMaterial.NameMk.Contains(term) || (v.FabricMaterial.NameEn != null && v.FabricMaterial.NameEn.Contains(term))))))))
+            .OrderByDescending(a => a.Name.StartsWith(term) || (a.NameEn != null && a.NameEn.StartsWith(term)))
+            .ThenBy(a => a.Name)
+            .Take(maxArticles)
+            .Select(a => new
+            {
+                a.Id,
+                a.Name,
+                a.NameEn,
+                a.Slug,
+                a.ImgPath,
+                CategorySlug = a.Category.Slug,
+                Variants = a.Variants
+                    .Where(v => !v.IsDeleted && v.IsActive)
+                    .Select(v => new
+                    {
+                        v.Id,
+                        v.Name,
+                        v.ColorId,
+                        v.IsDefault,
+                        ColorMk = v.Color != null ? v.Color.NameMk : null,
+                        ColorEn = v.Color != null ? v.Color.NameEn : null,
+                        FabricMk = v.Fabric != null ? v.Fabric.NameMk : null,
+                        FabricEn = v.Fabric != null ? v.Fabric.NameEn : null,
+                        FabricMaterialMk = v.FabricMaterial != null ? v.FabricMaterial.NameMk : null,
+                        FabricMaterialEn = v.FabricMaterial != null ? v.FabricMaterial.NameEn : null,
+                        ImgPath = v.Image != null ? v.Image.ImgPath : null,
+                    })
+                    .ToList(),
+            })
+            .ToListAsync(cancellationToken);
+
+        var prices = await _pricing.GetArticlePricesAsync(articles.Select(a => a.Id).ToList(), cancellationToken);
+        var articleDtos = articles
+            .Where(a => prices.ContainsKey(a.Id))
+            .Select(a =>
+            {
+                var articleName = LocalizedName.ResolveArticle(language, a.Name, a.NameEn);
+                var matched = a.Variants
+                    .Select(v => new
+                    {
+                        v.Id,
+                        v.Name,
+                        v.ColorId,
+                        v.IsDefault,
+                        v.ImgPath,
+                        Hit = (!string.IsNullOrEmpty(v.Name) && v.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+                              || (!string.IsNullOrEmpty(v.ColorMk) && v.ColorMk.Contains(term, StringComparison.OrdinalIgnoreCase))
+                              || (!string.IsNullOrEmpty(v.ColorEn) && v.ColorEn.Contains(term, StringComparison.OrdinalIgnoreCase))
+                              || (!string.IsNullOrEmpty(v.FabricMk) && v.FabricMk.Contains(term, StringComparison.OrdinalIgnoreCase))
+                              || (!string.IsNullOrEmpty(v.FabricEn) && v.FabricEn.Contains(term, StringComparison.OrdinalIgnoreCase))
+                              || (!string.IsNullOrEmpty(v.FabricMaterialMk) && v.FabricMaterialMk.Contains(term, StringComparison.OrdinalIgnoreCase))
+                              || (!string.IsNullOrEmpty(v.FabricMaterialEn) && v.FabricMaterialEn.Contains(term, StringComparison.OrdinalIgnoreCase)),
+                    })
+                    .Where(v => v.Hit)
+                    .OrderByDescending(v => v.ImgPath != null)
+                    .ThenByDescending(v => v.IsDefault)
+                    .ThenBy(v => v.Id)
+                    .FirstOrDefault();
+
+                var displayName = matched?.Name is { Length: > 0 } vn
+                    ? $"{articleName} — {vn.Trim()}"
+                    : articleName;
+                var thumbPath = matched?.ImgPath ?? a.ImgPath;
+                return new SuggestArticleDto(
+                    a.Id,
+                    displayName,
+                    a.Slug,
+                    a.CategorySlug,
+                    ImageUrlBuilder.FromBasePath(thumbPath).Thumbnail,
+                    prices[a.Id].Price,
+                    matched?.ColorId);
+            })
+            .ToList();
+
+        var categories = await _db.Categories.AsNoTracking()
+            .Where(c => c.IsActive
+                        && (c.Name.Contains(term) || (c.NameEn != null && c.NameEn.Contains(term))))
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.Id)
+            .Take(maxCategories)
+            .Select(c => new
+            {
+                c.Id,
+                c.Name,
+                c.NameEn,
+                c.Slug,
+                ParentName = c.Parent != null ? c.Parent.Name : null,
+                ParentNameEn = c.Parent != null ? c.Parent.NameEn : null,
+            })
+            .ToListAsync(cancellationToken);
+
+        var categoryDtos = categories
+            .Select(c => new SuggestCategoryDto(
+                c.Id,
+                LocalizedName.Resolve(language, c.Name, c.NameEn),
+                c.Slug,
+                c.ParentName is null ? null : LocalizedName.Resolve(language, c.ParentName, c.ParentNameEn)))
+            .ToList();
+
+        return new SuggestResultDto(articleDtos, categoryDtos);
+    }
     public async Task<IReadOnlyList<BannerDto>> GetBannersAsync(string language, CancellationToken cancellationToken = default)
     {
         language = NormalizeLang(language);
@@ -324,20 +728,6 @@ public sealed class CatalogService : ICatalogService
             LocalizedName.Resolve(language, p.Name, p.NameEn),
             string.IsNullOrWhiteSpace(p.ImgPath) ? null : $"/media/{p.ImgPath.TrimStart('/')}",
             p.ArticleSlug)).ToList();
-    }
-
-    private async Task<int> GetLowStockThresholdAsync(CancellationToken cancellationToken)
-    {
-        var value = await _cache.GetOrCreateAsync("low-stock-threshold", async entry =>
-        {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(_cacheOptions.PublicSettingsMinutes);
-            var raw = await _db.Settings.AsNoTracking()
-                .Where(s => s.Key == SettingKeys.LowStockThreshold)
-                .Select(s => s.Value)
-                .FirstOrDefaultAsync(cancellationToken);
-            return int.TryParse(raw, out var v) ? v : 5;
-        });
-        return value;
     }
 
     private static string NormalizeLang(string? language)

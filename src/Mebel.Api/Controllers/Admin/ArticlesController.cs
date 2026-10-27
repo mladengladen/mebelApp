@@ -67,10 +67,13 @@ public sealed class ArticlesController : AdminApiControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id:int}/image")]
+    /// <summary>
+    /// Uploads an image (3:2, processed to 300x200 / 600x400 / 1800x1200 WebP) before it is attached to an article.
+    /// Pass the returned stagingId in the create/update request's images.
+    /// </summary>
+    [HttpPost("images/stage")]
     [RequestSizeLimit(6_000_000)]
-    public async Task<ActionResult<AdminArticleDetailDto>> UploadImage(
-        int id,
+    public async Task<ActionResult<StagedImageDto>> StageImage(
         IFormFile file,
         CancellationToken cancellationToken)
     {
@@ -80,6 +83,31 @@ public sealed class ArticlesController : AdminApiControllerBase
         }
 
         await using var stream = file.OpenReadStream();
-        return Ok(await _service.SetImageAsync(id, stream, file.FileName, cancellationToken));
+        return Ok(await _service.StageImageAsync(stream, file.FileName, cancellationToken));
     }
+
+    /// <summary>Appends an image (3:2) to the article's gallery.</summary>
+    [HttpPost("{id:int}/images")]
+    [RequestSizeLimit(6_000_000)]
+    public async Task<ActionResult<AdminArticleDetailDto>> AddImage(
+        int id,
+        IFormFile file,
+        [FromForm] string? fillColor,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { code = "InvalidImage", message = "Image file is required." });
+        }
+
+        await using var stream = file.OpenReadStream();
+        return Ok(await _service.AddImageAsync(id, stream, file.FileName, fillColor, cancellationToken));
+    }
+
+    [HttpDelete("{id:int}/images/{imageId:int}")]
+    public async Task<ActionResult<AdminArticleDetailDto>> DeleteImage(
+        int id,
+        int imageId,
+        CancellationToken cancellationToken)
+        => Ok(await _service.DeleteImageAsync(id, imageId, cancellationToken));
 }

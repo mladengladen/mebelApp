@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { BilingualField } from '../../../components/ui/BilingualField'
 import { Button } from '../../../components/ui/Button'
+import { FormField } from '../../../components/ui/FormField'
 import { Input } from '../../../components/ui/Input'
 import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
@@ -13,41 +15,44 @@ import {
   type AdminOption,
   type UpsertOption,
 } from '../api/adminCatalogApi'
+import { errorCodeOf, fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
 
-type Kind = 'Colors' | 'Sizes' | 'Angles'
+const HEX = /^#[0-9a-fA-F]{6}$/
+const DEFAULT_HEX = '#CCCCCC'
 
-const emptyForm = (kind: Kind): UpsertOption => ({
+const emptyForm = (): UpsertOption => ({
   nameMk: '',
   nameEn: '',
-  hexCode: kind === 'Colors' ? '#CCCCCC' : undefined,
+  hexCode: DEFAULT_HEX,
   sortOrder: 0,
   isActive: true,
 })
 
-export function AdminOptionsPage({ kind }: { kind: Kind }) {
+/** Colors: the list used by article variants, fabrics and the shop color filter. */
+export function AdminColorsPage() {
   const { t } = useTranslation(['admin', 'common'])
   const { authFetch } = useAuth()
   const { onMkBlur, translating, translateNote } = useTranslateOnBlur()
+  const duplicate = useDuplicateCheck('Colors')
   const [items, setItems] = useState<AdminOption[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [hexError, setHexError] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [form, setForm] = useState<UpsertOption>(emptyForm(kind))
-
-  const titleKey =
-    kind === 'Colors' ? 'colorsTitle' : kind === 'Sizes' ? 'sizesTitle' : 'anglesTitle'
+  const [form, setForm] = useState<UpsertOption>(emptyForm())
 
   async function reload() {
-    setItems(await listOptions(kind, authFetch))
+    setItems(await listOptions('Colors', authFetch))
   }
 
   useEffect(() => {
     let cancelled = false
     void (async () => {
       try {
-        const data = await listOptions(kind, authFetch)
+        const data = await listOptions('Colors', authFetch)
         if (!cancelled) setItems(data)
       } catch {
         if (!cancelled) setError(t('admin:errors.catalogLoadFailed'))
@@ -58,43 +63,60 @@ export function AdminOptionsPage({ kind }: { kind: Kind }) {
     return () => {
       cancelled = true
     }
-  }, [authFetch, kind, t])
+  }, [authFetch, t])
 
   function startEdit(item: AdminOption) {
     setEditingId(item.id)
     setForm({
       nameMk: item.nameMk,
       nameEn: item.nameEn ?? '',
-      hexCode: item.hexCode ?? '',
+      hexCode: item.hexCode ?? DEFAULT_HEX,
       sortOrder: item.sortOrder,
       isActive: item.isActive,
     })
     setError(null)
+    setNameError(null)
+    setHexError(null)
   }
 
   function startCreate() {
     setEditingId(null)
-    setForm(emptyForm(kind))
+    setForm(emptyForm())
     setError(null)
+    setNameError(null)
+    setHexError(null)
   }
+
+  const hex = form.hexCode ?? ''
+  const pickerValue = HEX.test(hex) ? hex.toLowerCase() : DEFAULT_HEX.toLowerCase()
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    setSaving(true)
     setError(null)
+    if (!form.nameMk.trim()) {
+      setNameError(t('admin:errors.NameRequired'))
+      return
+    }
+    if (!HEX.test(hex)) {
+      setHexError(t('admin:errors.InvalidHex'))
+      return
+    }
+    setSaving(true)
     try {
       const body: UpsertOption = {
         ...form,
+        nameMk: form.nameMk.trim(),
         nameEn: form.nameEn?.trim() || null,
-        hexCode: kind === 'Colors' ? form.hexCode || null : null,
+        hexCode: hex.toUpperCase(),
       }
-      if (editingId == null) await createOption(kind, body, authFetch)
-      else await updateOption(kind, editingId, body, authFetch)
+      if (editingId == null) await createOption('Colors', body, authFetch)
+      else await updateOption('Colors', editingId, body, authFetch)
       await reload()
       startCreate()
     } catch (err) {
-      const code = (err as { code?: string }).code
-      setError(t(`admin:errors.${code ?? 'generic'}`, { defaultValue: t('admin:errors.generic') }))
+      const code = errorCodeOf(err)
+      if (fieldOfErrorCode(code) === 'name') setNameError(duplicate.message('name'))
+      else setError(t(`admin:errors.${code ?? 'generic'}`, { defaultValue: t('admin:errors.generic') }))
     } finally {
       setSaving(false)
     }
@@ -108,10 +130,10 @@ export function AdminOptionsPage({ kind }: { kind: Kind }) {
     if (!window.confirm(t('admin:confirmDeleteOption'))) return
     setSaving(true)
     try {
-      await deleteOption(kind, item.id, authFetch)
+      await deleteOption('Colors', item.id, authFetch)
       await reload()
     } catch (err) {
-      const code = (err as { code?: string }).code
+      const code = errorCodeOf(err)
       setError(t(`admin:errors.${code ?? 'generic'}`, { defaultValue: t('admin:errors.generic') }))
     } finally {
       setSaving(false)
@@ -132,54 +154,79 @@ export function AdminOptionsPage({ kind }: { kind: Kind }) {
         <Link to="/admin" className="text-sm text-[var(--color-accent)]">
           ← {t('admin:adminHome')}
         </Link>
-        <h1 className="text-2xl font-semibold">{t(`admin:${titleKey}`)}</h1>
+        <h1 className="text-2xl font-semibold">{t('admin:colorsTitle')}</h1>
         <p className="text-sm text-[var(--color-text-muted)]">{t('admin:optionsHint')}</p>
       </div>
 
       <form
-        className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] p-4"
+        className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] p-4"
         onSubmit={(e) => void onSubmit(e)}
+        noValidate
       >
         <h2 className="font-medium">{editingId == null ? t('admin:createOption') : t('admin:editOption')}</h2>
-        <label className="block space-y-1 text-sm">
-          <span>{t('admin:nameMk')}</span>
-          <Input
-            value={form.nameMk}
-            onChange={(e) => setForm({ ...form, nameMk: e.target.value })}
-            onBlur={() => void onMkBlur(form.nameMk, form.nameEn ?? '', (v) => setForm((f) => ({ ...f, nameEn: v })))}
-            required
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('admin:nameEn')}</span>
-          <Input value={form.nameEn ?? ''} onChange={(e) => setForm({ ...form, nameEn: e.target.value })} />
-        </label>
+        <BilingualField
+          label={t('admin:name')}
+          required
+          mk={form.nameMk}
+          en={form.nameEn ?? ''}
+          error={nameError}
+          onMkChange={(v) => {
+            setNameError(null)
+            setForm((f) => ({ ...f, nameMk: v }))
+          }}
+          onEnChange={(v) => setForm((f) => ({ ...f, nameEn: v }))}
+          onMkBlur={() => {
+            void onMkBlur(form.nameMk, form.nameEn ?? '', (v) => setForm((f) => ({ ...f, nameEn: v })))
+            void duplicate.check('name', form.nameMk, { excludeId: editingId }).then((msg) => msg && setNameError(msg))
+          }}
+        />
         {translating ? <p className="text-xs text-[var(--color-text-muted)]">{t('admin:translating')}</p> : null}
-        {translateNote ? <p className="text-xs text-[var(--color-warning,var(--color-text-muted))]">{t('admin:translateUnavailable')}</p> : null}
-        {kind === 'Colors' ? (
-          <label className="block space-y-1 text-sm">
-            <span>{t('admin:hexCode')}</span>
-            <Input
-              value={form.hexCode ?? ''}
-              onChange={(e) => setForm({ ...form, hexCode: e.target.value })}
-              placeholder="#AABBCC"
+        {translateNote ? <p className="text-xs text-[var(--color-text-muted)]">{t('admin:translateUnavailable')}</p> : null}
+
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="block">
+            <span className="mb-2 block text-xs font-medium tracking-wide text-[var(--color-text-soft)]">{t('admin:colorPicker')}</span>
+            <input
+              type="color"
+              value={pickerValue}
+              onChange={(e) => {
+                setHexError(null)
+                setForm((f) => ({ ...f, hexCode: e.target.value.toUpperCase() }))
+              }}
+              className="size-12 cursor-pointer rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-transparent p-1"
             />
           </label>
-        ) : null}
-        <label className="block space-y-1 text-sm">
-          <span>{t('admin:sortOrder')}</span>
-          <Input
-            type="number"
-            value={String(form.sortOrder)}
-            onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) || 0 })}
-          />
-        </label>
+          <FormField label={t('admin:hexCode')} required error={hexError} className="w-40">
+            {(control) => (
+              <Input
+                {...control}
+                value={hex}
+                maxLength={7}
+                placeholder="#AABBCC"
+                autoCapitalize="characters"
+                spellCheck={false}
+                onChange={(e) => {
+                  setHexError(null)
+                  const raw = e.target.value.trim()
+                  setForm((f) => ({ ...f, hexCode: raw && !raw.startsWith('#') ? `#${raw}` : raw }))
+                }}
+              />
+            )}
+          </FormField>
+        </div>
+
+        <FormField label={t('admin:sortOrder')} className="max-w-40">
+          {(control) => (
+            <Input
+              {...control}
+              type="number"
+              value={String(form.sortOrder)}
+              onChange={(e) => setForm({ ...form, sortOrder: Number(e.target.value) || 0 })}
+            />
+          )}
+        </FormField>
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.isActive}
-            onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-          />
+          <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
           {t('admin:isActive')}
         </label>
         {error ? <p className="text-sm text-[var(--color-danger)]">{error}</p> : null}
@@ -198,7 +245,7 @@ export function AdminOptionsPage({ kind }: { kind: Kind }) {
       <ul className="divide-y divide-[var(--color-border)] rounded-[var(--radius-md)] border border-[var(--color-border)]">
         {items.map((item) => (
           <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-            {kind === 'Colors' && item.hexCode ? (
+            {item.hexCode ? (
               <span
                 className="inline-block size-6 rounded-full border border-[var(--color-border)]"
                 style={{ backgroundColor: item.hexCode }}
@@ -211,7 +258,7 @@ export function AdminOptionsPage({ kind }: { kind: Kind }) {
                 {item.nameEn ? <span className="text-[var(--color-text-muted)]"> / {item.nameEn}</span> : null}
               </p>
               <p className="text-xs text-[var(--color-text-muted)]">
-                #{item.sortOrder} · {item.isActive ? t('admin:active') : t('admin:inactive')}
+                {item.hexCode ? `${item.hexCode} · ` : ''}#{item.sortOrder} · {item.isActive ? t('admin:active') : t('admin:inactive')}
                 {item.inUse ? ` · ${t('admin:inUse')}` : ''}
               </p>
             </div>
@@ -226,14 +273,4 @@ export function AdminOptionsPage({ kind }: { kind: Kind }) {
       </ul>
     </div>
   )
-}
-
-export function AdminColorsPage() {
-  return <AdminOptionsPage kind="Colors" />
-}
-export function AdminSizesPage() {
-  return <AdminOptionsPage kind="Sizes" />
-}
-export function AdminAnglesPage() {
-  return <AdminOptionsPage kind="Angles" />
 }

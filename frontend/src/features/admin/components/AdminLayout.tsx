@@ -29,8 +29,9 @@ const groups = [
       { to: '/admin/categories', key: 'categoriesNav' },
       { to: '/admin/promotions', key: 'promotionsNav' },
       { to: '/admin/colors', key: 'colorsNav' },
-      { to: '/admin/sizes', key: 'sizesNav' },
-      { to: '/admin/angles', key: 'anglesNav' },
+      { to: '/admin/materials', key: 'materialsNav' },
+      { to: '/admin/fabric-materials', key: 'fabricMaterialsNav' },
+      { to: '/admin/fabrics', key: 'fabricsNav' },
     ],
   },
   {

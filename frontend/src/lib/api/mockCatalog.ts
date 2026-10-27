@@ -1,9 +1,11 @@
 import type { PriceDto } from '../../components/price/Price'
+import { tryMockAdminCatalog } from './mockAdminCatalog'
 import { tryMockCheckout, type MockVariant } from './mockCheckout'
 import { tryMockAccount } from './mockAccount'
 
 type StockState = { state: string; stockLeft: number | null }
 type Images = { thumbnail: string | null; card: string | null; full: string | null }
+type Option = { id: number; name: string; hexCode: string | null }
 
 function price(original: number, final: number, promoId: number | null = null): PriceDto {
   const discountAmount = Math.round((original - final) * 100) / 100
@@ -23,80 +25,152 @@ function photo(name: string): Images {
   return { thumbnail: `${base}-320.webp`, card: `${base}-800.webp`, full: `${base}-1400.webp` }
 }
 
-const categories = [
+type MockCategory = { id: number; name: string; slug: string; parentId: number | null; sortOrder: number; children: MockCategory[] }
+
+const categories: MockCategory[] = [
   {
     id: 1,
     name: 'Sofas',
     slug: 'sofas',
     parentId: null,
     sortOrder: 0,
-    children: [] as { id: number; name: string; slug: string; parentId: number; sortOrder: number; children: [] }[],
+    children: [{ id: 4, name: 'Corner sofas', slug: 'corner-sofas', parentId: 1, sortOrder: 0, children: [] }],
   },
   { id: 2, name: 'Tables', slug: 'tables', parentId: null, sortOrder: 1, children: [] },
-  { id: 3, name: 'Chairs', slug: 'chairs', parentId: null, sortOrder: 2, children: [] },
+  {
+    id: 3,
+    name: 'Chairs',
+    slug: 'chairs',
+    parentId: null,
+    sortOrder: 2,
+    children: [{ id: 5, name: 'Lounge chairs', slug: 'lounge-chairs', parentId: 3, sortOrder: 0, children: [] }],
+  },
 ]
+
+/** The slug of a category plus its parent's, so a main category also lists its subcategories' articles. */
+function slugScope(slug: string): string[] {
+  const own = categories.flatMap((c) => [c, ...c.children]).find((c) => c.slug === slug)
+  if (!own) return [slug]
+  const parent = categories.find((c) => c.id === own.parentId)
+  return parent ? [own.slug, parent.slug] : [own.slug]
+}
+
+const COLORS: Option[] = [
+  { id: 1, name: 'Gray', hexCode: '#8a8a8a' },
+  { id: 2, name: 'Beige', hexCode: '#d2b48c' },
+  { id: 3, name: 'Cognac', hexCode: '#9a5b34' },
+]
+const colorsOf = (...ids: number[]) => COLORS.filter((c) => ids.includes(c.id))
+
+const MATERIALS: Option[] = [
+  { id: 1, name: 'Oak', hexCode: null },
+  { id: 2, name: 'Metal', hexCode: null },
+]
+const FABRIC_MATERIALS: Option[] = [
+  { id: 1, name: 'Cotton', hexCode: null },
+  { id: 2, name: 'Polyester', hexCode: null },
+]
+const FABRICS: Option[] = [
+  { id: 1, name: 'Velvet', hexCode: '#4A3728' },
+  { id: 2, name: 'Linen', hexCode: '#C4B7A6' },
+  { id: 3, name: 'Bouclé', hexCode: '#E8E0D5' },
+]
+const materialsOf = (...ids: number[]) => MATERIALS.filter((m) => ids.includes(m.id))
+const fabricMaterialsOf = (...ids: number[]) => FABRIC_MATERIALS.filter((m) => ids.includes(m.id))
+const fabricsOf = (...ids: number[]) => FABRICS.filter((f) => ids.includes(f.id))
+
+type MockVariantRow = {
+  id: number
+  sku: string
+  name?: string | null
+  fabricMaterialId?: number | null
+  fabricId?: number | null
+  colorId: number | null
+  width: number | null
+  height: number | null
+  depth: number | null
+  price: PriceDto
+  stockState: StockState
+  isActive: boolean
+  isDefault: boolean
+  image: Images | null
+}
+
+const inStock: StockState = { state: 'InStock', stockLeft: null }
 
 const articles = [
   {
     id: 1,
     name: 'Skopje Corner Sofa',
     slug: 'skopje-corner-sofa',
-    categorySlug: 'sofas',
-    categoryName: 'Sofas',
+    categorySlug: 'corner-sofas',
+    categoryName: 'Corner sofas',
     description: 'Comfortable corner sofa for the living room.',
     images: photo('corner-sofa'),
+    gallery: [photo('corner-sofa'), photo('lounge-chair'), photo('chair')],
     price: price(45990, 41391, 1),
     showFrom: true,
-    stockState: { state: 'InStock', stockLeft: null } as StockState,
+    stockState: inStock,
     hasPromotion: true,
-    attributes: [
+    specifications: [
       { key: 'Material', value: 'Fabric' },
       { key: 'Style', value: 'Contemporary' },
     ],
-    availableSizes: [
-      { id: 1, name: '200x90 cm', hexCode: null },
-      { id: 2, name: '180x90 cm', hexCode: null },
-    ],
-    availableColors: [
-      { id: 1, name: 'Gray', hexCode: '#8a8a8a' },
-      { id: 2, name: 'Beige', hexCode: '#d2b48c' },
-    ],
-    availableAngles: [
-      { id: 1, name: 'Left', hexCode: null },
-      { id: 2, name: 'Right', hexCode: null },
-    ],
+    availableMaterials: materialsOf(1),
+    availableFabricMaterials: fabricMaterialsOf(1, 2),
+    availableColors: colorsOf(1, 2),
+    availableFabrics: fabricsOf(1, 2),
+    defaultVariantId: 101,
     variants: [
       {
         id: 101,
-        sku: 'SOFA-SKP-200-GRAY-L',
-        sizeId: 1,
+        sku: 'SOFA-SKP-200-GRAY',
+        name: 'Gray velvet',
+        fabricMaterialId: 1,
+        fabricId: 1,
         colorId: 1,
-        angleId: 1,
+        width: 200,
+        height: 85,
+        depth: 90,
         price: price(45990, 41391, 1),
-        stockState: { state: 'InStock', stockLeft: null },
+        stockState: inStock,
         isActive: true,
+        isDefault: true,
+        image: photo('corner-sofa'),
       },
       {
         id: 102,
-        sku: 'SOFA-SKP-200-GRAY-R',
-        sizeId: 1,
+        sku: 'SOFA-SKP-240-GRAY',
+        name: 'Gray velvet wide',
+        fabricMaterialId: 1,
+        fabricId: 1,
         colorId: 1,
-        angleId: 2,
-        price: price(45990, 41391, 1),
-        stockState: { state: 'InStock', stockLeft: null },
+        width: 240,
+        height: 85,
+        depth: 100,
+        price: price(52990, 47691, 1),
+        stockState: inStock,
         isActive: true,
+        isDefault: false,
+        image: photo('corner-sofa'),
       },
       {
         id: 103,
-        sku: 'SOFA-SKP-180-BEIGE-L',
-        sizeId: 2,
+        sku: 'SOFA-SKP-200-BEIGE',
+        name: 'Beige linen',
+        fabricMaterialId: 1,
+        fabricId: 2,
         colorId: 2,
-        angleId: 1,
+        width: 200,
+        height: 85,
+        depth: 90,
         price: price(42990, 38691, 1),
-        stockState: { state: 'LowStock', stockLeft: 3 },
+        stockState: inStock,
         isActive: true,
+        isDefault: false,
+        image: photo('lounge-chair'),
       },
-    ],
+    ] as MockVariantRow[],
   },
   {
     id: 2,
@@ -106,26 +180,34 @@ const articles = [
     categoryName: 'Tables',
     description: 'Oak wood dining table.',
     images: photo('dining-table'),
+    gallery: [photo('dining-table')],
     price: price(18990, 18990),
     showFrom: false,
-    stockState: { state: 'InStock', stockLeft: null } as StockState,
+    stockState: inStock,
     hasPromotion: false,
-    attributes: [{ key: 'Material', value: 'Oak' }],
-    availableSizes: [{ id: 1, name: '200x90 cm', hexCode: null }],
-    availableColors: [] as { id: number; name: string; hexCode: string | null }[],
-    availableAngles: [] as { id: number; name: string; hexCode: string | null }[],
+    specifications: [{ key: 'Material', value: 'Oak' }],
+    availableMaterials: materialsOf(1),
+    availableFabricMaterials: [] as Option[],
+    availableColors: [] as Option[],
+    availableFabrics: [] as Option[],
+    defaultVariantId: 201,
     variants: [
       {
         id: 201,
         sku: 'TBL-OHR-200',
-        sizeId: 1,
+        fabricMaterialId: null,
+        fabricId: null,
         colorId: null,
-        angleId: null,
+        width: 200,
+        height: 75,
+        depth: 90,
         price: price(18990, 18990),
-        stockState: { state: 'InStock', stockLeft: null },
+        stockState: inStock,
         isActive: true,
+        isDefault: true,
+        image: null,
       },
-    ],
+    ] as MockVariantRow[],
   },
   {
     id: 3,
@@ -135,86 +217,90 @@ const articles = [
     categoryName: 'Chairs',
     description: 'Upholstered chair.',
     images: photo('chair'),
+    gallery: [photo('chair'), photo('lounge-chair')],
     price: price(4990, 4990),
     showFrom: false,
-    stockState: { state: 'LowStock', stockLeft: 2 } as StockState,
+    stockState: inStock,
     hasPromotion: false,
-    attributes: [{ key: 'Material', value: 'Fabric' }],
-    availableSizes: [] as { id: number; name: string; hexCode: string | null }[],
-    availableColors: [
-      { id: 1, name: 'Gray', hexCode: '#8a8a8a' },
-      { id: 2, name: 'Beige', hexCode: '#d2b48c' },
-    ],
-    availableAngles: [] as { id: number; name: string; hexCode: string | null }[],
+    specifications: [{ key: 'Material', value: 'Fabric' }],
+    availableMaterials: materialsOf(2),
+    availableFabricMaterials: fabricMaterialsOf(2),
+    availableColors: colorsOf(1, 2),
+    availableFabrics: fabricsOf(1),
+    defaultVariantId: 301,
     variants: [
       {
         id: 301,
         sku: 'CHR-BTL-GRAY',
-        sizeId: null,
+        fabricMaterialId: 2,
+        fabricId: 1,
         colorId: 1,
-        angleId: null,
+        width: 45,
+        height: 90,
+        depth: 50,
         price: price(4990, 4990),
-        stockState: { state: 'InStock', stockLeft: null },
+        stockState: inStock,
         isActive: true,
+        isDefault: true,
+        image: photo('chair'),
       },
       {
         id: 302,
         sku: 'CHR-BTL-BEIGE',
-        sizeId: null,
+        fabricMaterialId: 2,
+        fabricId: 1,
         colorId: 2,
-        angleId: null,
+        width: 45,
+        height: 90,
+        depth: 50,
         price: price(4990, 4990),
-        stockState: { state: 'LowStock', stockLeft: 2 },
+        stockState: inStock,
         isActive: true,
+        isDefault: false,
+        image: photo('lounge-chair'),
       },
-    ],
+    ] as MockVariantRow[],
   },
   {
     id: 4,
     name: 'Prilep Lounge Chair',
     slug: 'prilep-lounge-chair',
-    categorySlug: 'chairs',
-    categoryName: 'Chairs',
+    categorySlug: 'lounge-chairs',
+    categoryName: 'Lounge chairs',
     description: 'Soft lounge chair for reading corners.',
     images: photo('lounge-chair'),
+    gallery: [photo('lounge-chair')],
     price: price(12990, 10990, 2),
     showFrom: false,
-    stockState: { state: 'InStock', stockLeft: null } as StockState,
+    stockState: inStock,
     hasPromotion: true,
-    attributes: [{ key: 'Material', value: 'Leatherette' }],
-    availableSizes: [] as { id: number; name: string; hexCode: string | null }[],
-    availableColors: [{ id: 3, name: 'Cognac', hexCode: '#9a5b34' }],
-    availableAngles: [] as { id: number; name: string; hexCode: string | null }[],
+    specifications: [{ key: 'Material', value: 'Leatherette' }],
+    availableMaterials: materialsOf(1),
+    availableFabricMaterials: fabricMaterialsOf(1),
+    availableColors: colorsOf(3),
+    availableFabrics: fabricsOf(2),
+    defaultVariantId: 401,
     variants: [
       {
         id: 401,
         sku: 'CHR-PRL-COG',
-        sizeId: null,
+        fabricMaterialId: 1,
+        fabricId: 2,
         colorId: 3,
-        angleId: null,
+        width: 80,
+        height: 85,
+        depth: 85,
         price: price(12990, 10990, 2),
-        stockState: { state: 'InStock', stockLeft: null },
+        stockState: inStock,
         isActive: true,
+        isDefault: true,
+        image: null,
       },
-    ],
+    ] as MockVariantRow[],
   },
 ]
 
-const filterOptions = {
-  colors: [
-    { id: 1, name: 'Gray', hexCode: '#8a8a8a' },
-    { id: 2, name: 'Beige', hexCode: '#d2b48c' },
-    { id: 3, name: 'Cognac', hexCode: '#9a5b34' },
-  ],
-  sizes: [
-    { id: 1, name: '200x90 cm', hexCode: null },
-    { id: 2, name: '180x90 cm', hexCode: null },
-  ],
-  angles: [
-    { id: 1, name: 'Left', hexCode: null },
-    { id: 2, name: 'Right', hexCode: null },
-  ],
-}
+type MockArticle = (typeof articles)[number]
 
 const banners = [
   {
@@ -238,13 +324,20 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
-function cardOf(a: (typeof articles)[number]) {
+function cardOf(a: MockArticle, colorIds: number[] = []) {
+  const matched =
+    colorIds.length > 0
+      ? a.variants.find((v) => v.colorId != null && colorIds.includes(v.colorId) && v.image) ??
+        a.variants.find((v) => v.colorId != null && colorIds.includes(v.colorId))
+      : a.variants.find((v) => v.isDefault) ?? a.variants[0]
   return {
     id: a.id,
     name: a.name,
     slug: a.slug,
     categorySlug: a.categorySlug,
-    images: a.images,
+    images: matched?.image ?? a.images,
+    imageFillColor: null,
+    preselectColorId: matched?.colorId ?? null,
     price: a.price,
     showFrom: a.showFrom,
     stockState: a.stockState,
@@ -252,22 +345,84 @@ function cardOf(a: (typeof articles)[number]) {
   }
 }
 
+function detailsOf(a: MockArticle) {
+  return {
+    ...a,
+    imageFillColor: null,
+    gallery: a.gallery.map((images, i) => ({ id: i + 1, sortOrder: i, images, fillColor: null })),
+    variants: a.variants.map((v) => {
+      const fabricMaterial = a.availableFabricMaterials?.find((m) => m.id === v.fabricMaterialId)
+      const fabric = a.availableFabrics.find((f) => f.id === v.fabricId)
+      const color = a.availableColors.find((c) => c.id === v.colorId)
+      return {
+        ...v,
+        name: v.name ?? ([fabric?.name, color?.name].filter(Boolean).join(' · ') || null),
+        fabricMaterialName: fabricMaterial?.name ?? null,
+        fabricName: fabric?.name ?? null,
+        colorName: color?.name ?? null,
+        dimensions:
+          v.width != null || v.height != null || v.depth != null
+            ? `${[v.width, v.height, v.depth].filter((n) => n != null).join(' x ')} cm`
+            : null,
+        imageId: null,
+        imageFillColor: null,
+      }
+    }),
+  }
+}
+
 function findMockVariant(variantId: number): MockVariant | null {
   for (const a of articles) {
     const v = a.variants.find((x) => x.id === variantId)
     if (v) {
+      const fabricMaterial = a.availableFabricMaterials?.find((m) => m.id === v.fabricMaterialId)
+      const fabric = a.availableFabrics.find((f) => f.id === v.fabricId)
+      const color = a.availableColors.find((c) => c.id === v.colorId)
+      const dims =
+        v.width != null || v.height != null || v.depth != null
+          ? `${[v.width, v.height, v.depth].filter((n) => n != null).join(' x ')} cm`
+          : null
       return {
         variantId: v.id,
         articleName: a.name,
         articleSlug: a.slug,
-        imageUrl: a.images.thumbnail,
+        imageUrl: (v.image ?? a.images).thumbnail,
         price: v.price,
         stockState: v.stockState.state,
         stockLeft: v.stockState.stockLeft,
+        fabricMaterialName: fabricMaterial?.name ?? null,
+        fabricName: fabric?.name ?? null,
+        colorName: color?.name ?? null,
+        dimensions: dims,
       }
     }
   }
   return null
+}
+
+/** Filter values for the articles inside one category scope (empty slug = every article). */
+function filterOptionsFor(slug: string | null) {
+  const scope = slug ? slugScope(slug) : null
+  const list = scope ? articles.filter((a) => scope.includes(a.categorySlug)) : articles
+  const variants = list.flatMap((a) => a.variants)
+  const dim = (key: 'width' | 'height' | 'depth') => {
+    const values = variants.map((v) => v[key]).filter((n): n is number => n != null)
+    return { min: values.length ? Math.min(...values) : null, max: values.length ? Math.max(...values) : null }
+  }
+  const colorIds = new Set(variants.map((v) => v.colorId).filter((n): n is number => n != null))
+  const prices = list.map((a) => a.price.finalPrice)
+  return {
+    colors: COLORS.filter((c) => colorIds.has(c.id)),
+    priceMin: prices.length ? Math.min(...prices) : null,
+    priceMax: prices.length ? Math.max(...prices) : null,
+    widthMin: dim('width').min,
+    widthMax: dim('width').max,
+    heightMin: dim('height').min,
+    heightMax: dim('height').max,
+    depthMin: dim('depth').min,
+    depthMax: dim('depth').max,
+    hasInStock: list.some((a) => a.stockState.state !== 'OutOfStock'),
+  }
 }
 
 export function tryMockApi(input: string, init: RequestInit = {}): Response | null {
@@ -279,6 +434,8 @@ export function tryMockApi(input: string, init: RequestInit = {}): Response | nu
   if (checkout) return checkout
   const account = tryMockAccount(path, method, init)
   if (account) return account
+  const admin = tryMockAdminCatalog(path, method, url, init)
+  if (admin) return admin
 
   if (method !== 'GET') {
     // Auth/profile/etc. — quiet success so UI does not explode in mock preview
@@ -289,7 +446,49 @@ export function tryMockApi(input: string, init: RequestInit = {}): Response | nu
   }
 
   if (path === '/api/categories') return jsonResponse(categories)
-  if (path === '/api/filter-options') return jsonResponse(filterOptions)
+  if (path === '/api/filter-options') {
+    return jsonResponse(filterOptionsFor(url.searchParams.get('categorySlug') ?? url.searchParams.get('category')))
+  }
+  if (path === '/api/catalog/suggest') {
+    const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+    if (q.length < 2) return jsonResponse({ articles: [], categories: [] })
+    const flatCats = categories.flatMap((c) => [
+      { id: c.id, name: c.name, slug: c.slug, parentName: null as string | null },
+      ...c.children.map((ch) => ({ id: ch.id, name: ch.name, slug: ch.slug, parentName: c.name as string | null })),
+    ])
+    const hits = articles.flatMap((a) => {
+      const matched = a.variants.find((v) => {
+        const fabric = a.availableFabrics.find((f) => f.id === v.fabricId)
+        const color = a.availableColors.find((c) => c.id === v.colorId)
+        const fabricMaterial = a.availableFabricMaterials?.find((m) => m.id === v.fabricMaterialId)
+        const hay = [v.name, fabric?.name, color?.name, fabricMaterial?.name].filter(Boolean).join(' ').toLowerCase()
+        return hay.includes(q)
+      })
+      const articleHit = a.name.toLowerCase().includes(q)
+      if (!articleHit && !matched) return []
+      const variantLabel =
+        matched?.name ??
+        a.availableFabrics.find((f) => f.id === matched?.fabricId)?.name ??
+        a.availableColors.find((c) => c.id === matched?.colorId)?.name ??
+        null
+      const name = matched && variantLabel ? `${a.name} — ${variantLabel}` : a.name
+      return [
+        {
+          id: a.id,
+          name,
+          slug: a.slug,
+          categorySlug: a.categorySlug,
+          thumbnailUrl: (matched?.image ?? a.images).thumbnail,
+          price: a.price,
+          preselectColorId: matched?.colorId ?? null,
+        },
+      ]
+    })
+    return jsonResponse({
+      articles: hits.slice(0, 6),
+      categories: flatCats.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 4),
+    })
+  }
   if (path === '/api/promotions/banners') return jsonResponse(banners)
   if (path === '/api/public-settings') {
     return jsonResponse({
@@ -311,24 +510,37 @@ export function tryMockApi(input: string, init: RequestInit = {}): Response | nu
     let list = [...articles]
     const category = url.searchParams.get('category')
     const search = url.searchParams.get('search')?.toLowerCase()
-    const inStock = url.searchParams.get('inStock') === 'true'
+    const inStockOnly = url.searchParams.get('inStock') === 'true'
     const minPrice = Number(url.searchParams.get('minPrice') || '')
     const maxPrice = Number(url.searchParams.get('maxPrice') || '')
     const colorIds = url.searchParams.getAll('colorIds').map(Number).filter(Boolean)
-    const sizeIds = url.searchParams.getAll('sizeIds').map(Number).filter(Boolean)
-    const angleIds = url.searchParams.getAll('angleIds').map(Number).filter(Boolean)
     const sort = url.searchParams.get('sort') ?? 'newest'
     const page = Math.max(1, Number(url.searchParams.get('page') || 1))
     const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get('pageSize') || 24)))
 
-    if (category) list = list.filter((a) => a.categorySlug === category)
+    if (category) {
+      const scope = slugScope(category)
+      list = list.filter((a) => scope.includes(a.categorySlug))
+    }
     if (search) list = list.filter((a) => a.name.toLowerCase().includes(search) || a.description.toLowerCase().includes(search))
-    if (inStock) list = list.filter((a) => a.stockState.state !== 'OutOfStock')
+    if (inStockOnly) list = list.filter((a) => a.stockState.state !== 'OutOfStock')
     if (!Number.isNaN(minPrice) && url.searchParams.has('minPrice')) list = list.filter((a) => a.price.finalPrice >= minPrice)
     if (!Number.isNaN(maxPrice) && url.searchParams.has('maxPrice')) list = list.filter((a) => a.price.finalPrice <= maxPrice)
     if (colorIds.length) list = list.filter((a) => a.variants.some((v) => v.colorId != null && colorIds.includes(v.colorId)))
-    if (sizeIds.length) list = list.filter((a) => a.variants.some((v) => v.sizeId != null && sizeIds.includes(v.sizeId)))
-    if (angleIds.length) list = list.filter((a) => a.variants.some((v) => v.angleId != null && angleIds.includes(v.angleId)))
+    // Dimension ranges (cm): an article matches when one of its variants is inside every given range.
+    for (const dim of ['width', 'height', 'depth'] as const) {
+      const cap = dim.charAt(0).toUpperCase() + dim.slice(1)
+      const min = url.searchParams.get(`min${cap}`)
+      const max = url.searchParams.get(`max${cap}`)
+      if (!min && !max) continue
+      list = list.filter((a) =>
+        a.variants.some((v) => {
+          const value = v[dim]
+          if (value == null) return false
+          return (!min || value >= Number(min)) && (!max || value <= Number(max))
+        }),
+      )
+    }
 
     list = (() => {
       switch (sort) {
@@ -345,7 +557,7 @@ export function tryMockApi(input: string, init: RequestInit = {}): Response | nu
 
     const totalCount = list.length
     const totalPages = totalCount === 0 ? 0 : Math.ceil(totalCount / pageSize)
-    const items = list.slice((page - 1) * pageSize, page * pageSize).map(cardOf)
+    const items = list.slice((page - 1) * pageSize, page * pageSize).map((a) => cardOf(a, colorIds))
     return jsonResponse({ items, page, pageSize, totalCount, totalPages })
   }
 
@@ -354,7 +566,7 @@ export function tryMockApi(input: string, init: RequestInit = {}): Response | nu
     const slug = decodeURIComponent(detailsMatch[1])
     const article = articles.find((a) => a.slug === slug)
     if (!article) return jsonResponse({ code: 'NotFound' }, 404)
-    return jsonResponse(article)
+    return jsonResponse(detailsOf(article))
   }
 
   return null

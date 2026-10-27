@@ -19,4 +19,18 @@ public static class CatalogErrorCodes
     public const string InvalidDiscountValue = "InvalidDiscountValue";
     public const string TranslationUnavailable = "TranslationUnavailable";
     public const string ValidationFailed = "ValidationFailed";
+    public const string InvalidImageRatio = "InvalidImageRatio";
+    public const string ImageTooSmall = "ImageTooSmall";
+    public const string ImageNotFound = "ImageNotFound";
+    public const string InvalidFabric = "InvalidFabric";
+    public const string InvalidMaterial = "InvalidMaterial";
+    public const string InvalidFabricMaterial = "InvalidFabricMaterial";
+    public const string InvalidColor = "InvalidColor";
+    /// <summary>A variant references a fabric material/fabric/colour that is not in the article's selected lists.</summary>
+    public const string VariantOptionNotAllowed = "VariantOptionNotAllowed";
+    /// <summary>The article tries to drop a fabric material/fabric/colour that a variant still uses.</summary>
+    public const string OptionInUseByVariant = "OptionInUseByVariant";
+    public const string InvalidReorder = "InvalidReorder";
+    public const string DefaultVariantRequired = "DefaultVariantRequired";
+    public const string MultipleDefaultVariants = "MultipleDefaultVariants";
 }

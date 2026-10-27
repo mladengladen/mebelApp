@@ -10,11 +10,12 @@ const AUTOPLAY_MS = 6500
 const SWIPE_PX = 40
 
 const control =
-  'inline-flex size-11 items-center justify-center rounded-[var(--radius-full)] border border-[var(--color-inverse-text)]/40 text-[var(--color-inverse-text)] transition-colors duration-[var(--duration-normal)] hover:bg-[var(--color-inverse-text)] hover:text-[var(--color-inverse-bg)]'
+  'inline-flex size-11 items-center justify-center rounded-[var(--radius-full)] border border-[var(--color-border-strong)] text-[var(--color-text)] transition-colors duration-[var(--duration-normal)] hover:bg-[var(--color-text)] hover:text-[var(--color-bg)]'
 
 /**
- * Promotion banners: crossfade, swipe on touch, arrows and dots, pauses on hover/focus,
+ * Promotion banners (3:1): crossfade, swipe on touch, arrows and dots, pauses on hover/focus,
  * has a pause button, and never auto-advances when the user prefers reduced motion.
+ * The 3:1 strip is too short for text on phones, so the caption sits under it there.
  */
 export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
   const { t } = useTranslation('home')
@@ -35,6 +36,8 @@ export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
 
   if (count === 0) return null
   const current = Math.min(index, count - 1)
+  const currentBanner = banners[current]
+  const linkTo = (b: BannerDto) => (b.articleSlug ? `/articles/${b.articleSlug}` : '/articles')
 
   const go = (next: number) => setIndex((next + count) % count)
 
@@ -53,7 +56,7 @@ export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
     <section
       aria-roledescription="carousel"
       aria-label={t('offersEyebrow')}
-      className="container-page pb-[var(--section-y)]"
+      className="container-page py-[var(--section-y)]"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -62,7 +65,7 @@ export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
       }}
     >
       <div
-        className="relative aspect-[4/3] touch-pan-y select-none overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-inverse-bg)] text-[var(--color-inverse-text)] md:aspect-[16/9]"
+        className="relative aspect-[3/1] touch-pan-y select-none overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-inverse-bg)] text-[var(--color-inverse-text)]"
         onPointerDown={onPointerDown}
         onPointerUp={onPointerUp}
         onPointerCancel={() => (pointerStart.current = null)}
@@ -87,8 +90,8 @@ export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
                   <img
                     src={b.imageUrl}
                     alt=""
-                    width={1600}
-                    height={900}
+                    width={1800}
+                    height={600}
                     loading={i === 0 ? 'eager' : 'lazy'}
                     draggable={false}
                     className={clsx(
@@ -97,15 +100,12 @@ export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
                     )}
                   />
                 ) : null}
-                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[var(--color-image-scrim)] via-transparent to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 p-6 sm:p-10 lg:p-14">
+                {/* Tablet and up: caption over the image. */}
+                <div aria-hidden="true" className="absolute inset-0 hidden bg-gradient-to-t from-[var(--color-image-scrim)] via-transparent to-transparent md:block" />
+                <div className="absolute inset-x-0 bottom-0 hidden flex-col gap-2 p-8 md:flex lg:gap-3 lg:p-12">
                   <p className="eyebrow text-[var(--color-inverse-text)]/85">{t('offersEyebrow')}</p>
-                  <h2 className="display-heading max-w-2xl text-[length:var(--text-4xl)]">{b.name}</h2>
-                  <Link
-                    to={b.articleSlug ? `/articles/${b.articleSlug}` : '/articles'}
-                    className="eyebrow link-underline self-start"
-                    draggable={false}
-                  >
+                  <h2 className="display-heading max-w-2xl text-[length:var(--text-3xl)]">{b.name}</h2>
+                  <Link to={linkTo(b)} className="eyebrow link-underline self-start" draggable={false}>
                     {t('offersCta')}
                   </Link>
                 </div>
@@ -113,13 +113,43 @@ export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
             )
           })}
         </div>
+      </div>
 
-        {count > 1 ? (
-          <div className="absolute bottom-6 right-6 flex items-center gap-2 sm:bottom-10 sm:right-10 lg:bottom-14 lg:right-14">
-            <button type="button" className={clsx(control, 'hidden md:inline-flex')} aria-label={t('previousOffer')} onClick={() => go(current - 1)}>
+      {/* Phones: caption below the strip. */}
+      <div className="mt-4 space-y-2 md:hidden">
+        <p className="eyebrow text-[var(--color-text-muted)]">{t('offersEyebrow')}</p>
+        <h2 className="display-heading text-[length:var(--text-2xl)]">{currentBanner.name}</h2>
+        <Link to={linkTo(currentBanner)} className="eyebrow link-underline inline-block">
+          {t('offersCta')}
+        </Link>
+      </div>
+
+      {count > 1 ? (
+        <div className="mt-5 flex items-center justify-between gap-4">
+          <div className="flex gap-1">
+            {banners.map((b, i) => (
+              <button
+                key={b.promotionId}
+                type="button"
+                aria-label={t('goToOffer', { n: i + 1 })}
+                aria-current={i === current ? 'true' : undefined}
+                onClick={() => go(i)}
+                className="group inline-flex h-11 w-11 items-center justify-center"
+              >
+                <span
+                  className={clsx(
+                    'block h-px transition-all duration-[var(--duration-slow)] ease-[var(--ease-luxe)]',
+                    i === current ? 'w-8 bg-[var(--color-text)]' : 'w-4 bg-[var(--color-border-strong)] group-hover:bg-[var(--color-text)]',
+                  )}
+                />
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" className={control} aria-label={t('previousOffer')} onClick={() => go(current - 1)}>
               <Icon name="chevronLeft" size={18} />
             </button>
-            <button type="button" className={clsx(control, 'hidden md:inline-flex')} aria-label={t('nextOffer')} onClick={() => go(current + 1)}>
+            <button type="button" className={control} aria-label={t('nextOffer')} onClick={() => go(current + 1)}>
               <Icon name="chevronRight" size={18} />
             </button>
             {!reducedMotion ? (
@@ -141,28 +171,6 @@ export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
               </button>
             ) : null}
           </div>
-        ) : null}
-      </div>
-
-      {count > 1 ? (
-        <div className="mt-5 flex justify-center gap-1">
-          {banners.map((b, i) => (
-            <button
-              key={b.promotionId}
-              type="button"
-              aria-label={t('goToOffer', { n: i + 1 })}
-              aria-current={i === current ? 'true' : undefined}
-              onClick={() => go(i)}
-              className="group inline-flex h-11 w-11 items-center justify-center"
-            >
-              <span
-                className={clsx(
-                  'block h-px transition-all duration-[var(--duration-slow)] ease-[var(--ease-luxe)]',
-                  i === current ? 'w-8 bg-[var(--color-text)]' : 'w-4 bg-[var(--color-border-strong)] group-hover:bg-[var(--color-text)]',
-                )}
-              />
-            </button>
-          ))}
         </div>
       ) : null}
     </section>

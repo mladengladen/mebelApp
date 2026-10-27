@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Seo } from '../../../components/seo/Seo'
 import { Breadcrumbs } from '../../../components/ui/Breadcrumbs'
@@ -44,20 +44,28 @@ export function ArticleDetailsPage() {
 
 function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
   const { t } = useTranslation(['catalog', 'common'])
-  const selection = useVariantSelection(article)
+  const [searchParams] = useSearchParams()
+  const colorParam = Number(searchParams.get('color'))
+  const selection = useVariantSelection(article, Number.isFinite(colorParam) && colorParam > 0 ? colorParam : null)
   const { selected } = selection
   const { add, added, canAdd } = useAddToCart(article, selected)
   const buttonRowRef = useRef<HTMLDivElement>(null)
   const buttonInView = useInView(buttonRowRef)
 
   const price = selected?.price ?? article.price
-  const stock = selected?.stockState ?? article.stockState
-  const image = article.images.full ?? article.images.card
+  const title =
+    selected?.name?.trim() ? `${article.name} — ${selected.name.trim()}` : article.name
+  // The main photo follows the selected variant; variants without their own image use the article's.
+  const mainImages = selected?.image ?? article.images
+  const image = mainImages.full ?? mainImages.card
+  const galleryImages = article.gallery?.length
+    ? article.gallery.map((g) => g.images)
+    : [article.images]
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: article.name,
+    name: title,
     description: article.description ?? undefined,
     image: image ? [image] : undefined,
     sku: selected?.sku,
@@ -65,36 +73,35 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
       '@type': 'Offer',
       priceCurrency: 'MKD',
       price: price.finalPrice,
-      availability: stock.state === 'OutOfStock' ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+      availability: 'https://schema.org/InStock',
     },
   }
 
   return (
     <div className="space-y-[var(--section-y)] pb-24 lg:pb-0">
-      <Seo title={`${article.name} — Mebel`} description={article.description ?? undefined} jsonLd={jsonLd} />
+      <Seo title={`${title} — Mebel`} description={article.description ?? undefined} jsonLd={jsonLd} />
 
       <div className="space-y-6 lg:space-y-10">
         <Breadcrumbs
           items={[
             { label: t('common:home'), to: '/' },
             { label: article.categoryName, to: `/articles?category=${article.categorySlug}` },
-            { label: article.name },
+            { label: title },
           ]}
         />
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 xl:gap-24">
-          <ArticleImage name={article.name} images={article.images} />
+          <ArticleImage name={title} images={mainImages} gallery={galleryImages} variantKey={String(selected?.id ?? 'none')} />
           <div className="space-y-10">
             <ArticleBuyBox
               ref={buttonRowRef}
               article={article}
               selection={selection}
               price={price}
-              stock={stock}
               added={added}
               canAdd={canAdd}
               onAdd={add}
             />
-            <ArticleInfo article={article} sku={selected?.sku ?? null} />
+            <ArticleInfo article={article} sku={selected?.sku ?? null} dimensions={selected} />
           </div>
         </div>
       </div>
@@ -103,11 +110,11 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
 
       <StickyAddToCartBar
         visible={!buttonInView}
-        name={article.name}
+        name={title}
         price={price}
         canAdd={canAdd}
         added={added}
-        outOfStock={stock.state === 'OutOfStock'}
+        needsCombination={selection.needsCombination}
         onAdd={add}
       />
     </div>
@@ -117,7 +124,7 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
 function ArticleDetailsSkeleton() {
   return (
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 xl:gap-24" aria-busy="true">
-      <Skeleton className="-mx-[var(--gutter)] aspect-[4/5] sm:mx-0" />
+      <Skeleton className="-mx-[var(--gutter)] aspect-[3/2] sm:mx-0" />
       <div className="space-y-5">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-12 w-4/5" />

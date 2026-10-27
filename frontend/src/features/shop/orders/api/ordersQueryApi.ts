@@ -8,6 +8,11 @@ export type OrderItemSummary = {
   quantity: number
   finalUnitPrice: number
   lineTotal: number
+  /** Formatted width x height x depth, e.g. "200 x 90 x 80 cm". */
+  dimensions?: string | null
+  color?: string | null
+  fabric?: string | null
+  material?: string | null
 }
 
 export type OrderHistoryEntry = {

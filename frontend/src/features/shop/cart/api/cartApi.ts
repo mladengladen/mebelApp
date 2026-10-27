@@ -23,6 +23,10 @@ export type CartLineResponse = {
   articleName: string
   articleSlug: string
   imageUrl?: string | null
+  fabricMaterialName?: string | null
+  fabricName?: string | null
+  colorName?: string | null
+  dimensions?: string | null
   unitPrice: PriceDto
   lineTotal: number
   stockState: string

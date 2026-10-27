@@ -1,18 +1,42 @@
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
+export const DIMENSIONS = ['width', 'height', 'depth'] as const
+export type Dimension = (typeof DIMENSIONS)[number]
+
+/** `minWidth` / `maxWidth` / `minHeight` ... (strings so a half-typed number survives the form). */
+export type DimensionRangeKey = `min${Capitalize<Dimension>}` | `max${Capitalize<Dimension>}`
+
 export type CatalogFilters = {
   minPrice: string
   maxPrice: string
   inStock: boolean
   colorIds: number[]
-  sizeIds: number[]
-  angleIds: number[]
+} & Record<DimensionRangeKey, string>
+
+export const DIMENSION_RANGE_KEYS: DimensionRangeKey[] = [
+  'minWidth',
+  'maxWidth',
+  'minHeight',
+  'maxHeight',
+  'minDepth',
+  'maxDepth',
+]
+
+export const EMPTY_FILTERS: CatalogFilters = {
+  minPrice: '',
+  maxPrice: '',
+  inStock: false,
+  colorIds: [],
+  minWidth: '',
+  maxWidth: '',
+  minHeight: '',
+  maxHeight: '',
+  minDepth: '',
+  maxDepth: '',
 }
 
-export const EMPTY_FILTERS: CatalogFilters = { minPrice: '', maxPrice: '', inStock: false, colorIds: [], sizeIds: [], angleIds: [] }
-
-const ids = (value: string | null) => (value ?? '').split(',').filter(Boolean).map(Number)
+const ids = (value: string | null) => (value ?? '').split(',').filter(Boolean).map(Number).filter((n) => Number.isFinite(n) && n > 0)
 
 /** Catalog state lives in the URL (page, sort, category, search, filters) so it can be shared and restored. */
 export function useCatalogQuery() {
@@ -29,8 +53,12 @@ export function useCatalogQuery() {
       maxPrice: params.get('maxPrice') ?? '',
       inStock: params.get('inStock') === '1',
       colorIds: ids(params.get('colors')),
-      sizeIds: ids(params.get('sizes')),
-      angleIds: ids(params.get('angles')),
+      minWidth: params.get('minWidth') ?? '',
+      maxWidth: params.get('maxWidth') ?? '',
+      minHeight: params.get('minHeight') ?? '',
+      maxHeight: params.get('maxHeight') ?? '',
+      minDepth: params.get('minDepth') ?? '',
+      maxDepth: params.get('maxDepth') ?? '',
     }),
     [params],
   )
@@ -60,8 +88,7 @@ export function useCatalogQuery() {
       maxPrice: f.maxPrice || null,
       inStock: f.inStock ? '1' : null,
       colors: f.colorIds.length ? f.colorIds.join(',') : null,
-      sizes: f.sizeIds.length ? f.sizeIds.join(',') : null,
-      angles: f.angleIds.length ? f.angleIds.join(',') : null,
+      ...Object.fromEntries(DIMENSION_RANGE_KEYS.map((k) => [k, f[k] || null])),
     })
   }
 
@@ -71,8 +98,7 @@ export function useCatalogQuery() {
       maxPrice: null,
       inStock: null,
       colors: null,
-      sizes: null,
-      angles: null,
+      ...Object.fromEntries(DIMENSION_RANGE_KEYS.map((k) => [k, null])),
       category: null,
       search: null,
     })

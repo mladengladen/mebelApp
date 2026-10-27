@@ -15,6 +15,10 @@ public sealed class ArticleConfiguration : IEntityTypeConfiguration<Article>
         builder.Property(x => x.Slug).HasMaxLength(300).IsRequired();
         builder.Property(x => x.Description);
         builder.Property(x => x.DescriptionEn);
+        builder.Property(x => x.Width).HasPrecision(9, 2);
+        builder.Property(x => x.Height).HasPrecision(9, 2);
+        builder.Property(x => x.Depth).HasPrecision(9, 2);
+        builder.Property(x => x.Price).HasPrecision(18, 2).HasDefaultValue(0m);
         builder.Property(x => x.ImgPath).HasMaxLength(1000);
         builder.Property(x => x.IsActive).HasDefaultValue(true);
         builder.Property(x => x.IsDeleted).HasDefaultValue(false);

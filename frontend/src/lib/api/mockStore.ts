@@ -30,7 +30,19 @@ export type MockOrder = {
   shipBuildingNumber: string | null
   shipBlockEntrance: string | null
   shipApartment: string | null
-  items: { variantId: number; articleName: string; sku: string; quantity: number; finalUnitPrice: number; lineTotal: number }[]
+  items: {
+    variantId: number
+    articleName: string
+    sku: string
+    fabricName?: string | null
+    material?: string | null
+    fabric?: string | null
+    color?: string | null
+    dimensions?: string | null
+    quantity: number
+    finalUnitPrice: number
+    lineTotal: number
+  }[]
   history: { id: number; oldStatus: number | null; newStatus: number; note: string | null; createdAt: string }[]
 }
 

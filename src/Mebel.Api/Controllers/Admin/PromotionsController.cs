@@ -49,6 +49,22 @@ public sealed class PromotionsController : AdminApiControllerBase
         return NoContent();
     }
 
+    /// <summary>Uploads a 3:1 banner before the promotion exists; pass the returned stagingId as bannerStagingId.</summary>
+    [HttpPost("banner/stage")]
+    [RequestSizeLimit(6_000_000)]
+    public async Task<ActionResult<StagedBannerDto>> StageBanner(
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { code = "InvalidImage", message = "Image file is required." });
+        }
+
+        await using var stream = file.OpenReadStream();
+        return Ok(await _service.StageBannerImageAsync(stream, file.FileName, cancellationToken));
+    }
+
     [HttpPost("{id:int}/banner")]
     [RequestSizeLimit(6_000_000)]
     public async Task<ActionResult<AdminPromotionDetailDto>> UploadBanner(

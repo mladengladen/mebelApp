@@ -208,15 +208,7 @@ public sealed class OrderStatusService : IOrderStatusService
         CancellationToken cancellationToken)
     {
         var now = _clock.GetUtcNow().UtcDateTime;
-        foreach (var item in order.Items)
-        {
-            await _db.ArticleVariants
-                .Where(v => v.Id == item.VariantId)
-                .ExecuteUpdateAsync(
-                    s => s.SetProperty(v => v.Stock, v => v.Stock + item.Quantity),
-                    cancellationToken);
-        }
-
+        // Stock is not tracked, so canceling does not restore any quantities.
         var old = order.Status;
         order.Status = OrderStatus.Canceled;
         if (order.PaymentStatus != PaymentStatus.Paid)
@@ -230,7 +222,7 @@ public sealed class OrderStatusService : IOrderStatusService
             OldStatus = old,
             NewStatus = OrderStatus.Canceled,
             ChangedByUserId = changedByUserId,
-            Note = note + " (stock restored)",
+            Note = note,
             CreatedAt = now
         });
 

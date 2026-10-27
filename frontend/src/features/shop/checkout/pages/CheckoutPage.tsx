@@ -300,7 +300,7 @@ export function CheckoutPage() {
       )
 
       if (!result.ok && result.validation?.removedItems?.length) {
-        removeMany(result.validation.removedItems.map((r) => r.variantId))
+        removeMany(result.validation.removedItems)
         setError(t('checkout:removedTitle'))
         sessionStorage.removeItem('mebel_checkout_idem')
         return

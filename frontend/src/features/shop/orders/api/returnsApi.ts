@@ -17,12 +17,8 @@ export type EligibleReturnItem = {
   articleName: string
   articleNameEn: string | null
   sku: string | null
-  sizeMk: string | null
-  sizeEn: string | null
   colorMk: string | null
   colorEn: string | null
-  angleMk: string | null
-  angleEn: string | null
   orderedQuantity: number
   alreadyRequestedQuantity: number
   availableQuantity: number
@@ -53,7 +49,7 @@ export function formatEligibleReturnLabel(item: EligibleReturnItem, locale: 'mk'
     const preferred = locale === 'en' ? en || mk : mk || en
     return preferred?.trim() || null
   }
-  const variants = [pick(item.colorMk, item.colorEn), pick(item.sizeMk, item.sizeEn), pick(item.angleMk, item.angleEn)].filter(
+  const variants = [pick(item.colorMk, item.colorEn)].filter(
     (v): v is string => Boolean(v),
   )
   const variantPart = variants.length ? ` (${variants.join('/')})` : ''

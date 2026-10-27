@@ -25,8 +25,7 @@ public sealed class DatabaseSeeder
         await new SettingsSeeder(db).SeedAsync(cancellationToken);
         await new AdminUserSeeder(scope.ServiceProvider, db).SeedAsync(cancellationToken);
         await new ColorsSeeder(db).SeedAsync(cancellationToken);
-        await new SizesSeeder(db).SeedAsync(cancellationToken);
-        await new AnglesSeeder(db).SeedAsync(cancellationToken);
+        await new MaterialsFabricsSeeder(db).SeedAsync(cancellationToken);
         await new SettlementsSeeder(db).SeedAsync(cancellationToken);
         await new DemoCatalogSeeder(db, storage).SeedAsync(cancellationToken);
         _logger.LogInformation("Database seed complete.");

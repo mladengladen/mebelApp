@@ -31,7 +31,7 @@ public sealed class CartService : ICartService
         CancellationToken cancellationToken = default)
     {
         var merged = Merge(items);
-        var (lines, _, _) = await BuildLinesAsync(merged, removeOnMismatch: false, cancellationToken);
+        var (lines, _) = await BuildLinesAsync(merged, removeOnMismatch: false, cancellationToken);
         return await ToPriceResponseAsync(lines, deliveryMethod, settlementId, cancellationToken);
     }
 
@@ -67,7 +67,7 @@ public sealed class CartService : ICartService
             return new CartValidateResponse(false, [], null, CartErrorCodes.OrderQuantityLimitExceeded);
         }
 
-        var (lines, removed, _) = await BuildLinesAsync(merged, removeOnMismatch: true, cancellationToken);
+        var (lines, removed) = await BuildLinesAsync(merged, removeOnMismatch: true, cancellationToken);
         if (removed.Count > 0)
         {
             var cart = lines.Count == 0
@@ -85,13 +85,12 @@ public sealed class CartService : ICartService
         return new CartValidateResponse(true, [], priced, null);
     }
 
-    private async Task<(List<CartLineResponse> Lines, List<RemovedCartItemDto> Removed, Dictionary<int, int> Stocks)> BuildLinesAsync(
+    private async Task<(List<CartLineResponse> Lines, List<RemovedCartItemDto> Removed)> BuildLinesAsync(
         IReadOnlyList<CartLineRequest> items,
         bool removeOnMismatch,
         CancellationToken cancellationToken)
     {
         var ids = items.Select(i => i.VariantId).Distinct().ToList();
-        var threshold = await GetLowStockThresholdAsync(cancellationToken);
 
         var variants = await _db.ArticleVariants
             .AsNoTracking()
@@ -100,14 +99,23 @@ public sealed class CartService : ICartService
             {
                 v.Id,
                 v.ArticleId,
-                v.Stock,
                 v.IsActive,
                 v.IsDeleted,
                 ArticleName = v.Article.Name,
                 ArticleNameEn = v.Article.NameEn,
                 ArticleSlug = v.Article.Slug,
-                v.Article.ImgPath,
-                ArticleDeleted = v.Article.IsDeleted
+                ArticleImgPath = v.Article.ImgPath,
+                VariantImgPath = v.Image != null ? v.Image.ImgPath : null,
+                ArticleDeleted = v.Article.IsDeleted,
+                MaterialMk = v.FabricMaterial != null ? v.FabricMaterial.NameMk : null,
+                MaterialEn = v.FabricMaterial != null ? v.FabricMaterial.NameEn : null,
+                FabricMk = v.Fabric != null ? v.Fabric.NameMk : null,
+                FabricEn = v.Fabric != null ? v.Fabric.NameEn : null,
+                ColorMk = v.Color != null ? v.Color.NameMk : null,
+                ColorEn = v.Color != null ? v.Color.NameEn : null,
+                Width = v.CustomWidth ?? v.Article.Width,
+                Height = v.CustomHeight ?? v.Article.Height,
+                Depth = v.CustomDepth ?? v.Article.Depth,
             })
             .ToListAsync(cancellationToken);
 
@@ -115,7 +123,6 @@ public sealed class CartService : ICartService
         var prices = await _pricing.GetVariantPricesAsync(ids, cancellationToken);
         var lines = new List<CartLineResponse>();
         var removed = new List<RemovedCartItemDto>();
-        var stocks = new Dictionary<int, int>();
 
         foreach (var item in items)
         {
@@ -129,28 +136,7 @@ public sealed class CartService : ICartService
                 continue;
             }
 
-            stocks[v.Id] = v.Stock;
             var name = string.IsNullOrWhiteSpace(v.ArticleNameEn) ? v.ArticleName : v.ArticleNameEn;
-
-            if (v.Stock <= 0)
-            {
-                if (removeOnMismatch)
-                {
-                    removed.Add(new RemovedCartItemDto(item.VariantId, name, CartErrorCodes.OutOfStock));
-                }
-
-                continue;
-            }
-
-            if (item.Quantity > v.Stock)
-            {
-                if (removeOnMismatch)
-                {
-                    removed.Add(new RemovedCartItemDto(item.VariantId, name, CartErrorCodes.QuantityExceedsStock));
-                }
-
-                continue;
-            }
 
             if (!prices.TryGetValue(item.VariantId, out var unit))
             {
@@ -173,22 +159,28 @@ public sealed class CartService : ICartService
                 continue;
             }
 
-            var stockState = StockStateCalculator.FromStock(v.Stock, threshold);
-            var imgs = ImageUrlBuilder.FromBasePath(v.ImgPath);
+            var imgs = ImageUrlBuilder.FromBasePath(v.VariantImgPath ?? v.ArticleImgPath);
             lines.Add(new CartLineResponse(
                 item.VariantId,
                 item.Quantity,
                 name,
                 v.ArticleSlug,
                 imgs.Thumbnail ?? imgs.Card,
+                PreferEn(v.MaterialEn, v.MaterialMk),
+                PreferEn(v.FabricEn, v.FabricMk),
+                PreferEn(v.ColorEn, v.ColorMk),
+                DimensionFormatter.Format(v.Width, v.Height, v.Depth),
                 unit,
                 PriceCalculator.Round(unit.FinalPrice * item.Quantity),
-                stockState.State,
-                stockState.StockLeft));
+                StockStateCalculator.Available.State,
+                StockStateCalculator.Available.StockLeft));
         }
 
-        return (lines, removed, stocks);
+        return (lines, removed);
     }
+
+    private static string? PreferEn(string? en, string? mk)
+        => string.IsNullOrWhiteSpace(en) ? mk : en;
 
     private async Task<CartPriceResponse> ToPriceResponseAsync(
         IReadOnlyList<CartLineResponse> lines,
@@ -218,15 +210,6 @@ public sealed class CartService : ICartService
             priced.VatAmount,
             min,
             priced.Subtotal >= min);
-    }
-
-    private async Task<int> GetLowStockThresholdAsync(CancellationToken cancellationToken)
-    {
-        var raw = await _db.Settings.AsNoTracking()
-            .Where(s => s.Key == SettingKeys.LowStockThreshold)
-            .Select(s => s.Value)
-            .FirstOrDefaultAsync(cancellationToken);
-        return int.TryParse(raw, out var n) ? n : 5;
     }
 
     private static List<CartLineRequest> Merge(IEnumerable<CartLineRequest> items)

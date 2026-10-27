@@ -187,16 +187,6 @@ export function AdminSettingsPage() {
                 onChange={(e) => setForm({ ...form, paymentTimeoutMinutes: Number(e.target.value) })}
               />
             </label>
-            <label className="block space-y-1 text-sm">
-              <span>{t('admin:lowStockThreshold')}</span>
-              <Input
-                type="number"
-                min={0}
-                required
-                value={form.lowStockThreshold}
-                onChange={(e) => setForm({ ...form, lowStockThreshold: Number(e.target.value) })}
-              />
-            </label>
           </div>
 
           <label className="flex items-center gap-3 text-sm">

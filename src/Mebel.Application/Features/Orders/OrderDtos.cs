@@ -58,4 +58,8 @@ public sealed record OrderItemSummaryDto(
     string Sku,
     int Quantity,
     decimal FinalUnitPrice,
-    decimal LineTotal);
+    decimal LineTotal,
+    string? Dimensions = null,
+    string? Color = null,
+    string? Fabric = null,
+    string? Material = null);

@@ -30,7 +30,7 @@ public sealed class PricingService : IPricingService
 
         var variants = await _db.ArticleVariants.AsNoTracking()
             .Where(v => ids.Contains(v.Id) && !v.IsDeleted)
-            .Select(v => new { v.Id, v.ArticleId, v.Price })
+            .Select(v => new { v.Id, v.ArticleId, Price = v.CustomPrice ?? v.Article.Price })
             .ToListAsync(cancellationToken);
 
         var articleIds = variants.Select(v => v.ArticleId).Distinct().ToList();
@@ -58,7 +58,7 @@ public sealed class PricingService : IPricingService
 
         var variants = await _db.ArticleVariants.AsNoTracking()
             .Where(v => ids.Contains(v.ArticleId) && !v.IsDeleted && v.IsActive)
-            .Select(v => new { v.Id, v.ArticleId, v.Price, v.Stock })
+            .Select(v => new { v.Id, v.ArticleId, Price = v.CustomPrice ?? v.Article.Price })
             .ToListAsync(cancellationToken);
 
         var promos = await LoadApplicablePromotionsAsync(ids, cancellationToken);

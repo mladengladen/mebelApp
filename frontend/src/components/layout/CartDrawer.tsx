@@ -8,7 +8,7 @@ import { Spinner } from '../ui/Spinner'
 import { Icon } from '../ui/Icon'
 import { useDialog } from '../../hooks/useDialog'
 import { usePublicSettings } from '../../hooks/usePublicSettings'
-import { useCart } from '../../lib/cart/CartContext'
+import { cartLineKey, useCart } from '../../lib/cart/CartContext'
 import { useAuth } from '../../lib/auth/AuthContext'
 import { apiFetch } from '../../lib/api/client'
 import { formatMKD } from '../../lib/formatMKD'
@@ -37,7 +37,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const settings = usePublicSettings()
   const freeDeliveryThreshold = Number(settings?.freeDeliveryThreshold ?? 0)
 
-  const cartKey = items.map((i) => `${i.variantId}:${i.quantity}`).join('|')
+  const cartKey = items.map((i) => `${cartLineKey(i)}:${i.quantity}`).join('|')
 
   useEffect(() => {
     if (!open || items.length === 0) {
@@ -63,6 +63,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
           priced.lines.map((l) => ({
             variantId: l.variantId,
             quantity: l.quantity,
+            fabricMaterialName: l.fabricMaterialName ?? null,
+            fabricName: l.fabricName ?? null,
+            colorName: l.colorName ?? null,
+            dimensions: l.dimensions ?? null,
             articleName: l.articleName,
             articleSlug: l.articleSlug,
             finalPrice: l.unitPrice.finalPrice,
@@ -98,7 +102,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         fetcher,
       )
       if (!result.ok && result.removedItems.length > 0) {
-        removeMany(result.removedItems.map((r) => r.variantId))
+        removeMany(result.removedItems)
         setRemoved(result.removedItems)
         return
       }
@@ -159,10 +163,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
           ) : (
             <ul className="divide-y divide-[var(--color-border)]">
               {items.map((item) => (
-                <li key={item.variantId} className="flex gap-4 py-6">
-                  <div className="aspect-[4/5] w-20 shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-surface)]">
+                <li key={cartLineKey(item)} className="flex gap-4 py-6">
+                  <div className="aspect-[3/2] w-24 shrink-0 self-start overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-surface)]">
                     {item.imageUrl ? (
-                      <img src={item.imageUrl} alt="" width={80} height={100} className="h-full w-full object-cover" />
+                      <img src={item.imageUrl} alt="" width={96} height={64} className="h-full w-full object-cover" />
                     ) : null}
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col">
@@ -182,6 +186,11 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                         {item.finalPrice != null ? formatMKD(item.finalPrice, locale) : '—'}
                       </p>
                     </div>
+                    {[item.fabricMaterialName, item.fabricName, item.colorName, item.dimensions].filter(Boolean).length ? (
+                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                        {[item.fabricMaterialName, item.fabricName, item.colorName, item.dimensions].filter(Boolean).join(' · ')}
+                      </p>
+                    ) : null}
                     <div className="mt-auto flex items-center justify-between pt-3">
                       <div className="flex items-center rounded-[var(--radius-md)] border border-[var(--color-border-strong)]">
                         <button

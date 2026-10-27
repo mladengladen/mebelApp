@@ -13,6 +13,7 @@ import {
   getAdminOrder,
   type AdminOrderDetail,
 } from '../api/adminOrdersApi'
+import { OrderItemOptions } from '../../shop/orders/components/OrderItemOptions'
 
 export function AdminOrderDetailPage() {
   const { id } = useParams()
@@ -151,6 +152,7 @@ export function AdminOrderDetailPage() {
             <li key={`${item.variantId}-${item.sku}`} className="flex justify-between gap-2 px-4 py-3 text-sm">
               <div>
                 <p className="font-medium">{item.articleName}</p>
+                <OrderItemOptions item={item} className="text-[var(--color-text-soft)]" />
                 <p className="text-[var(--color-text-muted)]">
                   {t('orders:qty')} {item.quantity}
                 </p>

@@ -132,6 +132,7 @@ public sealed class SettlementDeliveryFeeTests
             Name = "Chair",
             Slug = "chair",
             CategoryId = 1,
+            Price = 1000m,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
         });
@@ -140,9 +141,8 @@ public sealed class SettlementDeliveryFeeTests
             Id = 10,
             ArticleId = 1,
             Sku = "CHAIR-1",
-            Price = 1000m,
-            Stock = 5,
             IsActive = true,
+            IsDefault = true,
         });
         await seed.SaveChangesAsync();
     }
