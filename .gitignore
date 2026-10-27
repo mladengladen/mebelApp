@@ -1,0 +1,54 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+*.DotSettings.user
+project.lock.json
+artifacts/
+
+## Secrets (never commit real values)
+appsettings.Development.json
+**/appsettings.Development.json
+.env
+.env.local
+.env.development
+.env.production
+*.pfx
+
+## Keep examples
+!appsettings.Example.json
+!**/*.Example.json
+!.env.example
+
+## Node / frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/playwright-report/
+frontend/test-results/
+
+## IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+## Logs / temp
+*.log
+logs/
+tmp/
+/storage/
+
+## Coverage
+coverage/
+TestResults/
+*.coverage
+*.coveragexml
+
+## User secrets
+**/secrets.json

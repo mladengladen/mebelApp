@@ -1,0 +1,102 @@
+{
+  "title": "My Orders",
+  "emptyTitle": "No orders yet",
+  "emptyCustomer": "When you place an order, it will show up here.",
+  "browseArticles": "Browse articles",
+  "orderNumber": "Order",
+  "placedAt": "Placed",
+  "status": "Status",
+  "payment": "Payment",
+  "delivery": "Delivery",
+  "items": "Items",
+  "qty": "Qty",
+  "history": "History",
+  "subtotal": "Subtotal",
+  "deliveryFee": "Delivery fee",
+  "total": "Total",
+  "cancel": "Cancel order",
+  "cancelConfirmTitle": "Cancel this order?",
+  "cancelConfirmBody": "Stock will be restored. This cannot be undone.",
+  "cancelConfirm": "Yes, cancel",
+  "cancelKeep": "Keep order",
+  "cancelDeadline": "You can cancel until {{time}}",
+  "backToList": "Back to My Orders",
+  "trackTitle": "Order tracking",
+  "trackNotFound": "This tracking link is invalid or the order was not found.",
+  "shipTo": "Ship to",
+  "contact": "Contact",
+  "eyebrowCustomer": "Your account",
+  "leadCustomer": "Follow your orders, cancel while it is still possible, and request a return for completed ones.",
+  "itemCount_one": "{{count}} item",
+  "itemCount_other": "{{count}} items",
+  "discount": "Discount",
+  "free": "Free",
+  "vatIncluded": "Includes {{amount}} VAT ({{rate}}%)",
+  "canceledNote": "This order was canceled. Nothing will be delivered or charged.",
+  "progressLabel": "Order progress",
+  "progress": {
+    "1": "Received",
+    "2": "Being prepared",
+    "3": "Completed"
+  },
+  "detailsAside": "Order details",
+  "statuses": {
+    "1": "In process",
+    "2": "Being prepared",
+    "3": "Completed",
+    "4": "Canceled"
+  },
+  "paymentStatuses": {
+    "1": "Pending",
+    "2": "Paid",
+    "3": "Failed"
+  },
+  "deliveryMethods": {
+    "1": "Store pickup",
+    "2": "Delivery"
+  },
+  "paymentMethods": {
+    "1": "Card",
+    "2": "Cash on delivery"
+  },
+  "returns": {
+    "requestButton": "Request a return",
+    "requestTitle": "Return / complaint",
+    "pickItem": "Eligible item",
+    "quantity": "Quantity",
+    "reason": "Reason",
+    "imageOptional": "Photo (optional)",
+    "submit": "Submit request",
+    "submitting": "Submitting…",
+    "noneEligible": "No items are eligible for return right now.",
+    "myRequests": "My return requests",
+    "noRequests": "You have not submitted any return requests.",
+    "adminNote": "Admin note",
+    "intro": "Choose an item from a completed order, tell us what happened, and add a photo if it helps.",
+    "quantityHint": "Up to {{count}}",
+    "imageHint": "JPG, PNG or WebP.",
+    "statuses": {
+      "Pending": "Pending",
+      "Approved": "Approved",
+      "Rejected": "Rejected",
+      "Completed": "Completed"
+    },
+    "errors": {
+      "generic": "Could not submit the return request.",
+      "loadEligible": "Could not load eligible items.",
+      "ReturnNotEligible": "This item is not eligible for return.",
+      "ReturnQuantityExceedsAvailable": "Quantity exceeds what can still be returned.",
+      "InvalidQuantity": "Quantity must be between 1 and the remaining eligible amount for this line.",
+      "ReturnGuestNotAllowed": "Guests cannot request returns.",
+      "InvalidImage": "Unsupported image type.",
+      "ImageTooLarge": "Image is too large.",
+      "ValidationFailed": "Please check the form and try again."
+    }
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "OrderNotFound": "Order was not found.",
+    "CancelNotAllowed": "This order cannot be canceled.",
+    "CancellationWindowPassed": "The cancellation window has passed."
+  }
+}

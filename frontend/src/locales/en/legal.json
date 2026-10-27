@@ -1,0 +1,22 @@
+{
+  "privacy": {
+    "title": "Privacy Policy",
+    "meta": "How Mebel handles personal data.",
+    "body": "Placeholder privacy policy. We collect contact and order details to fulfill purchases. Full legal text will be provided before launch."
+  },
+  "cookies": {
+    "title": "Cookie Policy",
+    "meta": "Cookies used by Mebel.",
+    "body": "Placeholder cookie policy. Strictly necessary cookies cover login, guest session, language, and consent. Preferences and analytics load only after consent."
+  },
+  "terms": {
+    "title": "Terms of Sale",
+    "meta": "Terms of sale for Mebel orders.",
+    "body": "Placeholder terms of sale. By placing an order you agree to these terms. Seller details appear below from store settings."
+  },
+  "returns": {
+    "title": "Returns",
+    "meta": "Returns and complaints.",
+    "body": "Placeholder returns policy. Eligible completed orders may be returned within the return window. Guests cannot open return requests."
+  }
+}
