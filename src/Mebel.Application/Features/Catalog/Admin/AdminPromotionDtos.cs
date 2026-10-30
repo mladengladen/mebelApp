@@ -21,6 +21,11 @@ public sealed record AdminPromotionConflictDto(
     int ExistingPromotionId,
     string ExistingPromotionName);
 
+public sealed record AdminPromotionArticleDto(
+    int ArticleId,
+    DiscountType DiscountType,
+    decimal Value);
+
 public sealed record AdminPromotionDetailDto(
     int Id,
     string Name,
@@ -34,23 +39,28 @@ public sealed record AdminPromotionDetailDto(
     bool IsLimited,
     DateTime? StartDate,
     DateTime? EndDate,
-    IReadOnlyList<int> ArticleIds,
+    IReadOnlyList<AdminPromotionArticleDto> Articles,
     DateTime CreatedAt,
     DateTime? UpdatedAt);
+
+public sealed class UpsertAdminPromotionArticleRequest
+{
+    public int ArticleId { get; set; }
+    public DiscountType DiscountType { get; set; }
+    public decimal Value { get; set; }
+}
 
 public sealed class UpsertAdminPromotionRequest
 {
     public string Name { get; set; } = string.Empty;
     public string? NameEn { get; set; }
     public bool ShowAsBanner { get; set; }
-    public DiscountType DiscountType { get; set; }
-    public decimal Value { get; set; }
     public PromotionStatus Status { get; set; } = PromotionStatus.Draft;
     public bool IsLimited { get; set; }
     /// <summary>Interpreted as store-local wall time when Kind is Unspecified; stored as UTC.</summary>
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
-    public List<int> ArticleIds { get; set; } = [];
+    public List<UpsertAdminPromotionArticleRequest> Articles { get; set; } = [];
     /// <summary>Id from POST /api/admin/promotions/banner/stage; applies a 3:1 banner uploaded before the promotion exists.</summary>
     public Guid? BannerStagingId { get; set; }
     /// <summary>When conflicts exist, pass "DeleteExisting" to soft-delete conflicting promotions and save.</summary>

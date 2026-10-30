@@ -37,7 +37,10 @@ public class ArticleVariant
     /// <summary>Exactly one non-deleted variant per article is the default (enforced in the admin service).</summary>
     public bool IsDefault { get; set; }
 
-    /// <summary>Gallery image shown for this variant (must belong to the same article).</summary>
+    /// <summary>
+    /// Primary gallery image for this variant (first of <see cref="VariantImages"/>).
+    /// Kept for catalog/default-image compatibility; prefer <see cref="VariantImages"/> for multi-image.
+    /// </summary>
     public int? ImageId { get; set; }
 
     public bool IsDeleted { get; set; }
@@ -48,4 +51,5 @@ public class ArticleVariant
     public Fabric? Fabric { get; set; }
     public Color? Color { get; set; }
     public ArticleImage? Image { get; set; }
+    public ICollection<ArticleVariantImage> VariantImages { get; set; } = new List<ArticleVariantImage>();
 }

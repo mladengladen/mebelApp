@@ -1,49 +1,121 @@
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '../../../components/ui/Button'
+import { ImageCropEditor } from '../../../components/ui/ImageCropEditor'
 import type { GalleryItem } from './articleFormTypes'
-import { ImageCropPicker } from './ImageCropPicker'
+
+const ACCEPT = 'image/jpeg,image/png,image/webp'
+const MAX_SOURCE_BYTES = 25 * 1024 * 1024
 
 /**
- * The article's images, picked before saving: each one is cropped to 1200x800 (3:2) and shown in
- * a 3:2 preview frame. Local files are uploaded when the article is saved.
+ * Article gallery: cover-first tiles, click-to-promote, hover delete, dashed add tile with 3:2 crop.
  */
 export function ArticleGalleryField({
   items,
   onAdd,
   onRemove,
+  onSetCover,
   disabled,
 }: {
   items: GalleryItem[]
   onAdd: (file: File) => void
   onRemove: (key: string) => void
+  onSetCover: (key: string) => void
   disabled?: boolean
 }) {
   const { t } = useTranslation('admin')
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [source, setSource] = useState<File | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  function onFile(file: File | undefined) {
+    setError(null)
+    if (!file) return
+    if (!ACCEPT.split(',').includes(file.type)) {
+      setError(t('errors.InvalidImage'))
+      return
+    }
+    if (file.size > MAX_SOURCE_BYTES) {
+      setError(t('errors.ImageTooLarge'))
+      return
+    }
+    setSource(file)
+  }
 
   return (
-    <fieldset className="space-y-3">
-      <legend className="font-medium">{t('gallery')}</legend>
-      <p className="text-sm text-[var(--color-text-muted)]">{t('galleryHint')}</p>
-      {items.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {items.map((item, i) => (
-            <li key={item.key} className="space-y-1">
-              <div className="aspect-[3/2] overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-                {item.url ? <img src={item.url} alt={t('galleryImageAlt', { n: i + 1 })} className="h-full w-full object-cover" /> : null}
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-[var(--color-text-muted)]">{item.file ? t('pendingUpload') : `#${i + 1}`}</span>
-                <Button type="button" variant="ghost" disabled={disabled} onClick={() => onRemove(item.key)} aria-label={t('removeGalleryImage', { n: i + 1 })}>
-                  {t('delete')}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-[var(--color-text-muted)]">{t('galleryEmpty')}</p>
-      )}
-      <ImageCropPicker preset="article" label={t('addImage')} onPick={onAdd} disabled={disabled} />
-    </fieldset>
+    <section className="af-card">
+      <div className="af-ct">
+        <div>
+          <h2>{t('gallery')}</h2>
+          <p>{t('galleryHintShort')}</p>
+        </div>
+      </div>
+      <div className="af-imgs">
+        {items.map((item, i) => (
+          <div
+            key={item.key}
+            className="af-img"
+            role="button"
+            tabIndex={0}
+            title={t('setAsCover')}
+            onClick={() => {
+              if (!disabled && i !== 0) onSetCover(item.key)
+            }}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !disabled && i !== 0) {
+                e.preventDefault()
+                onSetCover(item.key)
+              }
+            }}
+          >
+            {item.url ? <img src={item.url} alt={t('galleryImageAlt', { n: i + 1 })} /> : null}
+            {i === 0 ? <span className="af-cv">{t('galleryCover')}</span> : null}
+            <button
+              type="button"
+              className="af-img-x"
+              disabled={disabled}
+              aria-label={t('removeGalleryImage', { n: i + 1 })}
+              onClick={(e) => {
+                e.stopPropagation()
+                onRemove(item.key)
+              }}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <button type="button" className="af-drop" disabled={disabled} onClick={() => inputRef.current?.click()}>
+          <div>
+            <b>+</b>
+            {t('addImages')}
+          </div>
+        </button>
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPT}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(e) => {
+          onFile(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
+      {error ? (
+        <p role="alert" className="af-err">
+          {error}
+        </p>
+      ) : null}
+      <ImageCropEditor
+        file={source}
+        preset="article"
+        onCancel={() => setSource(null)}
+        onConfirm={(cropped) => {
+          setSource(null)
+          onAdd(cropped)
+        }}
+      />
+    </section>
   )
 }

@@ -64,6 +64,7 @@ public sealed record AdminVariantDto(
     bool IsActive,
     bool IsDefault,
     int? ImageId,
+    IReadOnlyList<int> ImageIds,
     ImageUrlsDto? Image,
     bool IsDeleted,
     string? RowVersionBase64);
@@ -145,11 +146,18 @@ public sealed class UpsertAdminVariantRequest
     /// <summary>At most one variant may be flagged; when none is, the first active variant becomes the default.</summary>
     public bool IsDefault { get; set; }
 
-    /// <summary>Existing gallery image of this article.</summary>
+    /// <summary>Existing gallery image of this article (legacy single-image; used when <see cref="Images"/> is null).</summary>
     public int? ImageId { get; set; }
 
     /// <summary>StagingId of an image listed in the same request's Images (for images not saved yet).</summary>
     public Guid? ImageStagingId { get; set; }
+
+    /// <summary>
+    /// Ordered multi-image links. When non-null, replaces the variant's image set.
+    /// Null falls back to <see cref="ImageId"/> / <see cref="ImageStagingId"/>.
+    /// </summary>
+    public List<UpsertAdminImageRequest>? Images { get; set; }
+
     public bool Delete { get; set; }
     public string? RowVersionBase64 { get; set; }
 }

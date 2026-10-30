@@ -1,10 +1,8 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BilingualField } from '../../../components/ui/BilingualField'
-import { Button } from '../../../components/ui/Button'
-import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
+import { Button } from '../../../components/ui/Button'
 import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import {
@@ -14,20 +12,30 @@ import {
   listArticles,
   stagePromotionBanner,
   updatePromotion,
+  type AdminPromotionArticle,
   type PromotionConflict,
   type UpsertPromotion,
 } from '../api/adminCatalogApi'
-import { ImageCropPicker } from '../components/ImageCropPicker'
 import { fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
 import { AdminPage } from '../components/AdminPage'
-import { Select } from '../../../components/ui/Select'
+import { PromotionDetailsCard } from '../components/promotion/PromotionDetailsCard'
+import { PromotionScheduleCard } from '../components/promotion/PromotionScheduleCard'
+import { StickyFormFooter } from '../components/promotion/StickyFormFooter'
+import { TargetArticlesCard } from '../components/promotion/TargetArticlesCard'
+import {
+  DISCOUNT_FIXED,
+  DISCOUNT_PERCENT,
+  clamp,
+  pricedFromRow,
+  type CatalogArticleOption,
+  type PromotionArticleRow,
+} from '../components/promotion/promotionPricing'
 
 function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso.slice(0, 16)
-  // Show store-ish local by using UTC offset from formatter — use en-GB parts in Europe/Skopje
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: (import.meta.env.VITE_STORE_TIMEZONE as string) || 'Europe/Skopje',
     year: 'numeric',
@@ -39,6 +47,16 @@ function toLocalInput(iso: string | null | undefined): string {
   }).formatToParts(d)
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '00'
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`
+}
+
+type FormState = {
+  name: string
+  nameEn: string
+  showAsBanner: boolean
+  status: number
+  isLimited: boolean
+  startDate: string
+  endDate: string
 }
 
 export function AdminPromotionEditPage() {
@@ -55,23 +73,24 @@ export function AdminPromotionEditPage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [articles, setArticles] = useState<{ id: number; name: string }[]>([])
+  const [searchOptions, setSearchOptions] = useState<CatalogArticleOption[]>([])
   const [articleSearch, setArticleSearch] = useState('')
+  const [rows, setRows] = useState<PromotionArticleRow[]>([])
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [viewMode, setViewMode] = useState<'list' | 'grouped'>('list')
+  const [bulkPercent, setBulkPercent] = useState('10')
   const [bannerUrl, setBannerUrl] = useState<string | null>(null)
   const [pendingBanner, setPendingBanner] = useState<{ file: File; url: string } | null>(null)
   const [conflicts, setConflicts] = useState<PromotionConflict[] | null>(null)
   const [pendingBody, setPendingBody] = useState<UpsertPromotion | null>(null)
-  const [form, setForm] = useState<UpsertPromotion>({
+  const [form, setForm] = useState<FormState>({
     name: '',
     nameEn: '',
     showAsBanner: false,
-    discountType: 1,
-    value: 10,
     status: 1,
     isLimited: false,
     startDate: '',
     endDate: '',
-    articleIds: [],
   })
 
   useEffect(() => {
@@ -80,7 +99,8 @@ export function AdminPromotionEditPage() {
       try {
         const list = await listArticles({ page: 1, pageSize: 100 }, authFetch)
         if (cancelled) return
-        setArticles(list.items.map((a) => ({ id: a.id, name: a.name })))
+        const mapped = list.items.map((a) => ({ id: a.id, name: a.name, price: a.price ?? 0 }))
+        setSearchOptions(mapped)
         if (!isNew && promoId) {
           const detail = await getPromotion(promoId, authFetch)
           if (cancelled) return
@@ -88,14 +108,21 @@ export function AdminPromotionEditPage() {
             name: detail.name,
             nameEn: detail.nameEn ?? '',
             showAsBanner: detail.showAsBanner,
-            discountType: detail.discountType,
-            value: detail.value,
             status: detail.status,
             isLimited: detail.isLimited,
             startDate: toLocalInput(detail.startDate),
             endDate: toLocalInput(detail.endDate),
-            articleIds: detail.articleIds,
           })
+          const byId = new Map(mapped.map((a) => [a.id, a]))
+          setRows(
+            (detail.articles ?? []).map((a: AdminPromotionArticle) => ({
+              articleId: a.articleId,
+              name: byId.get(a.articleId)?.name ?? `#${a.articleId}`,
+              originalPrice: byId.get(a.articleId)?.price ?? 0,
+              discountType: a.discountType,
+              value: a.value,
+            })),
+          )
           setBannerUrl(detail.bannerUrl)
         }
       } catch {
@@ -109,12 +136,69 @@ export function AdminPromotionEditPage() {
     }
   }, [authFetch, isNew, promoId, t])
 
+  // Debounced article search via existing listArticles endpoint.
+  useEffect(() => {
+    let cancelled = false
+    const handle = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const list = await listArticles(
+            { page: 1, pageSize: 24, search: articleSearch.trim() || undefined },
+            authFetch,
+          )
+          if (cancelled) return
+          setSearchOptions(list.items.map((a) => ({ id: a.id, name: a.name, price: a.price ?? 0 })))
+        } catch {
+          // Keep last options on search failure.
+        }
+      })()
+    }, 300)
+    return () => {
+      cancelled = true
+      window.clearTimeout(handle)
+    }
+  }, [articleSearch, authFetch])
+
+  const selectedArticleIds = useMemo(() => new Set(rows.map((r) => r.articleId)), [rows])
+  const availableSearch = useMemo(
+    () => searchOptions.filter((a) => !selectedArticleIds.has(a.id)),
+    [searchOptions, selectedArticleIds],
+  )
+
+  const summary = useMemo(() => {
+    if (!rows.length) return { avgPercent: 0, totalSave: 0 }
+    let original = 0
+    let totalSave = 0
+    for (const row of rows) {
+      const priced = pricedFromRow(row.originalPrice, row.discountType, row.value)
+      original += row.originalPrice
+      totalSave += priced.amount
+    }
+    return { avgPercent: original ? (totalSave / original) * 100 : 0, totalSave }
+  }, [rows])
+
+  function buildPayload(extra?: Partial<UpsertPromotion>): UpsertPromotion {
+    return {
+      name: form.name,
+      nameEn: form.nameEn,
+      showAsBanner: form.showAsBanner,
+      status: form.status,
+      isLimited: form.isLimited,
+      startDate: form.startDate,
+      endDate: form.endDate,
+      articles: rows.map((r) => ({
+        articleId: r.articleId,
+        discountType: r.discountType,
+        value: r.value,
+      })),
+      ...extra,
+    }
+  }
+
   async function save(body: UpsertPromotion) {
     setSaving(true)
     setError(null)
     try {
-      // DB CHECK CK_Promotions_Banner: ShowAsBanner requires ImgPath on the same INSERT/UPDATE.
-      // Stage the cropped file first, then send bannerStagingId with the upsert.
       if (body.showAsBanner && !pendingBanner && !bannerUrl) {
         setError(t('errors.BannerImageRequired'))
         return
@@ -146,7 +230,6 @@ export function AdminPromotionEditPage() {
       const e = err as {
         code?: string
         params?: { conflicts?: PromotionConflict[]; Conflicts?: PromotionConflict[] }
-        status?: number
       }
       const list = e.params?.conflicts ?? e.params?.Conflicts
       if (e.code === 'PromotionConflict' && list?.length) {
@@ -168,7 +251,11 @@ export function AdminPromotionEditPage() {
       setNameError(t('errors.NameRequired'))
       return
     }
-    await save(form)
+    if (rows.length === 0) {
+      setError(t('errors.PromotionArticlesRequired'))
+      return
+    }
+    await save(buildPayload())
   }
 
   async function resolveDeleteExisting() {
@@ -203,16 +290,56 @@ export function AdminPromotionEditPage() {
     }
   }
 
-  function toggleArticle(id: number) {
-    setForm((f) => ({
-      ...f,
-      articleIds: f.articleIds.includes(id) ? f.articleIds.filter((x) => x !== id) : [...f.articleIds, id],
-    }))
+  function addArticle(article: CatalogArticleOption) {
+    const percent = clamp(Number(bulkPercent) || 10, 0, 100)
+    setRows((list) => [
+      ...list,
+      {
+        articleId: article.id,
+        name: article.name,
+        originalPrice: article.price,
+        discountType: DISCOUNT_PERCENT,
+        value: percent || 10,
+      },
+    ])
   }
 
-  const filteredArticles = articles.filter((a) =>
-    a.name.toLowerCase().includes(articleSearch.trim().toLowerCase()),
-  )
+  function removeRow(articleId: number) {
+    setRows((list) => list.filter((r) => r.articleId !== articleId))
+    setSelectedIds((ids) => ids.filter((id) => id !== articleId))
+  }
+
+  function setPercent(articleId: number, percentRaw: number) {
+    setRows((list) =>
+      list.map((r) =>
+        r.articleId === articleId
+          ? { ...r, discountType: DISCOUNT_PERCENT, value: clamp(percentRaw, 0, 100) }
+          : r,
+      ),
+    )
+  }
+
+  function setFinalPrice(articleId: number, finalRaw: number) {
+    setRows((list) =>
+      list.map((r) => {
+        if (r.articleId !== articleId) return r
+        return {
+          ...r,
+          discountType: DISCOUNT_FIXED,
+          value: clamp(finalRaw, 0, r.originalPrice),
+        }
+      }),
+    )
+  }
+
+  function applyBulk() {
+    const percent = clamp(Number(bulkPercent) || 10, 0, 100)
+    setRows((list) =>
+      list.map((r) =>
+        selectedIds.includes(r.articleId) ? { ...r, discountType: DISCOUNT_PERCENT, value: percent || 10 } : r,
+      ),
+    )
+  }
 
   if (loading) {
     return (
@@ -227,158 +354,91 @@ export function AdminPromotionEditPage() {
       back={{ to: '/admin/promotions', label: t('promotionsTitle') }}
       title={isNew ? t('createPromotion') : t('editPromotion')}
       narrow
+      actions={
+        !isNew ? (
+          <Button type="button" variant="ghost" disabled={saving} onClick={() => void onSoftDelete()}>
+            {t('deletePromotion')}
+          </Button>
+        ) : null
+      }
     >
-      <form className="space-y-4" onSubmit={(e) => void onSubmit(e)}>
-        <BilingualField
-          label={t('name')}
-          required
-          mk={form.name}
-          en={form.nameEn ?? ''}
-          error={nameError}
-          onMkChange={(v) => {
+      <form className="space-y-6 pb-24" onSubmit={(e) => void onSubmit(e)}>
+        <PromotionDetailsCard
+          name={form.name}
+          nameEn={form.nameEn}
+          status={form.status}
+          nameError={nameError}
+          translating={translating}
+          translateNote={translateNote}
+          onNameMkChange={(v) => {
             setNameError(null)
             setForm((f) => ({ ...f, name: v }))
           }}
-          onEnChange={(v) => setForm((f) => ({ ...f, nameEn: v }))}
-          onMkBlur={() => {
-            void onMkBlur(form.name, form.nameEn ?? '', (v) => setForm((f) => ({ ...f, nameEn: v })))
+          onNameEnChange={(v) => setForm((f) => ({ ...f, nameEn: v }))}
+          onNameMkBlur={() => {
+            void onMkBlur(form.name, form.nameEn, (v) => setForm((f) => ({ ...f, nameEn: v })))
             void duplicate.check('name', form.name, { excludeId: promoId }).then((msg) => msg && setNameError(msg))
           }}
+          onStatusChange={(status) => setForm((f) => ({ ...f, status }))}
         />
-        {translating ? <p className="text-xs text-[var(--color-text-muted)]">{t('translating')}</p> : null}
-        {translateNote ? <p className="text-xs text-[var(--color-text-muted)]">{t('translateUnavailable')}</p> : null}
 
-        <label className="block space-y-1 text-sm">
-          <span>{t('discountType')}</span>
-          <Select
-            className="w-full"
-            value={form.discountType}
-            onChange={(e) => setForm({ ...form, discountType: Number(e.target.value) })}
-          >
-            <option value={1}>{t('discountPercent')}</option>
-            <option value={2}>{t('discountAmount')}</option>
-            <option value={3}>{t('discountFixed')}</option>
-          </Select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('discountValue')}</span>
-          <Input
-            type="number"
-            step="0.01"
-            value={String(form.value)}
-            onChange={(e) => setForm({ ...form, value: Number(e.target.value) || 0 })}
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('promoStatus')}</span>
-          <Select
-            className="w-full"
-            value={form.status}
-            onChange={(e) => setForm({ ...form, status: Number(e.target.value) })}
-          >
-            <option value={1}>Draft</option>
-            <option value={2}>Active</option>
-            <option value={3}>Inactive</option>
-          </Select>
-        </label>
+        <PromotionScheduleCard
+          isLimited={form.isLimited}
+          startDate={form.startDate}
+          endDate={form.endDate}
+          showAsBanner={form.showAsBanner}
+          bannerUrl={bannerUrl}
+          pendingBannerUrl={pendingBanner?.url ?? null}
+          saving={saving}
+          onLimitedChange={(v) => setForm((f) => ({ ...f, isLimited: v }))}
+          onStartChange={(v) => setForm((f) => ({ ...f, startDate: v }))}
+          onEndChange={(v) => setForm((f) => ({ ...f, endDate: v }))}
+          onBannerChange={(v) => setForm((f) => ({ ...f, showAsBanner: v }))}
+          onBannerPick={onBannerPicked}
+          onDiscardBanner={clearPendingBanner}
+        />
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.isLimited}
-            onChange={(e) => setForm({ ...form, isLimited: e.target.checked })}
-          />
-          {t('isLimited')}
-        </label>
-        {form.isLimited ? (
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="block space-y-1 text-sm">
-              <span>{t('startDate')}</span>
-              <Input
-                type="datetime-local"
-                value={form.startDate ?? ''}
-                onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-              />
-            </label>
-            <label className="block space-y-1 text-sm">
-              <span>{t('endDate')}</span>
-              <Input
-                type="datetime-local"
-                value={form.endDate ?? ''}
-                onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-              />
-            </label>
-          </div>
+        <TargetArticlesCard
+          rows={rows}
+          selectedIds={selectedIds}
+          viewMode={viewMode}
+          bulkPercent={bulkPercent}
+          searchQuery={articleSearch}
+          searchOptions={availableSearch}
+          onSearchChange={setArticleSearch}
+          onAdd={addArticle}
+          onViewModeChange={setViewMode}
+          onBulkPercentChange={setBulkPercent}
+          onToggle={(articleId) =>
+            setSelectedIds((ids) => (ids.includes(articleId) ? ids.filter((x) => x !== articleId) : [...ids, articleId]))
+          }
+          onToggleAll={() =>
+            setSelectedIds((ids) => (ids.length === rows.length ? [] : rows.map((r) => r.articleId)))
+          }
+          onPercentChange={setPercent}
+          onFinalChange={setFinalPrice}
+          onRemove={removeRow}
+          onApplyBulk={applyBulk}
+          onRemoveSelected={() => {
+            setRows((list) => list.filter((r) => !selectedIds.includes(r.articleId)))
+            setSelectedIds([])
+          }}
+        />
+
+        {error ? (
+          <p role="alert" className="text-sm text-[var(--color-danger)]">
+            {error}
+          </p>
         ) : null}
 
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.showAsBanner}
-            onChange={(e) => setForm({ ...form, showAsBanner: e.target.checked })}
-          />
-          {t('showAsBanner')}
-        </label>
-        {form.showAsBanner ? (
-          <fieldset className="space-y-2">
-            <legend className="font-medium">{t('banner')}</legend>
-            <p className="text-sm text-[var(--color-text-muted)]">{t('bannerHint')}</p>
-            {pendingBanner || bannerUrl ? (
-              <div className="aspect-[3/1] overflow-hidden rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-                <img src={pendingBanner?.url ?? bannerUrl ?? ''} alt={t('bannerPreviewAlt')} className="h-full w-full object-cover" />
-              </div>
-            ) : null}
-            {pendingBanner ? <p className="text-xs text-[var(--color-text-muted)]">{t('pendingUpload')}</p> : null}
-            <div className="flex flex-wrap gap-2">
-              <ImageCropPicker
-                preset="promo"
-                label={pendingBanner || bannerUrl ? t('replaceBanner') : t('chooseBanner')}
-                onPick={onBannerPicked}
-                disabled={saving}
-              />
-              {pendingBanner ? (
-                <Button type="button" variant="ghost" onClick={clearPendingBanner}>
-                  {t('discardPendingImage')}
-                </Button>
-              ) : null}
-            </div>
-          </fieldset>
-        ) : null}
-
-        <fieldset className="space-y-2">
-          <legend className="font-medium">{t('targetArticles')}</legend>
-          <Input
-            value={articleSearch}
-            onChange={(e) => setArticleSearch(e.target.value)}
-            placeholder={t('searchArticles')}
-          />
-          <ul className="max-h-48 overflow-auto rounded border border-[var(--color-border)]">
-            {filteredArticles.map((a) => (
-              <li key={a.id} className="border-b border-[var(--color-border)] px-3 py-2 text-sm last:border-0">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={form.articleIds.includes(a.id)}
-                    onChange={() => toggleArticle(a.id)}
-                  />
-                  {a.name}
-                </label>
-              </li>
-            ))}
-          </ul>
-        </fieldset>
-
-        {error ? <p className="text-sm text-[var(--color-danger)]">{error}</p> : null}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={saving || form.articleIds.length === 0}>
-            {saving ? t('saving') : t('save')}
-          </Button>
-          {!isNew ? (
-            <Button type="button" variant="ghost" disabled={saving} onClick={() => void onSoftDelete()}>
-              {t('deletePromotion')}
-            </Button>
-          ) : null}
-        </div>
+        <StickyFormFooter
+          avgPercent={summary.avgPercent}
+          totalSave={summary.totalSave}
+          hasItems={rows.length > 0}
+          saving={saving}
+          canSave={rows.length > 0 && !!form.name.trim()}
+          onCancel={() => navigate('/admin/promotions')}
+        />
       </form>
 
       <Modal open={conflicts != null} title={t('promoConflictTitle')} onClose={() => setConflicts(null)}>

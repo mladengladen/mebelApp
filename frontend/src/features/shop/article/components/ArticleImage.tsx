@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { clsx } from 'clsx'
 import { Icon } from '../../../../components/ui/Icon'
 import { articleSrcSet, type ArticleImages } from '../../../../lib/articleSrcSet'
 import { ARTICLE_IMAGE_ASPECT, ARTICLE_IMAGE_WIDTHS } from '../../../../constants/images'
+import { useDialog } from '../../../../hooks/useDialog'
 
 const overlayArrow =
   'absolute top-1/2 z-[1] inline-flex size-11 -translate-y-1/2 items-center justify-center rounded-[var(--radius-full)] border border-[var(--color-inverse-border)] bg-[var(--color-image-scrim)] text-[var(--color-inverse-text)] transition-colors hover:bg-[var(--color-overlay)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-inverse-text)]'
@@ -13,8 +15,7 @@ const stripArrow =
 
 /**
  * The article photo (3:2) with on-image prev/next when there is more than one image,
- * and a thumbnail strip underneath. The strip gets its own scroll arrows only when
- * the thumbs do not fit in one row.
+ * and a thumbnail strip underneath. Click the main image for fullscreen.
  */
 export function ArticleImage({
   name,
@@ -28,12 +29,15 @@ export function ArticleImage({
   gallery: ArticleImages[]
   variantKey: string
 }) {
-  const { t } = useTranslation('catalog')
+  const { t } = useTranslation(['catalog', 'common'])
   const [picked, setPicked] = useState<{ variantKey: string; index: number } | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
   const stripRef = useRef<HTMLUListElement>(null)
+  const lightboxRef = useRef<HTMLDivElement>(null)
   const [stripOverflow, setStripOverflow] = useState(false)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
+  useDialog(lightboxRef, fullscreen, () => setFullscreen(false))
 
   const pickedIndex = picked && picked.variantKey === variantKey && picked.index < gallery.length ? picked.index : null
   const shown = pickedIndex != null ? gallery[pickedIndex] : images
@@ -92,8 +96,50 @@ export function ArticleImage({
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault()
       stepMain(-1)
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      if (src) setFullscreen(true)
     }
   }
+
+  const lightbox =
+    fullscreen && src && typeof document !== 'undefined'
+      ? createPortal(
+          <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-[var(--color-overlay)] p-4 sm:p-8">
+            <button
+              type="button"
+              className="absolute inset-0 cursor-zoom-out"
+              aria-label={t('common:close')}
+              onClick={() => setFullscreen(false)}
+            />
+            <div
+              ref={lightboxRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={name}
+              tabIndex={-1}
+              className="relative z-[1] max-h-full max-w-full outline-none"
+            >
+              <button
+                type="button"
+                onClick={() => setFullscreen(false)}
+                aria-label={t('common:close')}
+                className="absolute -right-2 -top-2 z-[2] inline-flex size-11 items-center justify-center rounded-[var(--radius-full)] border border-[var(--color-inverse-border)] bg-[var(--color-image-scrim)] text-[var(--color-inverse-text)] sm:right-0 sm:top-0"
+              >
+                <Icon name="close" size={22} />
+              </button>
+              <img
+                src={shown.full ?? shown.card ?? shown.thumbnail ?? ''}
+                srcSet={articleSrcSet(shown)}
+                sizes="100vw"
+                alt={name}
+                className="max-h-[min(92vh,56rem)] max-w-full object-contain"
+              />
+            </div>
+          </div>,
+          document.body,
+        )
+      : null
 
   return (
     <div className="-mx-[var(--gutter)] space-y-4 sm:mx-0">
@@ -102,21 +148,28 @@ export function ArticleImage({
         aria-roledescription={multi ? 'carousel' : undefined}
         aria-label={multi ? t('galleryLabel') : undefined}
         className="relative overflow-hidden bg-[var(--color-surface)] sm:rounded-[var(--radius-sm)]"
-        onKeyDown={multi ? onMainKeyDown : undefined}
+        onKeyDown={onMainKeyDown}
       >
         {src ? (
-          <img
-            src={src}
-            srcSet={articleSrcSet(shown)}
-            sizes="(min-width: 1024px) 58vw, 100vw"
-            alt={name}
-            width={ARTICLE_IMAGE_WIDTHS.full}
-            height={Math.round(ARTICLE_IMAGE_WIDTHS.full / ARTICLE_IMAGE_ASPECT)}
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-            className="aspect-[3/2] w-full object-cover"
-          />
+          <button
+            type="button"
+            className="block w-full cursor-zoom-in text-left"
+            onClick={() => setFullscreen(true)}
+            aria-label={t('openFullscreenImage')}
+          >
+            <img
+              src={src}
+              srcSet={articleSrcSet(shown)}
+              sizes="(min-width: 1024px) 58vw, 100vw"
+              alt={name}
+              width={ARTICLE_IMAGE_WIDTHS.full}
+              height={Math.round(ARTICLE_IMAGE_WIDTHS.full / ARTICLE_IMAGE_ASPECT)}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              className="aspect-[3/2] w-full object-cover"
+            />
+          </button>
         ) : (
           <div className="flex aspect-[3/2] items-center justify-center font-display text-xl italic text-[var(--color-text-muted)]">
             {t('noImage')}
@@ -146,7 +199,7 @@ export function ArticleImage({
       </div>
 
       {multi ? (
-        <div className="flex items-center gap-2 px-[var(--gutter)] sm:px-0" aria-label={t('galleryThumbsLabel')}>
+        <div className="flex items-center gap-2 px-[var(--gutter)] sm:px-1" aria-label={t('galleryThumbsLabel')}>
           {stripOverflow ? (
             <button
               type="button"
@@ -158,7 +211,10 @@ export function ArticleImage({
               <Icon name="chevronLeft" size={18} />
             </button>
           ) : null}
-          <ul ref={stripRef} className="flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto scroll-smooth py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <ul
+            ref={stripRef}
+            className="flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto scroll-smooth px-1 py-1 scroll-px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {gallery.map((g, i) => {
               const thumb = g.thumbnail ?? g.card ?? g.full
               const active = i === current
@@ -195,6 +251,7 @@ export function ArticleImage({
           ) : null}
         </div>
       ) : null}
+      {lightbox}
     </div>
   )
 }

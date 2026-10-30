@@ -79,26 +79,33 @@ public sealed class AdminPromotionService : IAdminPromotionService
         ValidateDiscount(request);
         var (startUtc, endUtc) = ToUtcRange(request);
         await EnsureUniqueNameAsync(request, excludeId: null, cancellationToken);
-        await EnsureArticlesExistAsync(request.ArticleIds, cancellationToken);
+        var articleLines = DistinctArticles(request);
+        await EnsureArticlesExistAsync(articleLines.Select(a => a.ArticleId), cancellationToken);
         await ResolveOrThrowConflictsAsync(null, request, startUtc, endUtc, cancellationToken);
 
+        var summary = articleLines[0];
         var now = _clock.GetUtcNow().UtcDateTime;
         var entity = new Promotion
         {
             Name = request.Name.Trim(),
             NameEn = NormalizeOptional(request.NameEn),
             ShowAsBanner = request.ShowAsBanner,
-            DiscountType = request.DiscountType,
-            Value = request.Value,
+            DiscountType = summary.DiscountType,
+            Value = summary.Value,
             Status = request.Status,
             IsLimited = request.IsLimited,
             StartDate = startUtc,
             EndDate = endUtc,
             CreatedAt = now,
         };
-        foreach (var articleId in request.ArticleIds.Distinct())
+        foreach (var line in articleLines)
         {
-            entity.PromotionArticles.Add(new PromotionArticle { ArticleId = articleId });
+            entity.PromotionArticles.Add(new PromotionArticle
+            {
+                ArticleId = line.ArticleId,
+                DiscountType = line.DiscountType,
+                Value = line.Value,
+            });
         }
 
         ApplyStagedBanner(entity, request.BannerStagingId);
@@ -126,7 +133,8 @@ public sealed class AdminPromotionService : IAdminPromotionService
         ValidateDiscount(request);
         var (startUtc, endUtc) = ToUtcRange(request);
         await EnsureUniqueNameAsync(request, id, cancellationToken);
-        await EnsureArticlesExistAsync(request.ArticleIds, cancellationToken);
+        var articleLines = DistinctArticles(request);
+        await EnsureArticlesExistAsync(articleLines.Select(a => a.ArticleId), cancellationToken);
 
         var entity = await _db.Promotions.AsTracking()
             .Include(p => p.PromotionArticles)
@@ -146,29 +154,44 @@ public sealed class AdminPromotionService : IAdminPromotionService
                 400);
         }
 
+        var summary = articleLines[0];
         entity.Name = request.Name.Trim();
         entity.NameEn = NormalizeOptional(request.NameEn);
         entity.ShowAsBanner = request.ShowAsBanner;
-        entity.DiscountType = request.DiscountType;
-        entity.Value = request.Value;
+        entity.DiscountType = summary.DiscountType;
+        entity.Value = summary.Value;
         entity.Status = request.Status;
         entity.IsLimited = request.IsLimited;
         entity.StartDate = startUtc;
         entity.EndDate = endUtc;
         entity.UpdatedAt = _clock.GetUtcNow().UtcDateTime;
 
-        var desired = request.ArticleIds.Distinct().ToHashSet();
+        var desired = articleLines.ToDictionary(a => a.ArticleId);
         var existing = entity.PromotionArticles.ToList();
-        foreach (var row in existing.Where(pa => !desired.Contains(pa.ArticleId)))
+        foreach (var row in existing.Where(pa => !desired.ContainsKey(pa.ArticleId)))
         {
             entity.PromotionArticles.Remove(row);
             _db.Set<PromotionArticle>().Remove(row);
         }
 
-        var have = entity.PromotionArticles.Select(pa => pa.ArticleId).ToHashSet();
-        foreach (var articleId in desired.Where(id => !have.Contains(id)))
+        foreach (var line in articleLines)
         {
-            entity.PromotionArticles.Add(new PromotionArticle { PromotionId = entity.Id, ArticleId = articleId });
+            var row = entity.PromotionArticles.FirstOrDefault(pa => pa.ArticleId == line.ArticleId);
+            if (row is null)
+            {
+                entity.PromotionArticles.Add(new PromotionArticle
+                {
+                    PromotionId = entity.Id,
+                    ArticleId = line.ArticleId,
+                    DiscountType = line.DiscountType,
+                    Value = line.Value,
+                });
+            }
+            else
+            {
+                row.DiscountType = line.DiscountType;
+                row.Value = line.Value;
+            }
         }
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -306,7 +329,7 @@ public sealed class AdminPromotionService : IAdminPromotionService
                 IsLimited = request.IsLimited,
                 StartDateUtc = startUtc,
                 EndDateUtc = endUtc,
-                ArticleIds = request.ArticleIds,
+                ArticleIds = request.Articles.Select(a => a.ArticleId).ToList(),
             },
             cancellationToken);
 
@@ -381,22 +404,39 @@ public sealed class AdminPromotionService : IAdminPromotionService
 
     private static void ValidateDiscount(UpsertAdminPromotionRequest request)
     {
-        if (request.DiscountType == DiscountType.Percent && (request.Value < 1 || request.Value > 100))
+        if (request.Articles.Count == 0)
         {
             throw new BusinessException(
-                CatalogErrorCodes.InvalidDiscountValue,
-                "Percent discount must be between 1 and 100.",
+                CatalogErrorCodes.ValidationFailed,
+                "At least one article is required.",
                 400);
         }
 
-        if (request.Value <= 0)
+        foreach (var line in request.Articles)
         {
-            throw new BusinessException(
-                CatalogErrorCodes.InvalidDiscountValue,
-                "Discount value must be greater than zero.",
-                400);
+            if (line.DiscountType == DiscountType.Percent && (line.Value < 1 || line.Value > 100))
+            {
+                throw new BusinessException(
+                    CatalogErrorCodes.InvalidDiscountValue,
+                    "Percent discount must be between 1 and 100.",
+                    400);
+            }
+
+            if (line.Value <= 0)
+            {
+                throw new BusinessException(
+                    CatalogErrorCodes.InvalidDiscountValue,
+                    "Discount value must be greater than zero.",
+                    400);
+            }
         }
     }
+
+    private static List<UpsertAdminPromotionArticleRequest> DistinctArticles(UpsertAdminPromotionRequest request)
+        => request.Articles
+            .GroupBy(a => a.ArticleId)
+            .Select(g => g.Last())
+            .ToList();
 
     private async Task EnsureArticlesExistAsync(IEnumerable<int> articleIds, CancellationToken cancellationToken)
     {
@@ -412,6 +452,9 @@ public sealed class AdminPromotionService : IAdminPromotionService
     private static AdminPromotionDetailDto Map(Promotion p)
     {
         var bannerUrl = string.IsNullOrWhiteSpace(p.ImgPath) ? null : $"/media/{p.ImgPath.TrimStart('/')}";
+        var articles = p.PromotionArticles
+            .Select(pa => new AdminPromotionArticleDto(pa.ArticleId, pa.DiscountType, pa.Value))
+            .ToList();
         return new AdminPromotionDetailDto(
             p.Id,
             p.Name,
@@ -425,7 +468,7 @@ public sealed class AdminPromotionService : IAdminPromotionService
             p.IsLimited,
             p.StartDate,
             p.EndDate,
-            p.PromotionArticles.Select(pa => pa.ArticleId).ToList(),
+            articles,
             p.CreatedAt,
             p.UpdatedAt);
     }

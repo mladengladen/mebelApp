@@ -1,250 +1,223 @@
-import { useId, useMemo } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { clsx } from 'clsx'
-import { Button } from '../../../components/ui/Button'
-import { FormField } from '../../../components/ui/FormField'
-import { Input } from '../../../components/ui/Input'
-import { comboLabel, type ComboAxis, type GalleryItem, type NamedOption, type VariantDraft } from './articleFormTypes'
-import { CombinationPicker } from './CombinationPicker'
-import { DimensionInputs } from './DimensionInputs'
 import { ImageCropPicker } from './ImageCropPicker'
+import { comboLabel, type GalleryItem, type NamedOption, type VariantDraft } from './articleFormTypes'
 
-/** One variant: name, combination, optional custom dims/price, image, default flag. */
+/** Compact collapsible variant row matching ArticleFormModern. */
 export function VariantEditor({
   draft,
-  index,
   fabricMaterials,
   fabrics,
   colors,
-  siblings,
   gallery,
-  comboError,
   onChange,
-  onSpawnCombos,
   onMakeDefault,
   onRemove,
   onUploadImage,
   onCustomSkuBlur,
   skuError,
   disabled,
+  radioName = 'default-variant',
 }: {
   draft: VariantDraft
-  index: number
+  index?: number
   fabricMaterials: NamedOption[]
   fabrics: NamedOption[]
   colors: NamedOption[]
-  siblings: VariantDraft[]
   gallery: GalleryItem[]
-  comboError?: string | null
   onChange: (patch: Partial<VariantDraft>) => void
-  /** Extra combinations from multi-select → new variant rows. */
-  onSpawnCombos?: (combos: ComboAxis[]) => void
   onMakeDefault: () => void
   onRemove: () => void
   onUploadImage: (file: File) => void
+  onDeleteImage?: (imageKey: string) => void
   onCustomSkuBlur: () => void
   skuError?: string | null
   disabled?: boolean
+  radioName?: string
 }) {
   const { t } = useTranslation('admin')
   const id = useId()
-  const effectiveSku = draft.customSku.trim() || draft.sku
-  const selectedImage = gallery.find((g) => g.key === draft.imageKey) ?? null
-  const title = useMemo(() => {
-    const combo = comboLabel(draft, fabricMaterials, fabrics, colors)
-    const base = draft.name.trim() || t('variantN', { n: index + 1 })
-    return combo ? `${base} · ${combo}` : base
-  }, [draft, fabricMaterials, fabrics, colors, index, t])
+  const [open, setOpen] = useState(false)
+  const comboText = useMemo(
+    () => comboLabel(draft, fabricMaterials, fabrics, colors),
+    [draft, fabricMaterials, fabrics, colors],
+  )
+  const title = draft.name.trim() || comboText || t('variantUntitled')
+  const subtitle = draft.isDefault ? t('defaultVariant') : draft.name.trim() ? comboText || '\u00A0' : '\u00A0'
+  const skuLabel = draft.customSku.trim() || draft.sku || t('autoSku')
+  const priceLabel = draft.customPrice.trim() ? `${draft.customPrice} MKD` : t('defaultPrice')
+  const linked = gallery.find((g) => draft.imageKeys.includes(g.key))
+
+  function setDims(patch: Partial<Pick<VariantDraft, 'customWidth' | 'customHeight' | 'customDepth'>>) {
+    const next = {
+      customWidth: patch.customWidth ?? draft.customWidth,
+      customHeight: patch.customHeight ?? draft.customHeight,
+      customDepth: patch.customDepth ?? draft.customDepth,
+    }
+    const any = Boolean(next.customWidth.trim() || next.customHeight.trim() || next.customDepth.trim())
+    onChange({ ...next, showCustomDims: any })
+  }
 
   return (
-    <div className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-medium">{title}</h3>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+    <div className={clsx('af-v', !draft.isActive && 'off')}>
+      <div
+        className="af-vh"
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setOpen((o) => !o)
+          }
+        }}
+      >
+        <input
+          type="radio"
+          className="af-check"
+          name={radioName}
+          checked={draft.isDefault}
+          disabled={disabled}
+          title={t('defaultVariant')}
+          aria-label={t('defaultVariant')}
+          onChange={() => onMakeDefault()}
+          onClick={(e) => e.stopPropagation()}
+        />
+        <div className="af-t">
+          <b>{title}</b>
+          <small>{subtitle}</small>
+        </div>
+        <span className="af-m">{skuLabel}</span>
+        <span className="af-m">{priceLabel}</span>
+        <label className="af-sw" onClick={(e) => e.stopPropagation()}>
           <input
             type="checkbox"
-            className="size-4"
-            checked={draft.isDefault}
+            role="switch"
+            checked={draft.isActive}
             disabled={disabled}
-            onChange={(e) => e.target.checked && onMakeDefault()}
+            aria-label={t('isActive')}
+            onChange={(e) => onChange({ isActive: e.target.checked })}
           />
-          {t('defaultVariant')}
+          <i />
         </label>
+        <span className={clsx('af-ch2', open && 'open')} aria-hidden="true">
+          ⌄
+        </span>
       </div>
 
-      <FormField label={t('variantName')}>
-        {(control) => (
-          <Input
-            {...control}
-            value={draft.name}
-            disabled={disabled}
-            onChange={(e) => onChange({ name: e.target.value })}
-            placeholder={t('variantNamePlaceholder')}
-          />
-        )}
-      </FormField>
+      {open ? (
+        <div className="af-vb">
+          <div className="af-g2 af-f">
+            <div>
+              <label className="af-l" htmlFor={`${id}-name`}>
+                {t('variantName')}
+              </label>
+              <input
+                id={`${id}-name`}
+                className="af-inp"
+                placeholder={t('variantNamePlaceholder')}
+                value={draft.name}
+                disabled={disabled}
+                onChange={(e) => onChange({ name: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="af-l" htmlFor={`${id}-sku`}>
+                {t('customSku')}
+              </label>
+              <input
+                id={`${id}-sku`}
+                className="af-inp"
+                placeholder={t('skuPlaceholder')}
+                value={draft.customSku}
+                disabled={disabled}
+                aria-invalid={skuError ? true : undefined}
+                onChange={(e) => onChange({ customSku: e.target.value })}
+                onBlur={onCustomSkuBlur}
+              />
+              <div className="af-hint">{skuError ?? t('customSkuHint')}</div>
+            </div>
+          </div>
 
-      <CombinationPicker
-        value={{
-          fabricMaterialId: draft.fabricMaterialId,
-          fabricId: draft.fabricId,
-          colorId: draft.colorId,
-        }}
-        fabricMaterials={fabricMaterials}
-        fabrics={fabrics}
-        colors={colors}
-        siblings={siblings}
-        variantIndex={index}
-        error={comboError}
-        disabled={disabled}
-        onChange={(combos) => {
-          const [first, ...rest] = combos
-          if (first) onChange(first)
-          if (rest.length) onSpawnCombos?.(rest)
-        }}
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField label={t('sku')} hint={t('skuAutoHint')}>
-          {(control) => (
-            <Input {...control} value={effectiveSku} readOnly placeholder={t('skuPlaceholder')} className="bg-[var(--color-surface)]" />
-          )}
-        </FormField>
-        <FormField label={t('customSku')} hint={t('customSkuHint')} error={skuError}>
-          {(control) => (
-            <Input
-              {...control}
-              value={draft.customSku}
-              disabled={disabled}
-              onChange={(e) => onChange({ customSku: e.target.value })}
-              onBlur={onCustomSkuBlur}
-            />
-          )}
-        </FormField>
-      </div>
-
-      <div className="space-y-3">
-        {!draft.showCustomPrice ? (
-          <Button type="button" variant="ghost" disabled={disabled} onClick={() => onChange({ showCustomPrice: true })}>
-            {t('customPrice')}
-          </Button>
-        ) : (
-          <div className="space-y-2">
-            <FormField label={t('customPrice')} hint={t('customPriceHint')}>
-              {(control) => (
-                <Input
-                  {...control}
+          <div className="af-g4" style={{ marginBottom: 14 }}>
+            <div className="af-unit">
+              <label className="af-l" htmlFor={`${id}-price`}>
+                {t('customPrice')}
+              </label>
+              <input
+                id={`${id}-price`}
+                className="af-inp"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                placeholder={t('inheritDefault')}
+                value={draft.customPrice}
+                disabled={disabled}
+                onChange={(e) =>
+                  onChange({
+                    customPrice: e.target.value,
+                    showCustomPrice: e.target.value.trim() !== '',
+                  })
+                }
+              />
+              <span className="af-unit-suffix">MKD</span>
+            </div>
+            {(
+              [
+                ['customWidth', t('width')],
+                ['customHeight', t('height')],
+                ['customDepth', t('depth')],
+              ] as const
+            ).map(([key, label]) => (
+              <div className="af-unit" key={key}>
+                <label className="af-l" htmlFor={`${id}-${key}`}>
+                  {label}
+                </label>
+                <input
+                  id={`${id}-${key}`}
+                  className="af-inp"
                   type="number"
                   inputMode="decimal"
                   min={0}
                   step="0.01"
-                  value={draft.customPrice}
+                  placeholder={t('inheritDefault')}
+                  value={draft[key]}
                   disabled={disabled}
-                  onChange={(e) => onChange({ customPrice: e.target.value })}
+                  onChange={(e) => setDims({ [key]: e.target.value })}
                 />
-              )}
-            </FormField>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => onChange({ showCustomPrice: false, customPrice: '' })}
-            >
-              {t('useArticlePrice')}
-            </Button>
-          </div>
-        )}
-
-        {!draft.showCustomDims ? (
-          <Button type="button" variant="ghost" disabled={disabled} onClick={() => onChange({ showCustomDims: true })}>
-            {t('customDimensions')}
-          </Button>
-        ) : (
-          <div className="space-y-2">
-            <p className="text-xs text-[var(--color-text-muted)]">{t('customDimensionsHint')}</p>
-            <DimensionInputs
-              idPrefix={`${id}-dim`}
-              value={{ width: draft.customWidth, height: draft.customHeight, depth: draft.customDepth }}
-              onChange={(patch) =>
-                onChange({
-                  customWidth: patch.width ?? draft.customWidth,
-                  customHeight: patch.height ?? draft.customHeight,
-                  customDepth: patch.depth ?? draft.customDepth,
-                })
-              }
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => onChange({ showCustomDims: false, customWidth: '', customHeight: '', customDepth: '' })}
-            >
-              {t('useArticleDimensions')}
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <fieldset className="space-y-2">
-        <legend className="text-xs font-medium tracking-wide text-[var(--color-text-soft)]">{t('variantImage')}</legend>
-        {gallery.length > 0 ? (
-          <ul className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('variantImage')}>
-            <li>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={draft.imageKey == null}
-                disabled={disabled}
-                onClick={() => onChange({ imageKey: null })}
-                className={clsx(
-                  'flex aspect-[3/2] w-20 items-center justify-center rounded-[var(--radius-sm)] border text-center text-[0.6875rem] leading-tight text-[var(--color-text-muted)]',
-                  draft.imageKey == null
-                    ? 'border-[var(--color-text)] shadow-[inset_0_0_0_1px_var(--color-text)]'
-                    : 'border-[var(--color-border)]',
-                )}
-              >
-                {t('noVariantImage')}
-              </button>
-            </li>
-            {gallery.map((g, i) => (
-              <li key={g.key}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={draft.imageKey === g.key}
-                  aria-label={t('pickGalleryImage', { n: i + 1 })}
-                  disabled={disabled}
-                  onClick={() => onChange({ imageKey: g.key })}
-                  className={clsx(
-                    'block aspect-[3/2] w-20 overflow-hidden rounded-[var(--radius-sm)] border bg-[var(--color-surface)]',
-                    draft.imageKey === g.key
-                      ? 'border-[var(--color-text)] shadow-[inset_0_0_0_1px_var(--color-text)]'
-                      : 'border-[var(--color-border)]',
-                  )}
-                >
-                  {g.url ? <img src={g.url} alt="" className="h-full w-full object-cover" /> : null}
-                </button>
-              </li>
+                <span className="af-unit-suffix">cm</span>
+              </div>
             ))}
-          </ul>
-        ) : (
-          <p className="text-xs text-[var(--color-text-muted)]">{t('variantImageEmpty')}</p>
-        )}
-        {selectedImage ? (
-          <p className="text-xs text-[var(--color-text-muted)]">{selectedImage.file ? t('pendingUpload') : t('fromGallery')}</p>
-        ) : null}
-        <ImageCropPicker preset="article" variant="ghost" label={t('uploadVariantImage')} onPick={onUploadImage} disabled={disabled} />
-      </fieldset>
+          </div>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={draft.isActive} disabled={disabled} onChange={(e) => onChange({ isActive: e.target.checked })} />
-          {t('isActive')}
-        </label>
-        <Button type="button" variant="ghost" disabled={disabled} onClick={onRemove}>
-          {t('deleteVariant')}
-        </Button>
-      </div>
+          <div className="af-tg">
+            <ImageCropPicker
+              preset="article"
+              label={
+                linked?.file?.name
+                  ? linked.file.name
+                  : linked
+                    ? t('replaceVariantImage')
+                    : t('uploadVariantImage')
+              }
+              onPick={onUploadImage}
+              disabled={disabled}
+            />
+            {!draft.imageKeys.length ? (
+              <span className="af-hint" style={{ margin: 0 }}>
+                {t('variantImageEmpty')}
+              </span>
+            ) : null}
+            <span style={{ flex: 1 }} />
+            <button type="button" className="af-btn t r" disabled={disabled} onClick={onRemove}>
+              {t('deleteVariant')}
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }

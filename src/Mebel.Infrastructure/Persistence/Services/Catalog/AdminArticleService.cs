@@ -117,6 +117,7 @@ public sealed class AdminArticleService : IAdminArticleService
             .Include(a => a.Fabrics)
             .Include(a => a.Colors)
             .Include(a => a.Variants)
+                .ThenInclude(v => v.VariantImages)
             .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, cancellationToken)
             ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Article was not found.", 404);
         return MapDetail(article);
@@ -179,6 +180,7 @@ public sealed class AdminArticleService : IAdminArticleService
             .Include(a => a.Fabrics)
             .Include(a => a.Colors)
             .Include(a => a.Variants)
+                .ThenInclude(v => v.VariantImages)
             .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, cancellationToken)
             ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Article was not found.", 404);
 
@@ -224,6 +226,7 @@ public sealed class AdminArticleService : IAdminArticleService
     {
         var article = await _db.Articles.AsTracking()
             .Include(a => a.Variants)
+                .ThenInclude(v => v.VariantImages)
             .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, cancellationToken)
             ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Article was not found.", 404);
 
@@ -262,6 +265,7 @@ public sealed class AdminArticleService : IAdminArticleService
         var article = await _db.Articles.AsTracking()
             .Include(a => a.Images)
             .Include(a => a.Variants)
+                .ThenInclude(v => v.VariantImages)
             .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, cancellationToken)
             ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Article was not found.", 404);
 
@@ -292,6 +296,7 @@ public sealed class AdminArticleService : IAdminArticleService
         var article = await _db.Articles.AsTracking()
             .Include(a => a.Images)
             .Include(a => a.Variants)
+                .ThenInclude(v => v.VariantImages)
             .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, cancellationToken)
             ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Article was not found.", 404);
 
@@ -401,10 +406,21 @@ public sealed class AdminArticleService : IAdminArticleService
     /// <summary>Removes an image from the gallery and clears variants that pointed at it.</summary>
     private void DetachImage(Article article, ArticleImage image)
     {
-        foreach (var v in article.Variants.Where(v => v.ImageId == image.Id))
+        foreach (var v in article.Variants)
         {
-            v.ImageId = null;
-            v.Image = null;
+            var links = v.VariantImages.Where(vi => vi.ImageId == image.Id).ToList();
+            foreach (var link in links)
+            {
+                v.VariantImages.Remove(link);
+                _db.ArticleVariantImages.Remove(link);
+            }
+
+            if (v.ImageId == image.Id)
+            {
+                var next = v.VariantImages.OrderBy(vi => vi.SortOrder).ThenBy(vi => vi.ImageId).FirstOrDefault();
+                v.ImageId = next?.ImageId;
+                v.Image = next?.Image;
+            }
         }
 
         article.Images.Remove(image);
@@ -446,7 +462,16 @@ public sealed class AdminArticleService : IAdminArticleService
     }
 
     private static ArticleImage? ImageOf(Article article, ArticleVariant v)
-        => v.Image ?? (v.ImageId is int imageId ? article.Images.FirstOrDefault(i => i.Id == imageId) : null);
+    {
+        var firstLink = v.VariantImages.OrderBy(vi => vi.SortOrder).ThenBy(vi => vi.ImageId).FirstOrDefault();
+        if (firstLink is not null)
+        {
+            return firstLink.Image
+                   ?? article.Images.FirstOrDefault(i => i.Id == firstLink.ImageId);
+        }
+
+        return v.Image ?? (v.ImageId is int imageId ? article.Images.FirstOrDefault(i => i.Id == imageId) : null);
+    }
 
     /// <summary>Article.ImgPath = default variant's image, else the first gallery image.</summary>
     private static void DeriveImgPath(Article article)
@@ -533,7 +558,7 @@ public sealed class AdminArticleService : IAdminArticleService
             }
 
             var customSku = NormalizeOptional(req.CustomSku);
-            var image = ResolveVariantImage(article, req, staged);
+            var images = ResolveVariantImages(article, req, staged);
 
             if (req.Id is int existingId)
             {
@@ -566,7 +591,7 @@ public sealed class AdminArticleService : IAdminArticleService
                 existing.CustomHeight = req.CustomHeight;
                 existing.CustomDepth = req.CustomDepth;
                 existing.IsActive = req.IsActive;
-                SetVariantImage(existing, image);
+                SetVariantImages(existing, images);
                 touched.Add((req, existing));
             }
             else
@@ -590,7 +615,7 @@ public sealed class AdminArticleService : IAdminArticleService
                     CustomDepth = req.CustomDepth,
                     IsActive = req.IsActive,
                 };
-                SetVariantImage(variant, image);
+                SetVariantImages(variant, images);
                 article.Variants.Add(variant);
                 touched.Add((req, variant));
             }
@@ -669,29 +694,77 @@ public sealed class AdminArticleService : IAdminArticleService
         HashSet<int> FabricIds,
         HashSet<int> ColorIds);
 
-    private static void SetVariantImage(ArticleVariant variant, ArticleImage? image)
+    private void SetVariantImages(ArticleVariant variant, IReadOnlyList<ArticleImage> images)
     {
-        variant.Image = image;
-        variant.ImageId = image?.Id > 0 ? image.Id : null;
+        var existing = variant.VariantImages.ToList();
+        foreach (var link in existing)
+        {
+            variant.VariantImages.Remove(link);
+            if (link.VariantId != 0)
+            {
+                _db.ArticleVariantImages.Remove(link);
+            }
+        }
+
+        for (var i = 0; i < images.Count; i++)
+        {
+            var image = images[i];
+            var link = new ArticleVariantImage { Image = image, SortOrder = i };
+            if (image.Id > 0)
+            {
+                link.ImageId = image.Id;
+            }
+
+            variant.VariantImages.Add(link);
+        }
+
+        var primary = images.FirstOrDefault();
+        variant.Image = primary;
+        variant.ImageId = primary is { Id: > 0 } ? primary.Id : null;
     }
 
-    private static ArticleImage? ResolveVariantImage(
+    private static IReadOnlyList<ArticleImage> ResolveVariantImages(
         Article article,
         UpsertAdminVariantRequest req,
         Dictionary<Guid, ArticleImage> staged)
     {
-        if (req.ImageId is int imageId)
+        if (req.Images is not null)
         {
-            return article.Images.FirstOrDefault(i => i.Id == imageId)
+            var list = new List<ArticleImage>();
+            foreach (var entry in req.Images)
+            {
+                list.Add(ResolveOneImage(article, entry.Id, entry.StagingId, staged));
+            }
+
+            return list;
+        }
+
+        if (req.ImageId is int || req.ImageStagingId is Guid)
+        {
+            return [ResolveOneImage(article, req.ImageId, req.ImageStagingId, staged)];
+        }
+
+        return [];
+    }
+
+    private static ArticleImage ResolveOneImage(
+        Article article,
+        int? imageId,
+        Guid? stagingId,
+        Dictionary<Guid, ArticleImage> staged)
+    {
+        if (imageId is int id)
+        {
+            return article.Images.FirstOrDefault(i => i.Id == id)
                    ?? throw new BusinessException(
                        CatalogErrorCodes.ImageNotFound,
                        "The variant image does not belong to this article.",
                        400);
         }
 
-        if (req.ImageStagingId is Guid stagingId)
+        if (stagingId is Guid sid)
         {
-            return staged.TryGetValue(stagingId, out var image)
+            return staged.TryGetValue(sid, out var image)
                 ? image
                 : throw new BusinessException(
                     CatalogErrorCodes.ImageNotFound,
@@ -699,7 +772,10 @@ public sealed class AdminArticleService : IAdminArticleService
                     400);
         }
 
-        return null;
+        throw new BusinessException(
+            CatalogErrorCodes.ValidationFailed,
+            "Each variant image needs an id or a stagingId.",
+            400);
     }
 
     /// <summary>Exactly one non-deleted active variant is the default (none when there are no active variants).</summary>
@@ -1092,7 +1168,18 @@ public sealed class AdminArticleService : IAdminArticleService
                 .OrderBy(v => v.Id)
                 .Select(v =>
                 {
-                    var image = v.ImageId is int imageId ? article.Images.FirstOrDefault(i => i.Id == imageId) : null;
+                    var imageIds = v.VariantImages
+                        .OrderBy(vi => vi.SortOrder).ThenBy(vi => vi.ImageId)
+                        .Select(vi => vi.ImageId)
+                        .Where(id => id > 0)
+                        .ToList();
+                    if (imageIds.Count == 0 && v.ImageId is int legacyId)
+                    {
+                        imageIds.Add(legacyId);
+                    }
+
+                    var primaryId = imageIds.FirstOrDefault();
+                    var image = primaryId > 0 ? article.Images.FirstOrDefault(i => i.Id == primaryId) : null;
                     return new AdminVariantDto(
                         v.Id,
                         v.Name,
@@ -1111,7 +1198,8 @@ public sealed class AdminArticleService : IAdminArticleService
                         VariantRules.EffectiveDimension(v.CustomDepth, article.Depth),
                         v.IsActive,
                         v.IsDefault,
-                        v.ImageId,
+                        primaryId > 0 ? primaryId : null,
+                        imageIds,
                         image is null ? null : ImageUrlBuilder.FromBasePath(image.ImgPath),
                         v.IsDeleted,
                         v.RowVersion.Length == 0 ? null : Convert.ToBase64String(v.RowVersion));

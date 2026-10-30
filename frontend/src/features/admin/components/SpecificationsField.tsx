@@ -1,6 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { Button } from '../../../components/ui/Button'
-import { Input } from '../../../components/ui/Input'
 import { newKey, type SpecRow } from './articleFormTypes'
 
 /** Specifications: free label / value rows (the API's `attributes`), shown under the article. */
@@ -20,43 +18,50 @@ export function SpecificationsField({
   }
 
   return (
-    <fieldset className="space-y-3">
-      <legend className="font-medium">{t('specifications')}</legend>
-      <p className="text-sm text-[var(--color-text-muted)]">{t('specificationsHint')}</p>
+    <section className="af-card">
+      <div className="af-ct">
+        <div>
+          <h2>{t('specifications')}</h2>
+          <p>{t('specificationsHint')}</p>
+        </div>
+      </div>
       {rows.map((row, i) => (
-        <div key={row.rowKey} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-          <label className="block text-xs font-medium tracking-wide text-[var(--color-text-soft)]">
-            <span className="mb-2 block">{t('specLabel')}</span>
-            <Input
-              value={row.key}
-              disabled={disabled}
-              placeholder={t('specLabelPlaceholder')}
-              onChange={(e) => patch(row.rowKey, { key: e.target.value })}
-            />
-          </label>
-          <label className="block text-xs font-medium tracking-wide text-[var(--color-text-soft)]">
-            <span className="mb-2 block">{t('specValue')}</span>
-            <Input
-              value={row.value}
-              disabled={disabled}
-              placeholder={t('specValuePlaceholder')}
-              onChange={(e) => patch(row.rowKey, { value: e.target.value })}
-            />
-          </label>
-          <Button
+        <div key={row.rowKey} className="af-srow">
+          <input
+            className="af-inp"
+            value={row.key}
+            disabled={disabled}
+            placeholder={t('specLabelPlaceholder')}
+            aria-label={t('specLabel')}
+            onChange={(e) => patch(row.rowKey, { key: e.target.value })}
+          />
+          <input
+            className="af-inp"
+            value={row.value}
+            disabled={disabled}
+            placeholder={t('specValuePlaceholder')}
+            aria-label={t('specValue')}
+            onChange={(e) => patch(row.rowKey, { value: e.target.value })}
+          />
+          <button
             type="button"
-            variant="ghost"
+            className="af-x"
             disabled={disabled}
             aria-label={t('removeSpec', { n: i + 1 })}
             onClick={() => onChange(rows.filter((r) => r.rowKey !== row.rowKey))}
           >
-            {t('delete')}
-          </Button>
+            ×
+          </button>
         </div>
       ))}
-      <Button type="button" variant="secondary" disabled={disabled} onClick={() => onChange([...rows, { rowKey: newKey('spec'), key: '', value: '' }])}>
+      <button
+        type="button"
+        className="af-btn"
+        disabled={disabled}
+        onClick={() => onChange([...rows, { rowKey: newKey('spec'), key: '', value: '' }])}
+      >
         {t('addSpec')}
-      </Button>
-    </fieldset>
+      </button>
+    </section>
   )
 }

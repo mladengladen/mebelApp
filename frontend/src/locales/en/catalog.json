@@ -33,6 +33,7 @@
   "addedToCart": "Added",
   "color": "Color",
   "filterByColor": "Filter by color",
+  "selectColor": "Select a color",
   "notFound": "Article not found.",
   "collectionTitle": "The collection",
   "resultsFor": "Results for “{{query}}”",
@@ -85,6 +86,7 @@
   "galleryScrollPrevious": "Scroll thumbnails left",
   "galleryScrollNext": "Scroll thumbnails right",
   "galleryImageN": "Image {{current}} of {{total}}",
+  "openFullscreenImage": "Open image fullscreen",
   "suggestCategory": "Category",
   "suggestions": "Search suggestions",
   "noSuggestions": "No suggestions"

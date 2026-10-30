@@ -28,9 +28,24 @@ export type VariantDraft = ComboAxis & {
   showCustomPrice: boolean
   isActive: boolean
   isDefault: boolean
-  imageKey: string | null
+  /** Ordered gallery item keys linked to this variant. */
+  imageKeys: string[]
+  /** Client-only: which combination section owns this variant. */
+  combinationId: string | null
   rowVersionBase64: string | null
   removed: boolean
+}
+
+/** One article-level combination group (cartesian product of selected axis values). */
+export type CombinationDraft = {
+  id: string
+  /** Optional admin-facing label for this combination group. */
+  name: string
+  fabricMaterialIds: (number | null)[]
+  fabricIds: (number | null)[]
+  colorIds: (number | null)[]
+  /** True after the user has pressed Done at least once. */
+  applied: boolean
 }
 
 export type SpecRow = { rowKey: string; key: string; value: string }
@@ -45,7 +60,7 @@ export type ArticleDefaults = {
 let counter = 0
 export const newKey = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(counter += 1)}`
 
-export const emptyVariant = (isDefault = false): VariantDraft => ({
+export const emptyVariant = (isDefault = false, combinationId: string | null = null): VariantDraft => ({
   rowKey: newKey('variant'),
   id: null,
   name: '',
@@ -62,10 +77,95 @@ export const emptyVariant = (isDefault = false): VariantDraft => ({
   showCustomPrice: false,
   isActive: true,
   isDefault,
-  imageKey: null,
+  imageKeys: [],
+  combinationId,
   rowVersionBase64: null,
   removed: false,
 })
+
+export const emptyCombination = (): CombinationDraft => ({
+  id: newKey('combo'),
+  name: '',
+  fabricMaterialIds: [],
+  fabricIds: [],
+  colorIds: [],
+  applied: false,
+})
+
+/** Cartesian product of selected axis IDs (null = explicit "None" when that axis is unused). */
+export function cartesianCombos(
+  fabricMaterialIds: (number | null)[],
+  fabricIds: (number | null)[],
+  colorIds: (number | null)[],
+  opts: { showFabricMaterial: boolean; showFabric: boolean; showColor: boolean },
+): ComboAxis[] {
+  const mats = opts.showFabricMaterial
+    ? fabricMaterialIds.length
+      ? fabricMaterialIds
+      : ([] as (number | null)[])
+    : [null]
+  const fabs = opts.showFabric ? (fabricIds.length ? fabricIds : []) : [null]
+  const cols = opts.showColor ? (colorIds.length ? colorIds : []) : [null]
+  if ((opts.showFabricMaterial && !mats.length) || (opts.showFabric && !fabs.length) || (opts.showColor && !cols.length)) {
+    return []
+  }
+  const out: ComboAxis[] = []
+  for (const fabricMaterialId of mats) {
+    for (const fabricId of fabs) {
+      for (const colorId of cols) {
+        out.push({ fabricMaterialId, fabricId, colorId })
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Diff a combination’s cartesian product against the current variant list.
+ * Keeps matching owned/orphan variants (preserves custom fields), soft-deletes owned ones that fall out,
+ * creates new rows for missing combos. Skips combos already used by other combinations.
+ */
+export function applyCombinationDiff(
+  list: VariantDraft[],
+  combinationId: string,
+  products: ComboAxis[],
+): VariantDraft[] {
+  const productKeys = new Set(products.map(comboKey))
+  const claimedByOthers = new Set(
+    list
+      .filter((v) => !v.removed && v.combinationId != null && v.combinationId !== combinationId)
+      .map(comboKey),
+  )
+  const usable = products.filter((c) => !claimedByOthers.has(comboKey(c)))
+
+  const next = list.map((v) => {
+    if (v.removed) return v
+    if (v.combinationId === combinationId && !productKeys.has(comboKey(v))) {
+      return v.id != null ? { ...v, removed: true } : null
+    }
+    return v
+  }).filter((v): v is VariantDraft => v != null)
+
+  const claimedKeys = new Set<string>()
+  const created: VariantDraft[] = []
+  const claimed = next.map((v) => {
+    if (v.removed) return v
+    const key = comboKey(v)
+    const match = usable.find((c) => comboKey(c) === key)
+    if (!match) return v
+    claimedKeys.add(key)
+    return v.combinationId === combinationId ? v : { ...v, combinationId }
+  })
+
+  for (const combo of usable) {
+    const key = comboKey(combo)
+    if (claimedKeys.has(key)) continue
+    claimedKeys.add(key)
+    created.push({ ...emptyVariant(false, combinationId), ...combo })
+  }
+
+  return [...claimed, ...created]
+}
 
 const num = (value: string): number | null => {
   const n = Number(value.replace(',', '.'))
@@ -128,6 +228,7 @@ export function draftFromVariant(v: {
   isActive: boolean
   isDefault?: boolean
   imageId?: number | null
+  imageIds?: number[] | null
   rowVersionBase64?: string | null
 }): VariantDraft {
   const text = (n: number | null | undefined) => (n == null ? '' : String(n))
@@ -135,6 +236,12 @@ export function draftFromVariant(v: {
   const customHeight = v.customHeight ?? null
   const customDepth = v.customDepth ?? null
   const customPrice = v.customPrice ?? null
+  const imageKeys =
+    v.imageIds?.length
+      ? v.imageIds.map((id) => `img-${id}`)
+      : v.imageId != null
+        ? [`img-${v.imageId}`]
+        : []
   return {
     rowKey: newKey('variant'),
     id: v.id ?? null,
@@ -152,7 +259,8 @@ export function draftFromVariant(v: {
     showCustomPrice: customPrice != null,
     isActive: v.isActive,
     isDefault: Boolean(v.isDefault),
-    imageKey: v.imageId != null ? `img-${v.imageId}` : null,
+    imageKeys,
+    combinationId: null,
     rowVersionBase64: v.rowVersionBase64 ?? null,
     removed: false,
   }
@@ -163,8 +271,13 @@ export function variantToApi(
   imageIds: Map<string, number>,
   stagingIds: Map<string, string> = new Map(),
 ): UpsertAdminVariant {
-  const imageId = d.imageKey ? (imageIds.get(d.imageKey) ?? null) : null
-  const imageStagingId = d.imageKey && !imageId ? (stagingIds.get(d.imageKey) ?? null) : null
+  const images = d.imageKeys.map((key) => {
+    const id = imageIds.get(key) ?? null
+    const stagingId = !id ? (stagingIds.get(key) ?? null) : null
+    return { id, stagingId }
+  })
+  // Keep legacy single-image fields for older API clients during transition.
+  const first = images[0]
   return {
     id: d.id,
     name: d.name.trim() || null,
@@ -178,8 +291,9 @@ export function variantToApi(
     customPrice: d.showCustomPrice ? num(d.customPrice) : null,
     isActive: d.isActive,
     isDefault: d.isDefault,
-    imageId,
-    imageStagingId,
+    imageId: first?.id ?? null,
+    imageStagingId: first?.stagingId ?? null,
+    images,
     rowVersionBase64: d.rowVersionBase64,
     delete: d.removed,
   }

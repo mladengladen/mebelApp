@@ -178,6 +178,8 @@ export type AdminArticleListItem = {
   categoryName: string
   isActive: boolean
   variantCount: number
+  /** Article default price. */
+  price?: number
   thumbUrl: string | null
   createdAt: string
 }
@@ -210,6 +212,8 @@ export type AdminVariant = {
   isActive: boolean
   isDefault?: boolean
   imageId?: number | null
+  /** Ordered gallery image ids for this variant (preferred over single imageId). */
+  imageIds?: number[] | null
   isDeleted?: boolean
   rowVersionBase64?: string | null
   delete?: boolean
@@ -254,6 +258,8 @@ export type UpsertAdminVariant = {
   isDefault: boolean
   imageId?: number | null
   imageStagingId?: string | null
+  /** Ordered multi-image links (id and/or stagingId per entry). */
+  images?: { id?: number | null; stagingId?: string | null }[] | null
   delete?: boolean
   rowVersionBase64?: string | null
 }
@@ -478,6 +484,12 @@ export type AdminPromotionListItem = {
   articleCount: number
 }
 
+export type AdminPromotionArticle = {
+  articleId: number
+  discountType: number
+  value: number
+}
+
 export type AdminPromotionDetail = {
   id: number
   name: string
@@ -491,7 +503,7 @@ export type AdminPromotionDetail = {
   isLimited: boolean
   startDate: string | null
   endDate: string | null
-  articleIds: number[]
+  articles: AdminPromotionArticle[]
   createdAt: string
   updatedAt: string | null
 }
@@ -500,13 +512,11 @@ export type UpsertPromotion = {
   name: string
   nameEn?: string | null
   showAsBanner: boolean
-  discountType: number
-  value: number
   status: number
   isLimited: boolean
   startDate?: string | null
   endDate?: string | null
-  articleIds: number[]
+  articles: AdminPromotionArticle[]
   resolveConflicts?: string | null
   /** From POST /api/admin/Promotions/banner/stage — required when showAsBanner and no existing image. */
   bannerStagingId?: string | null

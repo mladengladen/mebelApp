@@ -33,6 +33,7 @@
   "addedToCart": "Додадено",
   "color": "Боја",
   "filterByColor": "Филтрирај по боја",
+  "selectColor": "Изберете боја",
   "notFound": "Артиклот не е пронајден.",
   "collectionTitle": "Колекцијата",
   "resultsFor": "Резултати за „{{query}}“",
@@ -85,6 +86,7 @@
   "galleryScrollPrevious": "Лизгај минијатури налево",
   "galleryScrollNext": "Лизгај минијатури надесно",
   "galleryImageN": "Слика {{current}} од {{total}}",
+  "openFullscreenImage": "Отвори слика на цел екран",
   "suggestCategory": "Категорија",
   "suggestions": "Предлози за пребарување",
   "noSuggestions": "Нема предлози"

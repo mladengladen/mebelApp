@@ -90,7 +90,9 @@ public sealed record ArticleVariantDto(
     string? Dimensions,
     bool IsDefault,
     int? ImageId,
-    /// <summary>The variant's own gallery image; null means use the article default image.</summary>
+    /// <summary>Ordered gallery image ids for this variant.</summary>
+    IReadOnlyList<int> ImageIds,
+    /// <summary>The variant's primary gallery image; null means use the article default image.</summary>
     ImageUrlsDto? Image,
     string? ImageFillColor,
     PriceDto Price,

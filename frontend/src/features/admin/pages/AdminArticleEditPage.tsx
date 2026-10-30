@@ -1,11 +1,6 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { BilingualField } from '../../../components/ui/BilingualField'
-import { Button } from '../../../components/ui/Button'
-import { FormField } from '../../../components/ui/FormField'
-import { Input } from '../../../components/ui/Input'
-import { SearchableMultiSelect } from '../../../components/ui/SearchableMultiSelect'
 import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import {
@@ -25,16 +20,21 @@ import {
 } from '../api/adminCatalogApi'
 import { ArticleGalleryField } from '../components/ArticleGalleryField'
 import { CategoryPicker } from '../components/CategoryPicker'
-import { DimensionInputs } from '../components/DimensionInputs'
+import { CombinationSection } from '../components/CombinationSection'
 import { SpecificationsField } from '../components/SpecificationsField'
 import { VariantEditor } from '../components/VariantEditor'
+import { OptionPoolPicker } from '../components/article/OptionPoolPicker'
+import '../components/article/articleForm.css'
 import {
+  applyCombinationDiff,
+  cartesianCombos,
   comboKey,
   draftFromVariant,
-  emptyVariant,
+  emptyCombination,
   newKey,
   parseNumber,
   variantToApi,
+  type CombinationDraft,
   type GalleryItem,
   type NamedOption,
   type SpecRow,
@@ -42,7 +42,6 @@ import {
 } from '../components/articleFormTypes'
 import { errorCodeOf, fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
-import { AdminPage } from '../components/AdminPage'
 
 type BasicsForm = {
   name: string
@@ -56,7 +55,15 @@ type BasicsForm = {
 
 type DefaultsForm = { width: string; height: string; depth: string; price: string }
 
-const EMPTY_BASICS: BasicsForm = { name: '', nameEn: '', slug: '', description: '', descriptionEn: '', isActive: true, categoryId: 0 }
+const EMPTY_BASICS: BasicsForm = {
+  name: '',
+  nameEn: '',
+  slug: '',
+  description: '',
+  descriptionEn: '',
+  isActive: true,
+  categoryId: 0,
+}
 const EMPTY_DEFAULTS: DefaultsForm = { width: '', height: '', depth: '', price: '' }
 
 function withSingleDefault(list: VariantDraft[]): VariantDraft[] {
@@ -65,7 +72,10 @@ function withSingleDefault(list: VariantDraft[]): VariantDraft[] {
   return list.map((v) => ({ ...v, isDefault: !v.removed && v === chosen }))
 }
 
-function toNamed(list: { id: number; nameMk: string; nameEn: string | null; hexCode?: string | null }[], lang: string): NamedOption[] {
+function toNamed(
+  list: { id: number; nameMk: string; nameEn: string | null; hexCode?: string | null }[],
+  lang: string,
+): NamedOption[] {
   return list.map((o) => ({
     id: o.id,
     name: lang.startsWith('mk') ? o.nameMk || o.nameEn || '' : o.nameEn?.trim() || o.nameMk,
@@ -113,35 +123,16 @@ export function AdminArticleEditPage() {
   const [fabricIds, setFabricIds] = useState<number[]>([])
   const [colorIds, setColorIds] = useState<number[]>([])
   const [specs, setSpecs] = useState<SpecRow[]>([])
-  const [variants, setVariants] = useState<VariantDraft[]>(() => [emptyVariant(true)])
+  const [variants, setVariants] = useState<VariantDraft[]>(() => [])
+  const [combinations, setCombinations] = useState<CombinationDraft[]>(() => [emptyCombination()])
   const [gallery, setGallery] = useState<GalleryItem[]>([])
+  const [uiLang, setUiLang] = useState<'mk' | 'en'>(i18n.language.startsWith('mk') ? 'mk' : 'en')
   const blobUrls = useRef(new Set<string>())
-  const serverImageIds = useRef<number[]>([])
 
   useEffect(() => {
     const urls = blobUrls.current
     return () => urls.forEach((u) => URL.revokeObjectURL(u))
   }, [])
-
-  const colorMulti = useMemo(
-    () => allColors.filter((c) => c.isActive).map((c) => ({ value: c.id, labelMk: c.nameMk, labelEn: c.nameEn, hexCode: c.hexCode })),
-    [allColors],
-  )
-  const materialMulti = useMemo(
-    () => allMaterials.filter((m) => m.isActive).map((m) => ({ value: m.id, labelMk: m.nameMk, labelEn: m.nameEn })),
-    [allMaterials],
-  )
-  const fabricMaterialMulti = useMemo(
-    () =>
-      allFabricMaterials
-        .filter((m) => m.isActive)
-        .map((m) => ({ value: m.id, labelMk: m.nameMk, labelEn: m.nameEn })),
-    [allFabricMaterials],
-  )
-  const fabricMulti = useMemo(
-    () => allFabrics.filter((f) => f.isActive).map((f) => ({ value: f.id, labelMk: f.nameMk, labelEn: f.nameEn, hexCode: f.hexCode })),
-    [allFabrics],
-  )
 
   const selectedColors = useMemo(
     () => toNamed(allColors.filter((c) => colorIds.includes(c.id)), lang),
@@ -154,6 +145,22 @@ export function AdminArticleEditPage() {
   const selectedFabrics = useMemo(
     () => toNamed(allFabrics.filter((f) => fabricIds.includes(f.id)), lang),
     [allFabrics, fabricIds, lang],
+  )
+  const materialOptions = useMemo(
+    () => toNamed(allMaterials.filter((m) => m.isActive), lang),
+    [allMaterials, lang],
+  )
+  const fabricMaterialOptions = useMemo(
+    () => toNamed(allFabricMaterials.filter((m) => m.isActive), lang),
+    [allFabricMaterials, lang],
+  )
+  const fabricOptions = useMemo(
+    () => toNamed(allFabrics.filter((f) => f.isActive), lang),
+    [allFabrics, lang],
+  )
+  const colorOptions = useMemo(
+    () => toNamed(allColors.filter((c) => c.isActive), lang),
+    [allColors, lang],
   )
 
   function applyDetail(detail: AdminArticleDetail) {
@@ -178,8 +185,8 @@ export function AdminArticleEditPage() {
     setColorIds(detail.colorIds ?? [])
     setSpecs((detail.specifications ?? []).map((a) => ({ rowKey: newKey('spec'), key: a.key, value: a.value })))
     const drafts = detail.variants.map(draftFromVariant)
-    setVariants(withSingleDefault(drafts.length ? drafts : [emptyVariant(true)]))
-    serverImageIds.current = (detail.images ?? []).map((img) => img.id)
+    setVariants(withSingleDefault(drafts))
+    setCombinations(drafts.length ? [] : [emptyCombination()])
     setGallery(
       (detail.images ?? []).map((img) => ({
         key: `img-${img.id}`,
@@ -242,7 +249,39 @@ export function AdminArticleEditPage() {
       }
       return g.filter((x) => x.key !== key)
     })
-    setVariants((list) => list.map((v) => (v.imageKey === key ? { ...v, imageKey: null } : v)))
+    setVariants((list) => list.map((v) => ({ ...v, imageKeys: v.imageKeys.filter((k) => k !== key) })))
+  }
+
+  function setCover(key: string) {
+    setGallery((g) => {
+      const item = g.find((x) => x.key === key)
+      if (!item) return g
+      return [item, ...g.filter((x) => x.key !== key)]
+    })
+  }
+
+  function applyCombination(combinationId: string) {
+    const combo = combinations.find((c) => c.id === combinationId)
+    if (!combo) return
+    const products = cartesianCombos(combo.fabricMaterialIds, combo.fabricIds, combo.colorIds, {
+      showFabricMaterial: selectedFabricMaterials.length > 0,
+      showFabric: selectedFabrics.length > 0,
+      showColor: selectedColors.length > 0,
+    })
+    setCombinations((list) => list.map((c) => (c.id === combinationId ? { ...c, applied: true } : c)))
+    setVariants((list) => withSingleDefault(applyCombinationDiff(list, combinationId, products)))
+  }
+
+  function removeCombination(combinationId: string) {
+    setCombinations((list) => list.filter((c) => c.id !== combinationId))
+    setVariants((list) =>
+      withSingleDefault(
+        list.flatMap((v) => {
+          if (v.combinationId !== combinationId) return [v]
+          return v.id != null ? [{ ...v, removed: true, combinationId: null }] : []
+        }),
+      ),
+    )
   }
 
   function patchVariant(rowKey: string, patch: Partial<VariantDraft>) {
@@ -254,10 +293,13 @@ export function AdminArticleEditPage() {
   }
 
   function removeVariant(rowKey: string) {
-    setVariants((list) => withSingleDefault(list.flatMap((v) => (v.rowKey !== rowKey ? [v] : v.id != null ? [{ ...v, removed: true }] : []))))
+    setVariants((list) =>
+      withSingleDefault(list.flatMap((v) => (v.rowKey !== rowKey ? [v] : v.id != null ? [{ ...v, removed: true }] : []))),
+    )
   }
 
   const liveVariants = variants.filter((v) => !v.removed)
+  const doneCombos = combinations.filter((c) => c.applied).length
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -265,6 +307,7 @@ export function AdminArticleEditPage() {
     setSaved(false)
     const errors: typeof fieldErrors = {}
     if (!basics.name.trim()) errors.name = t('errors.NameRequired')
+    else if (!basics.nameEn.trim()) errors.name = t('errors.NameEnRequired')
     if (!basics.categoryId) errors.category = t('errors.CategoryRequired')
     if (parseNumber(defaults.price) == null) errors.price = t('errors.PriceRequired')
     if (liveVariants.length === 0) errors.variants = t('errors.VariantRequired')
@@ -289,7 +332,7 @@ export function AdminArticleEditPage() {
       const body: UpsertArticle = {
         categoryId: basics.categoryId,
         name: basics.name.trim(),
-        nameEn: basics.nameEn.trim() || null,
+        nameEn: basics.nameEn.trim(),
         slug: basics.slug.trim() || null,
         description: basics.description.trim() || null,
         descriptionEn: basics.descriptionEn.trim() || null,
@@ -302,7 +345,9 @@ export function AdminArticleEditPage() {
         fabricMaterialIds,
         fabricIds,
         colorIds,
-        specifications: specs.filter((s) => s.key.trim() && s.value.trim()).map((s) => ({ key: s.key.trim(), value: s.value.trim() })),
+        specifications: specs
+          .filter((s) => s.key.trim() && s.value.trim())
+          .map((s) => ({ key: s.key.trim(), value: s.value.trim() })),
         images: gallery.map((g) => ({
           id: g.id,
           stagingId: staging.get(g.key) ?? g.stagingId ?? null,
@@ -359,199 +404,318 @@ export function AdminArticleEditPage() {
   }
 
   const check = (field: 'name' | 'slug', value: string) =>
-    void duplicate
-      .check(field, value, { excludeId: articleId })
-      .then((msg) => msg && setFieldErrors((f) => ({ ...f, [field]: msg })))
+    void duplicate.check(field, value, { excludeId: articleId }).then((msg) => msg && setFieldErrors((f) => ({ ...f, [field]: msg })))
+
+  const nameValue = uiLang === 'mk' ? basics.name : basics.nameEn
+  const descValue = uiLang === 'mk' ? basics.description : basics.descriptionEn
+
+  function variantBlock(combinationId: string | null) {
+    const owned = liveVariants.filter((v) => v.combinationId === combinationId)
+    return owned.map((v, index) => (
+      <VariantEditor
+        key={v.rowKey}
+        draft={v}
+        index={index}
+        fabricMaterials={selectedFabricMaterials}
+        fabrics={selectedFabrics}
+        colors={selectedColors}
+        gallery={gallery}
+        disabled={saving}
+        skuError={fieldErrors.sku && v.customSku.trim() ? fieldErrors.sku : null}
+        onChange={(patch) => patchVariant(v.rowKey, patch)}
+        onMakeDefault={() => makeDefault(v.rowKey)}
+        onRemove={() => removeVariant(v.rowKey)}
+        onUploadImage={(file) => {
+          const key = addGalleryFile(file)
+          patchVariant(v.rowKey, { imageKeys: [key] })
+        }}
+        onDeleteImage={removeGalleryItem}
+        onCustomSkuBlur={() => {
+          if (!v.customSku.trim()) return
+          void duplicate
+            .check('sku', v.customSku, { excludeId: articleId })
+            .then((msg) => msg && setFieldErrors((f) => ({ ...f, sku: msg })))
+        }}
+      />
+    ))
+  }
 
   return (
-    <AdminPage
-      back={{ to: '/admin/articles', label: t('articlesTitle') }}
-      title={isNew ? t('createArticle') : t('editArticle')}
-      narrow
-    >
-      <form className="space-y-8" onSubmit={(e) => void onSubmit(e)} noValidate>
-        <fieldset className="space-y-4">
-          <legend className="font-medium">{t('articleBasics')}</legend>
-          <BilingualField
-            label={t('name')}
-            required
-            mk={basics.name}
-            en={basics.nameEn}
-            error={fieldErrors.name}
-            onMkChange={(v) => {
-              setFieldErrors((f) => ({ ...f, name: undefined }))
-              setBasics((b) => ({ ...b, name: v }))
-            }}
-            onEnChange={(v) => setBasics((b) => ({ ...b, nameEn: v }))}
-            onMkBlur={() => {
-              void onMkBlur(basics.name, basics.nameEn, (v) => setBasics((b) => ({ ...b, nameEn: v })))
-              check('name', basics.name)
-            }}
-          />
-          {translating ? <p className="text-xs text-[var(--color-text-muted)]">{t('translating')}</p> : null}
-          {translateNote ? <p className="text-xs text-[var(--color-text-muted)]">{t('translateUnavailable')}</p> : null}
-          <FormField label={t('slug')} hint={t('slugHint')} error={fieldErrors.slug}>
-            {(control) => (
-              <Input
-                {...control}
+    <div className="article-form">
+      <Link to="/admin/articles" className="af-back">
+        ← {t('articlesTitle')}
+      </Link>
+      <h1 className="af-title">{isNew ? t('createArticle') : t('editArticle')}</h1>
+
+      <form onSubmit={(e) => void onSubmit(e)} noValidate>
+        <section className="af-card">
+          <div className="af-ct">
+            <h2>{t('articleBasics')}</h2>
+            <div className="af-tabs" role="group" aria-label={t('languageToggle')}>
+              {(['mk', 'en'] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={uiLang === code}
+                  onClick={() => setUiLang(code)}
+                >
+                  {code.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="af-f">
+            <label className="af-l" htmlFor="article-name">
+              {t('name')} ({uiLang.toUpperCase()}) *
+            </label>
+            <input
+              id="article-name"
+              className="af-inp"
+              value={nameValue}
+              aria-invalid={fieldErrors.name ? true : undefined}
+              onChange={(e) => {
+                setFieldErrors((f) => ({ ...f, name: undefined }))
+                const v = e.target.value
+                setBasics((b) => (uiLang === 'mk' ? { ...b, name: v } : { ...b, nameEn: v }))
+              }}
+              onBlur={() => {
+                if (uiLang === 'mk') {
+                  void onMkBlur(basics.name, basics.nameEn, (v) => setBasics((b) => ({ ...b, nameEn: v })))
+                  check('name', basics.name)
+                }
+              }}
+            />
+            {fieldErrors.name ? <p className="af-err">{fieldErrors.name}</p> : null}
+            {translating ? <p className="af-hint">{t('translating')}</p> : null}
+            {translateNote ? <p className="af-hint">{t('translateUnavailable')}</p> : null}
+          </div>
+
+          <div className="af-g2 af-f">
+            <div>
+              <label className="af-l" htmlFor="article-slug">
+                {t('slug')}
+              </label>
+              <input
+                id="article-slug"
+                className="af-inp"
                 value={basics.slug}
+                aria-invalid={fieldErrors.slug ? true : undefined}
                 onChange={(e) => {
                   setFieldErrors((f) => ({ ...f, slug: undefined }))
                   setBasics((b) => ({ ...b, slug: e.target.value }))
                 }}
                 onBlur={() => check('slug', basics.slug)}
               />
-            )}
-          </FormField>
-          <CategoryPicker
-            categories={categories}
-            value={basics.categoryId}
-            error={fieldErrors.category}
-            onChange={(categoryId) => {
-              setFieldErrors((f) => ({ ...f, category: undefined }))
-              setBasics((b) => ({ ...b, categoryId }))
-            }}
-          />
-          <BilingualField
-            label={t('description')}
-            multiline
-            mk={basics.description}
-            en={basics.descriptionEn}
-            onMkChange={(v) => setBasics((b) => ({ ...b, description: v }))}
-            onEnChange={(v) => setBasics((b) => ({ ...b, descriptionEn: v }))}
-            onMkBlur={() => void onMkBlur(basics.description, basics.descriptionEn, (v) => setBasics((b) => ({ ...b, descriptionEn: v })))}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={basics.isActive} onChange={(e) => setBasics((b) => ({ ...b, isActive: e.target.checked }))} />
+              <div className="af-hint">{t('slugHint')}</div>
+              {fieldErrors.slug ? <p className="af-err">{fieldErrors.slug}</p> : null}
+            </div>
+            <div className="af-cat-wrap">
+              <CategoryPicker
+                categories={categories}
+                value={basics.categoryId}
+                error={fieldErrors.category}
+                onChange={(categoryId) => {
+                  setFieldErrors((f) => ({ ...f, category: undefined }))
+                  setBasics((b) => ({ ...b, categoryId }))
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="af-f">
+            <label className="af-l" htmlFor="article-desc">
+              {t('description')} ({uiLang.toUpperCase()})
+            </label>
+            <textarea
+              id="article-desc"
+              className="af-inp"
+              value={descValue}
+              onChange={(e) => {
+                const v = e.target.value
+                setBasics((b) => (uiLang === 'mk' ? { ...b, description: v } : { ...b, descriptionEn: v }))
+              }}
+              onBlur={() => {
+                if (uiLang === 'mk') {
+                  void onMkBlur(basics.description, basics.descriptionEn, (v) =>
+                    setBasics((b) => ({ ...b, descriptionEn: v })),
+                  )
+                }
+              }}
+            />
+          </div>
+
+          <label className="af-sw">
+            <input
+              type="checkbox"
+              role="switch"
+              checked={basics.isActive}
+              onChange={(e) => setBasics((b) => ({ ...b, isActive: e.target.checked }))}
+            />
+            <i />
             {t('isActive')}
           </label>
-        </fieldset>
+        </section>
 
-        <fieldset className="space-y-3">
-          <legend className="font-medium">{t('articleDefaults')}</legend>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('articleDefaultsHint')}</p>
-          <FormField label={t('price')} required error={fieldErrors.price}>
-            {(control) => (
-              <Input
-                {...control}
+        <section className="af-card">
+          <div className="af-ct">
+            <div>
+              <h2>{t('articleDefaults')}</h2>
+              <p>{t('articleDefaultsHint')}</p>
+            </div>
+          </div>
+          <div className="af-g4">
+            <div className="af-unit">
+              <label className="af-l" htmlFor="article-price">
+                {t('price')} *
+              </label>
+              <input
+                id="article-price"
+                className="af-inp"
                 type="number"
                 inputMode="decimal"
                 min={0}
                 step="0.01"
                 required
                 value={defaults.price}
+                aria-invalid={fieldErrors.price ? true : undefined}
                 onChange={(e) => {
                   setFieldErrors((f) => ({ ...f, price: undefined }))
                   setDefaults((d) => ({ ...d, price: e.target.value }))
                 }}
               />
-            )}
-          </FormField>
-          <DimensionInputs idPrefix="article-dim" value={defaults} onChange={(patch) => setDefaults((d) => ({ ...d, ...patch }))} />
-        </fieldset>
+              <span className="af-unit-suffix">MKD</span>
+              {fieldErrors.price ? <p className="af-err">{fieldErrors.price}</p> : null}
+            </div>
+            {(
+              [
+                ['width', t('width')],
+                ['height', t('height')],
+                ['depth', t('depth')],
+              ] as const
+            ).map(([key, label]) => (
+              <div className="af-unit" key={key}>
+                <label className="af-l" htmlFor={`article-${key}`}>
+                  {label}
+                </label>
+                <input
+                  id={`article-${key}`}
+                  className="af-inp"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  value={defaults[key]}
+                  onChange={(e) => setDefaults((d) => ({ ...d, [key]: e.target.value }))}
+                />
+                <span className="af-unit-suffix">cm</span>
+              </div>
+            ))}
+          </div>
+        </section>
 
-        <fieldset className="space-y-3">
-          <legend className="font-medium">{t('materialsTitle')}</legend>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('materialHint')}</p>
-          <SearchableMultiSelect label={t('materialsTitle')} options={materialMulti} value={materialIds} onChange={setMaterialIds} disabled={saving} />
-        </fieldset>
+        <OptionPoolPicker
+          disabled={saving}
+          note={t('materialHint')}
+          rows={[
+            {
+              key: 'materials',
+              label: t('materialsTitle'),
+              options: materialOptions,
+              value: materialIds,
+              onChange: setMaterialIds,
+            },
+            {
+              key: 'fabricMaterials',
+              label: t('fabricMaterialsTitle'),
+              options: fabricMaterialOptions,
+              value: fabricMaterialIds,
+              onChange: setFabricMaterialIds,
+            },
+            {
+              key: 'fabricColors',
+              label: t('fabricColorsTitle'),
+              options: fabricOptions,
+              value: fabricIds,
+              onChange: setFabricIds,
+            },
+            {
+              key: 'colors',
+              label: t('articleColors'),
+              options: colorOptions,
+              value: colorIds,
+              onChange: setColorIds,
+            },
+          ]}
+        />
 
-        <fieldset className="space-y-3">
-          <legend className="font-medium">{t('fabricMaterialsTitle')}</legend>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('fabricMaterialHint')}</p>
-          <SearchableMultiSelect
-            label={t('fabricMaterialsTitle')}
-            options={fabricMaterialMulti}
-            value={fabricMaterialIds}
-            onChange={setFabricMaterialIds}
-            disabled={saving}
-          />
-        </fieldset>
-
-        <fieldset className="space-y-3">
-          <legend className="font-medium">{t('fabricColorsTitle')}</legend>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('fabricColorHint')}</p>
-          <SearchableMultiSelect
-            label={t('fabricColorsTitle')}
-            options={fabricMulti}
-            value={fabricIds}
-            onChange={setFabricIds}
-            disabled={saving}
-          />
-        </fieldset>
-
-        <fieldset className="space-y-3">
-          <legend className="font-medium">{t('articleColors')}</legend>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('articleColorsHint')}</p>
-          <SearchableMultiSelect label={t('articleColors')} options={colorMulti} value={colorIds} onChange={setColorIds} disabled={saving} />
-        </fieldset>
-
-        <ArticleGalleryField items={gallery} onAdd={(file) => void addGalleryFile(file)} onRemove={removeGalleryItem} disabled={saving} />
+        <ArticleGalleryField
+          items={gallery}
+          onAdd={(file) => void addGalleryFile(file)}
+          onRemove={removeGalleryItem}
+          onSetCover={setCover}
+          disabled={saving}
+        />
 
         <SpecificationsField rows={specs} onChange={setSpecs} disabled={saving} />
 
-        <fieldset className="space-y-4">
-          <legend className="font-medium">{t('variants')}</legend>
-          {fieldErrors.variants || fieldErrors.combo ? (
-            <p role="alert" className="text-sm text-[var(--color-danger)]">
-              {fieldErrors.combo ?? fieldErrors.variants}
-            </p>
-          ) : null}
-          {liveVariants.map((v, index) => (
-            <VariantEditor
-              key={v.rowKey}
-              draft={v}
-              index={index}
-              fabricMaterials={selectedFabricMaterials}
-              fabrics={selectedFabrics}
-              colors={selectedColors}
-              siblings={liveVariants.filter((s) => s.rowKey !== v.rowKey)}
-              gallery={gallery}
-              disabled={saving}
-              skuError={fieldErrors.sku && v.customSku.trim() ? fieldErrors.sku : null}
-              onChange={(patch) => patchVariant(v.rowKey, patch)}
-              onSpawnCombos={(combos) =>
-                setVariants((list) =>
-                  withSingleDefault([...list, ...combos.map((c) => ({ ...emptyVariant(), ...c }))]),
-                )
-              }
-              onMakeDefault={() => makeDefault(v.rowKey)}
-              onRemove={() => removeVariant(v.rowKey)}
-              onUploadImage={(file) => patchVariant(v.rowKey, { imageKey: addGalleryFile(file) })}
-              onCustomSkuBlur={() => {
-                if (!v.customSku.trim()) return
-                void duplicate
-                  .check('sku', v.customSku, { excludeId: articleId })
-                  .then((msg) => msg && setFieldErrors((f) => ({ ...f, sku: msg })))
-              }}
-            />
-          ))}
-          <Button type="button" variant="secondary" disabled={saving} onClick={() => setVariants((list) => withSingleDefault([...list, emptyVariant()]))}>
-            {t('addVariant')}
-          </Button>
-        </fieldset>
+        {fieldErrors.variants || fieldErrors.combo ? (
+          <p role="alert" className="af-err" style={{ marginBottom: 12 }}>
+            {fieldErrors.combo ?? fieldErrors.variants}
+          </p>
+        ) : null}
+
+        <CombinationSection
+          combinations={combinations}
+          fabricMaterials={selectedFabricMaterials}
+          fabrics={selectedFabrics}
+          colors={selectedColors}
+          variantCounts={Object.fromEntries(
+            combinations.map((c) => [c.id, liveVariants.filter((v) => v.combinationId === c.id).length]),
+          )}
+          disabled={saving}
+          onChange={(id, patch) => setCombinations((list) => list.map((c) => (c.id === id ? { ...c, ...patch } : c)))}
+          onApply={applyCombination}
+          onAdd={() => setCombinations((list) => [...list, emptyCombination()])}
+          onRemove={removeCombination}
+          renderVariants={(combinationId) => variantBlock(combinationId)}
+          orphanVariants={
+            liveVariants.some((v) => v.combinationId == null) ? variantBlock(null) : undefined
+          }
+        />
 
         {error ? (
-          <p role="alert" className="text-sm text-[var(--color-danger)]">
+          <p role="alert" className="af-err">
             {error}
           </p>
         ) : null}
-        {saved ? (
-          <p role="status" className="text-sm text-[var(--color-text-soft)]">
-            {t('savedOk')}
-          </p>
-        ) : null}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={saving}>
-            {saving ? t('saving') : t('save')}
-          </Button>
-          {!isNew ? (
-            <Button type="button" variant="ghost" disabled={saving} onClick={() => void onSoftDelete()}>
-              {t('deleteArticle')}
-            </Button>
-          ) : null}
+        {saved ? <p className="af-hint">{t('savedOk')}</p> : null}
+
+        <div className="af-bar">
+          <div className="af-in">
+            <p className="af-sum" aria-live="polite">
+              <b>{doneCombos}</b> {t('articleFormSummaryCombos')} · <b>{liveVariants.length}</b>{' '}
+              {t('articleFormSummaryVariants')}
+            </p>
+            <button
+              type="button"
+              className="af-btn"
+              disabled={saving}
+              onClick={() => navigate('/admin/articles')}
+            >
+              {t('cancelEdit')}
+            </button>
+            {!isNew ? (
+              <button type="button" className="af-btn t r" disabled={saving} onClick={() => void onSoftDelete()}>
+                {t('deleteArticle')}
+              </button>
+            ) : null}
+            <button type="submit" className="af-save" disabled={saving}>
+              {saving ? t('saving') : t('save')}
+            </button>
+          </div>
         </div>
       </form>
-    </AdminPage>
+    </div>
   )
 }
