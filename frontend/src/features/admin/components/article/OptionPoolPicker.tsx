@@ -28,6 +28,8 @@ function PickerPopover({
   const rootRef = useRef<HTMLDivElement>(null)
   const searchId = useId()
   const list = options.filter((o) => o.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const visibleIds = list.map((o) => o.id)
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => value.includes(id))
 
   useEffect(() => {
     if (!open) return
@@ -37,6 +39,17 @@ function PickerPopover({
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
+
+  function selectAllVisible() {
+    const next = new Set(value)
+    for (const id of visibleIds) next.add(id)
+    onChange([...next])
+  }
+
+  function unselectAllVisible() {
+    const hide = new Set(visibleIds)
+    onChange(value.filter((id) => !hide.has(id)))
+  }
 
   return (
     <div className="af-pw" ref={rootRef}>
@@ -58,6 +71,26 @@ function PickerPopover({
               autoFocus
               onChange={(e) => setQ(e.target.value)}
             />
+            {list.length > 0 ? (
+              <div className="af-pool-actions">
+                <button
+                  type="button"
+                  className="af-btn t"
+                  disabled={disabled || allVisibleSelected}
+                  onClick={selectAllVisible}
+                >
+                  {t('poolSelectAll')}
+                </button>
+                <button
+                  type="button"
+                  className="af-btn t"
+                  disabled={disabled || !visibleIds.some((id) => value.includes(id))}
+                  onClick={unselectAllVisible}
+                >
+                  {t('poolUnselectAll')}
+                </button>
+              </div>
+            ) : null}
             <div className="af-pl">
               {list.map((o) => (
                 <label key={o.id} className="af-ck">

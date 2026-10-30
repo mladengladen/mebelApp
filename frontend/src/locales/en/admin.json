@@ -348,6 +348,8 @@
   "poolNoneSelected": "None selected",
   "poolAdd": "+ Add",
   "poolNothingFound": "Nothing found",
+  "poolSelectAll": "Select all",
+  "poolUnselectAll": "Unselect all",
   "removeNamed": "Remove {{name}}",
   "autoSku": "Auto SKU",
   "defaultPrice": "Default price",
