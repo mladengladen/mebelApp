@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { clsx } from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { Seo } from '../../../components/seo/Seo'
 import { Breadcrumbs, type Crumb } from '../../../components/ui/Breadcrumbs'
@@ -7,17 +8,17 @@ import { Drawer } from '../../../components/ui/Drawer'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { Pagination } from '../../../components/ui/Pagination'
 import { ArticleGrid } from '../components/ArticleGrid'
-import { useCatalogQuery, type CatalogFilters } from './hooks/useCatalogQuery'
+import { EMPTY_FILTERS, useCatalogQuery, type CatalogFilters } from './hooks/useCatalogQuery'
 import { useCatalogArticles } from './hooks/useCatalogArticles'
 import { useCatalogOptions } from './hooks/useCatalogOptions'
 import { useActiveFilterChips } from './hooks/useActiveFilterChips'
-import { CategoryTabs } from './components/CategoryTabs'
 import { SubcategoryLinks } from './components/SubcategoryLinks'
 import { CatalogToolbar } from './components/CatalogToolbar'
 import { CatalogSearch } from './components/CatalogSearch'
 import { FilterPanel } from './components/FilterPanel'
 import { ActiveFilters } from './components/ActiveFilters'
 import { findCategory } from './utils/findCategory'
+import { findParentCategory } from './utils/findParentCategory'
 
 const SIDEBAR_FORM = 'catalog-filters-sidebar'
 const SHEET_FORM = 'catalog-filters-sheet'
@@ -32,6 +33,8 @@ export function CatalogPage() {
   const [filtersOpen, setFiltersOpen] = useState(false)
 
   const current = category ? findCategory(categories, category) : null
+  const parent = findParentCategory(categories, category)
+  const withSubcategories = parent != null && (parent.children?.length ?? 0) > 0
   const title = search ? t('catalog:resultsFor', { query: search }) : current?.name ?? t('catalog:collectionTitle')
   const crumbs: Crumb[] = [
     { label: t('common:home'), to: '/' },
@@ -47,8 +50,9 @@ export function CatalogPage() {
     setFiltersOpen(false)
   }
 
+  // Clears the filter values only; the category and search stay (chips' "Clear all" resets everything).
   function onClear() {
-    clearFilters()
+    applyFilters(EMPTY_FILTERS)
     setFiltersOpen(false)
   }
 
@@ -62,29 +66,43 @@ export function CatalogPage() {
   }
 
   return (
-    <div className="space-y-6 lg:space-y-8">
+    <div className="space-y-6">
       <Seo title={`${current?.name ?? t('common:articles')} — Mebel`} description={t('catalog:catalogDescription')} />
 
-      <header className="space-y-6">
+      {/* With subcategories their tab row is the header's bottom rule; without, the header draws its own. */}
+      <header className={clsx('space-y-4 lg:space-y-5', !withSubcategories && 'border-b border-[var(--color-border)] pb-6 lg:pb-8')}>
         <Breadcrumbs items={crumbs} />
         <h1 className="display-heading text-[length:var(--text-4xl)]">{title}</h1>
-        <CategoryTabs categories={categories} active={category} hrefFor={categoryHref} />
+        {withSubcategories ? <SubcategoryLinks parent={parent} active={category} hrefFor={categoryHref} /> : null}
       </header>
+      {/* Not shown (and outside the header, so it adds no gap), but screen readers still hear how many pieces a filter change leaves. */}
+      <p className="sr-only" aria-live="polite">
+        {loading ? '' : t('catalog:resultCount', { count: totalCount })}
+      </p>
 
-      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-16">
-        <aside className="hidden lg:block" aria-label={t('catalog:filters')}>
-          <div className="space-y-6">
-            {/* No gap between search and the filter sections: each section is its own ruled row. */}
-            <div>
-              <CatalogSearch value={search} onSearch={onSearch} className="border-b border-[var(--color-border)] pb-6" />
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[17rem_minmax(0,1fr)] xl:gap-16">
+        {/* The filter panel grows with the sections you open (no inner scrolling). */}
+        <aside className="hidden self-start lg:flex lg:flex-col lg:gap-4" aria-label={t('catalog:filters')}>
+          <CatalogSearch value={search} onSearch={onSearch} />
+          <div className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)]">
+            <div className="flex min-h-14 items-center justify-between gap-3 px-5 pt-1">
+              <h2 className="font-sans text-sm font-semibold tracking-normal text-[var(--color-text)]">{t('catalog:filters')}</h2>
+              {filterCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={onClear}
+                  className="min-h-11 text-xs text-[var(--color-text-muted)] underline-offset-4 hover:text-[var(--color-text)] hover:underline"
+                >
+                  {t('catalog:clearFilters')}
+                </button>
+              ) : null}
+            </div>
+            <div className="px-5">
               <FilterPanel key={filtersKey} formId={SIDEBAR_FORM} initial={filters} options={options} onApply={onApply} />
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="px-4 pb-4 pt-2">
               <Button type="submit" form={SIDEBAR_FORM} className="w-full">
-                {t('catalog:applyFilters')}
-              </Button>
-              <Button type="button" variant="link" className="self-center text-xs" onClick={onClear}>
-                {t('catalog:clearFilters')}
+                {t('catalog:showResults')}
               </Button>
             </div>
           </div>
@@ -94,11 +112,8 @@ export function CatalogPage() {
           {/* Below desktop the filters live in a drawer, so the search sits above the results instead. */}
           <CatalogSearch value={search} onSearch={onSearch} className="lg:hidden" />
           <CatalogToolbar
-            totalCount={totalCount}
-            loading={loading}
             sort={sort}
             activeFilterCount={filterCount}
-            subcategories={<SubcategoryLinks categories={categories} active={category} hrefFor={categoryHref} />}
             onSortChange={(value) => updateParams({ sort: value })}
             onOpenFilters={() => setFiltersOpen(true)}
           />

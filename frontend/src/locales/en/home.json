@@ -32,5 +32,6 @@
   "serviceReturnsBody": "Changed your mind about a piece?",
   "serviceReturnsLink": "How returns work",
   "servicePickupTitle": "Pick up in store",
-  "servicePickupBody": "Collect your order from {{address}}."
+  "servicePickupBody": "Collect your order from {{address}}.",
+  "offersTitle": "Promotions"
 }

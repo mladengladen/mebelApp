@@ -27,7 +27,7 @@ export function ArticleGrid({
   skeletonCount?: number
   eagerCount?: number
 }) {
-  const grid = clsx('grid gap-x-4 gap-y-10 md:gap-x-6 xl:gap-y-14', columns[layout])
+  const grid = clsx('grid gap-x-4 gap-y-8 md:gap-x-6 xl:gap-y-10', columns[layout])
 
   if (loading) {
     return (

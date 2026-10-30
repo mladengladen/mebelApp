@@ -1,5 +1,4 @@
 import { forwardRef } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Price, type PriceDto } from '../../../../components/price/Price'
 import { Badge } from '../../../../components/ui/Badge'
@@ -37,12 +36,9 @@ export const ArticleBuyBox = forwardRef<
   return (
     <div className="space-y-8">
       <div className="space-y-5">
-        <Link to={`/articles?category=${article.categorySlug}`} className="eyebrow text-[var(--color-text-muted)] hover:text-[var(--color-text)]">
-          {article.categoryName}
-        </Link>
         <h1 className="display-heading text-[length:var(--text-4xl)]">{title}</h1>
         <div className="flex flex-wrap items-center gap-3">
-          <Price price={price} showFrom={!selected && article.showFrom} className="text-xl" />
+          <Price price={price} showFrom={!selected && article.showFrom} className="text-2xl" />
           {price.hasPromotion ? (
             <Badge tone="accent">{price.discountPercent ? `−${price.discountPercent}%` : t('sale')}</Badge>
           ) : null}
@@ -61,7 +57,8 @@ export const ArticleBuyBox = forwardRef<
             onChoose={choose.fabric}
           />
         ) : null}
-        {!selected ? <p className="text-sm text-[var(--color-text-muted)]">{t('chooseOptions')}</p> : null}
+        {/* The status line under the button already says this when the combination is impossible. */}
+        {!selected && !needsCombination ? <p className="text-sm text-[var(--color-text-muted)]">{t('chooseOptions')}</p> : null}
       </div>
 
       <div ref={buttonRowRef} className="space-y-3">

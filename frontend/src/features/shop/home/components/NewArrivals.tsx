@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { SectionHeading } from '../../../../components/ui/SectionHeading'
 import { EmptyState } from '../../../../components/ui/EmptyState'
-import { ArticleGrid } from '../../components/ArticleGrid'
+import { ArticleRail } from '../../components/ArticleRail'
 import type { ArticleCardDto } from '../../types/catalog'
 
 export function NewArrivals({ articles, loading }: { articles: ArticleCardDto[]; loading: boolean }) {
@@ -12,7 +12,6 @@ export function NewArrivals({ articles, loading }: { articles: ArticleCardDto[];
     <section aria-labelledby="home-arrivals-title" className="container-page pb-[var(--section-y)]">
       <SectionHeading
         id="home-arrivals-title"
-        eyebrow={t('home:arrivalsEyebrow')}
         title={t('home:arrivalsHeading')}
         action={
           <Link to="/articles" className="eyebrow link-underline">
@@ -21,7 +20,11 @@ export function NewArrivals({ articles, loading }: { articles: ArticleCardDto[];
         }
       />
       <div className="mt-12 lg:mt-16">
-        <ArticleGrid articles={articles} loading={loading} skeletonCount={4} empty={<EmptyState title={t('catalog:noResults')} />} />
+        {!loading && articles.length === 0 ? (
+          <EmptyState title={t('catalog:noResults')} />
+        ) : (
+          <ArticleRail articles={articles} loading={loading} label={t('home:arrivalsHeading')} />
+        )}
       </div>
     </section>
   )

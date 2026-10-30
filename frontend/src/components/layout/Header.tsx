@@ -8,6 +8,7 @@ import { useScrolled } from '../../hooks/useScrolled'
 import { Wordmark } from './Wordmark'
 import { LanguageSwitch } from './LanguageSwitch'
 import { MobileMenu } from './MobileMenu'
+import { CategoryMenu } from './CategoryMenu'
 
 const navLink =
   'eyebrow inline-flex min-h-11 items-center opacity-80 transition-opacity duration-[var(--duration-normal)] hover:opacity-100 aria-[current=page]:opacity-100'
@@ -25,9 +26,10 @@ export function Header({
   const { t } = useTranslation(['common', 'admin'])
   const { user, logout, bootstrapping } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
   const scrolled = useScrolled(24)
   const isAdmin = user?.role === 'Admin'
-  const transparent = overlay && !scrolled && !menuOpen
+  const transparent = overlay && !scrolled && !menuOpen && !categoriesOpen
 
   return (
     <header
@@ -52,9 +54,17 @@ export function Header({
           </button>
           <LanguageSwitch compact className="lg:hidden" />
           <nav className="hidden items-center gap-8 lg:flex" aria-label={t('common:mainNav')}>
-            <NavLink to="/articles" className={navLink}>
-              {t('common:articles')}
-            </NavLink>
+            <button
+              type="button"
+              className={clsx(navLink, '-ml-1 gap-2 px-1')}
+              aria-haspopup="dialog"
+              aria-expanded={categoriesOpen}
+              aria-controls="category-menu"
+              onClick={() => setCategoriesOpen(true)}
+            >
+              <Icon name="menu" size={18} />
+              {t('common:categories')}
+            </button>
             {/* Admins manage orders under /admin/orders, so the customer "My orders" link is hidden for them. */}
             {!bootstrapping && user && !isAdmin ? (
               <NavLink to="/orders" className={navLink}>
@@ -117,7 +127,11 @@ export function Header({
         </div>
       </div>
 
-      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <MobileMenu
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+      />
+      <CategoryMenu open={categoriesOpen} onClose={() => setCategoriesOpen(false)} />
     </header>
   )
 }

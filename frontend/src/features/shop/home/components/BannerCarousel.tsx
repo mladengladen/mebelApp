@@ -1,62 +1,114 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { clsx } from 'clsx'
+import { ButtonLink } from '../../../../components/ui/ButtonLink'
 import { Icon } from '../../../../components/ui/Icon'
+import { SectionHeading } from '../../../../components/ui/SectionHeading'
 import { usePrefersReducedMotion } from '../../../../hooks/usePrefersReducedMotion'
 import type { BannerDto } from '../hooks/useHomeData'
 
 const AUTOPLAY_MS = 6500
-const SWIPE_PX = 40
+/** Share of the banner's width a drag or swipe must travel to change slides. */
+const SWIPE_THRESHOLD = 0.15
 
-const control =
-  'inline-flex size-11 items-center justify-center rounded-[var(--radius-full)] border border-[var(--color-border-strong)] text-[var(--color-text)] transition-colors duration-[var(--duration-normal)] hover:bg-[var(--color-text)] hover:text-[var(--color-bg)]'
+// Bare ‹ › on the banner's edges, in ivory with a soft shadow so they read on light and dark photos.
+const edgeArrow =
+  'absolute top-1/2 z-[2] inline-flex size-12 -translate-y-1/2 items-center justify-center text-[var(--color-inverse-text)] [filter:drop-shadow(0_1px_2px_color-mix(in_srgb,var(--color-inverse-bg)_50%,transparent))] transition-transform duration-[var(--duration-normal)] ease-[var(--ease-out)] active:scale-90'
 
 /**
- * Promotion banners (3:1): crossfade, swipe on touch, arrows and dots, pauses on hover/focus,
- * has a pause button, and never auto-advances when the user prefers reduced motion.
+ * Promotions section: heading, then the banners (3:1) as a slideshow like the article photos. The
+ * banners sit side by side and the track glides to the next one; a finger or the mouse drags it,
+ * and it settles on the nearest banner. Auto-advances, pauses on hover / focus / drag, and never
+ * auto-advances when the user prefers reduced motion.
  * The 3:1 strip is too short for text on phones, so the caption sits under it there.
  */
 export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
   const { t } = useTranslation('home')
   const reducedMotion = usePrefersReducedMotion()
-  const [index, setIndex] = useState(0)
+  // An ever-growing position, not an index: the strip only ever moves one way per step, so the
+  // last banner is followed by the first coming in from the right (banner shown = pos mod count).
+  const [pos, setPos] = useState(0)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
-  const [userPaused, setUserPaused] = useState(false)
-  const pointerStart = useRef<number | null>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null)
+  const suppressClick = useRef(false)
+  const [dragX, setDragX] = useState(0)
+  const [dragging, setDragging] = useState(false)
   const count = banners.length
-  const playing = count > 1 && !reducedMotion && !userPaused && !hovered && !focused
+  const playing = count > 1 && !reducedMotion && !hovered && !focused && !dragging
 
   useEffect(() => {
     if (!playing) return
-    const id = window.setTimeout(() => setIndex((i) => (i + 1) % count), AUTOPLAY_MS)
+    const id = window.setTimeout(() => setPos((p) => p + 1), AUTOPLAY_MS)
     return () => window.clearTimeout(id)
-  }, [playing, index, count])
+  }, [playing, pos, count])
 
   if (count === 0) return null
-  const current = Math.min(index, count - 1)
+  const mod = (n: number) => ((n % count) + count) % count
+  const current = mod(pos)
+  // The banners at positions pos-2 … pos+2 are laid out side by side; the rest are not needed yet.
+  const slots = count > 1 ? [pos - 2, pos - 1, pos, pos + 1, pos + 2] : [0]
   const currentBanner = banners[current]
   const linkTo = (b: BannerDto) => (b.articleSlug ? `/articles/${b.articleSlug}` : '/articles')
 
-  const go = (next: number) => setIndex((next + count) % count)
+  /** Step by one banner. */
+  const step = (delta: 1 | -1) => setPos((p) => p + delta)
+  /** Jump to banner i the short way round (a dot click). */
+  const goTo = (i: number) =>
+    setPos((p) => {
+      let delta = mod(i) - mod(p)
+      if (delta > count / 2) delta -= count
+      else if (delta < -count / 2) delta += count
+      return p + delta
+    })
 
-  function onPointerDown(e: PointerEvent) {
-    pointerStart.current = e.clientX
+  function onPointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (count < 2 || (e.pointerType === 'mouse' && e.button !== 0)) return
+    drag.current = { x: e.clientX, y: e.clientY, axis: null }
   }
 
-  function onPointerUp(e: PointerEvent) {
-    if (pointerStart.current == null) return
-    const dx = e.clientX - pointerStart.current
-    pointerStart.current = null
-    if (Math.abs(dx) >= SWIPE_PX) go(current + (dx < 0 ? 1 : -1))
+  function onPointerMove(e: PointerEvent<HTMLDivElement>) {
+    const d = drag.current
+    if (!d) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (!d.axis && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+      // Mostly sideways: a slide drag. Mostly up or down: leave it to page scrolling.
+      d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      if (d.axis === 'x') {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        setDragging(true)
+      }
+    }
+    if (d.axis === 'x') setDragX(dx)
+  }
+
+  function onPointerEnd() {
+    const d = drag.current
+    drag.current = null
+    if (d?.axis !== 'x') return
+    const width = viewportRef.current?.offsetWidth ?? 1
+    if (dragX < -width * SWIPE_THRESHOLD) step(1)
+    else if (dragX > width * SWIPE_THRESHOLD) step(-1)
+    suppressClick.current = Math.abs(dragX) > 6
+    setDragX(0)
+    setDragging(false)
+  }
+
+  // A drag that ends on the Discover button must not also follow its link.
+  function onClickCapture(e: MouseEvent) {
+    if (!suppressClick.current) return
+    suppressClick.current = false
+    e.preventDefault()
+    e.stopPropagation()
   }
 
   return (
     <section
       aria-roledescription="carousel"
-      aria-label={t('offersEyebrow')}
-      className="container-page py-[var(--section-y)]"
+      aria-labelledby="home-offers-title"
+      className="container-page pt-[var(--section-y)]"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -64,115 +116,113 @@ export function BannerCarousel({ banners }: { banners: BannerDto[] }) {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false)
       }}
     >
-      <div
-        className="relative aspect-[3/1] touch-pan-y select-none overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-inverse-bg)] text-[var(--color-inverse-text)]"
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => (pointerStart.current = null)}
-      >
-        <div aria-live={playing ? 'off' : 'polite'}>
-          {banners.map((b, i) => {
-            const active = i === current
-            return (
-              <div
-                key={b.promotionId}
-                role="group"
-                aria-roledescription="slide"
-                aria-label={t('slideOf', { current: i + 1, total: count })}
-                aria-hidden={!active}
-                inert={!active}
-                className={clsx(
-                  'absolute inset-0 transition-opacity duration-[var(--duration-reveal)] ease-[var(--ease-luxe)]',
-                  active ? 'opacity-100' : 'opacity-0',
-                )}
-              >
-                {b.imageUrl ? (
-                  <img
-                    src={b.imageUrl}
-                    alt=""
-                    width={1800}
-                    height={600}
-                    loading={i === 0 ? 'eager' : 'lazy'}
-                    draggable={false}
+      <SectionHeading id="home-offers-title" title={t('offersTitle')} className="mb-8 lg:mb-10" />
+      <div className="relative aspect-[3/1] overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-inverse-bg)] text-[var(--color-inverse-text)]">
+        <div
+          ref={viewportRef}
+          className={clsx('h-full touch-pan-y select-none', count > 1 && (dragging ? 'cursor-grabbing' : 'cursor-grab'))}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+          onClickCapture={onClickCapture}
+        >
+          <div
+            aria-live={playing ? 'off' : 'polite'}
+            className={clsx(
+              'relative h-full will-change-transform motion-reduce:transition-none',
+              // A slow, soft glide; none while a finger or the mouse is moving the track.
+              !dragging && 'transition-transform duration-[900ms] ease-[var(--ease-luxe)]',
+            )}
+            style={{ transform: `translate3d(calc(${-pos * 100}% + ${dragX}px), 0, 0)` }}
+          >
+            {slots.map((slot) => {
+              const i = mod(slot)
+              const b = banners[i]
+              const active = slot === pos
+              return (
+                <div
+                  key={slot}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={t('slideOf', { current: i + 1, total: count })}
+                  aria-hidden={!active}
+                  inert={!active}
+                  className="absolute inset-y-0 h-full w-full"
+                  style={{ left: `${slot * 100}%` }}
+                >
+                  {b.imageUrl ? (
+                    <img
+                      src={b.imageUrl}
+                      alt=""
+                      width={1800}
+                      height={600}
+                      // The current and neighbouring banners load right away, so a glide never reveals a blank.
+                      loading="eager"
+                      draggable={false}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                  ) : null}
+                  {/* Tablet and up: caption over the image. */}
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 hidden bg-gradient-to-tr from-[color-mix(in_srgb,var(--color-inverse-bg)_78%,transparent)] via-[color-mix(in_srgb,var(--color-inverse-bg)_25%,transparent)] via-45% to-transparent md:block"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 hidden flex-col items-start gap-4 p-8 md:flex lg:gap-5 lg:p-12">
+                    <h3 className="display-heading max-w-2xl text-[length:var(--text-3xl)] font-medium">{b.name}</h3>
+                    <ButtonLink to={linkTo(b)} variant="inverse" size="sm" className="rounded-[var(--radius-full)]!" draggable={false}>
+                      {t('offersCta')}
+                      <Icon name="arrowRight" size={14} />
+                    </ButtonLink>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+
+        {count > 1 ? (
+          <>
+            {/* On the banner, like the article photos: ‹ › on the edges, dots at the bottom. */}
+            <button type="button" className={clsx(edgeArrow, 'left-1 hover:-translate-x-0.5 sm:left-2')} aria-label={t('previousOffer')} onClick={() => step(-1)}>
+              <Icon name="chevronLeft" size={36} strokeWidth={1.75} />
+            </button>
+            <button type="button" className={clsx(edgeArrow, 'right-1 hover:translate-x-0.5 sm:right-2')} aria-label={t('nextOffer')} onClick={() => step(1)}>
+              <Icon name="chevronRight" size={36} strokeWidth={1.75} />
+            </button>
+            <div className="absolute inset-x-0 bottom-0 z-[2] flex justify-center md:bottom-2">
+              {banners.map((b, i) => (
+                <button
+                  key={b.promotionId}
+                  type="button"
+                  aria-label={t('goToOffer', { n: i + 1 })}
+                  aria-current={i === current ? 'true' : undefined}
+                  onClick={() => goTo(i)}
+                  className="group inline-flex size-11 items-center justify-center"
+                >
+                  <span
                     className={clsx(
-                      'absolute inset-0 h-full w-full object-cover transition-transform duration-[2400ms] ease-[var(--ease-luxe)]',
-                      active ? 'scale-100' : 'scale-[1.04]',
+                      'block h-1.5 rounded-[var(--radius-full)] transition-all duration-[var(--duration-slow)] ease-[var(--ease-luxe)]',
+                      i === current
+                        ? 'w-6 bg-[var(--color-inverse-text)]'
+                        : 'w-1.5 bg-[color-mix(in_srgb,var(--color-inverse-text)_55%,transparent)] group-hover:bg-[var(--color-inverse-text)]',
                     )}
                   />
-                ) : null}
-                {/* Tablet and up: caption over the image. */}
-                <div aria-hidden="true" className="absolute inset-0 hidden bg-gradient-to-t from-[var(--color-image-scrim)] via-transparent to-transparent md:block" />
-                <div className="absolute inset-x-0 bottom-0 hidden flex-col gap-2 p-8 md:flex lg:gap-3 lg:p-12">
-                  <p className="eyebrow text-[var(--color-inverse-text)]/85">{t('offersEyebrow')}</p>
-                  <h2 className="display-heading max-w-2xl text-[length:var(--text-3xl)]">{b.name}</h2>
-                  <Link to={linkTo(b)} className="eyebrow link-underline self-start" draggable={false}>
-                    {t('offersCta')}
-                  </Link>
-                </div>
-              </div>
-            )
-          })}
-        </div>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
 
       {/* Phones: caption below the strip. */}
-      <div className="mt-4 space-y-2 md:hidden">
-        <p className="eyebrow text-[var(--color-text-muted)]">{t('offersEyebrow')}</p>
-        <h2 className="display-heading text-[length:var(--text-2xl)]">{currentBanner.name}</h2>
-        <Link to={linkTo(currentBanner)} className="eyebrow link-underline inline-block">
+      <div className="mt-4 flex flex-col items-start gap-3 md:hidden">
+        <h3 className="display-heading text-[length:var(--text-2xl)]">{currentBanner.name}</h3>
+        <ButtonLink to={linkTo(currentBanner)} size="sm" className="rounded-[var(--radius-full)]!">
           {t('offersCta')}
-        </Link>
+          <Icon name="arrowRight" size={14} />
+        </ButtonLink>
       </div>
-
-      {count > 1 ? (
-        <div className="mt-5 flex items-center justify-between gap-4">
-          <div className="flex gap-1">
-            {banners.map((b, i) => (
-              <button
-                key={b.promotionId}
-                type="button"
-                aria-label={t('goToOffer', { n: i + 1 })}
-                aria-current={i === current ? 'true' : undefined}
-                onClick={() => go(i)}
-                className="group inline-flex h-11 w-11 items-center justify-center"
-              >
-                <span
-                  className={clsx(
-                    'block h-px transition-all duration-[var(--duration-slow)] ease-[var(--ease-luxe)]',
-                    i === current ? 'w-8 bg-[var(--color-text)]' : 'w-4 bg-[var(--color-border-strong)] group-hover:bg-[var(--color-text)]',
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <button type="button" className={control} aria-label={t('previousOffer')} onClick={() => go(current - 1)}>
-              <Icon name="chevronLeft" size={18} />
-            </button>
-            <button type="button" className={control} aria-label={t('nextOffer')} onClick={() => go(current + 1)}>
-              <Icon name="chevronRight" size={18} />
-            </button>
-            {!reducedMotion ? (
-              <button
-                type="button"
-                className={control}
-                aria-label={userPaused ? t('playOffers') : t('pauseOffers')}
-                onClick={() => setUserPaused((p) => !p)}
-              >
-                {userPaused ? (
-                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor">
-                    <path d="M7 5l12 7-12 7z" />
-                  </svg>
-                ) : (
-                  <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor">
-                    <path d="M7 5h3v14H7zM14 5h3v14h-3z" />
-                  </svg>
-                )}
-              </button>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
     </section>
   )
 }

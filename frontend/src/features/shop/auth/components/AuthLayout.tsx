@@ -6,13 +6,11 @@ import { useTranslation } from 'react-i18next'
  * right (desktop only), so login and registration feel part of the shop.
  */
 export function AuthLayout({
-  eyebrow,
   title,
   lead,
   children,
   footer,
 }: {
-  eyebrow?: string
   title: string
   lead?: ReactNode
   children?: ReactNode
@@ -24,7 +22,6 @@ export function AuthLayout({
     <div className="grid items-stretch gap-12 lg:grid-cols-2 lg:gap-20">
       <div className="mx-auto flex w-full max-w-md flex-col justify-center py-4 lg:py-12">
         <div className="animate-fade-up space-y-4">
-          <p className="eyebrow text-[var(--color-text-muted)]">{eyebrow ?? t('accountEyebrow')}</p>
           <h1 className="display-heading text-[length:var(--text-4xl)]">{title}</h1>
           {lead ? <p className="leading-relaxed text-[var(--color-text-soft)]">{lead}</p> : null}
         </div>

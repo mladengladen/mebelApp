@@ -101,5 +101,6 @@
   "dragToReorder": "Drag to reorder",
   "moveUp": "Move up",
   "moveDown": "Move down",
-  "fabricLine": "Fabric: {{name}}"
+  "fabricLine": "Fabric: {{name}}",
+  "categories": "Categories"
 }

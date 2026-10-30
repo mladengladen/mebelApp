@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { clsx } from 'clsx'
 import { Icon } from '../../../../components/ui/Icon'
 
 const DEBOUNCE_MS = 400
@@ -54,11 +53,11 @@ export function CatalogSearch({
   }
 
   return (
-    <form role="search" onSubmit={onSubmit} className={clsx('space-y-3', className)}>
-      <label htmlFor={`${id}-q`} className="eyebrow block text-[var(--color-text)]">
+    <form role="search" onSubmit={onSubmit} className={className}>
+      <label htmlFor={`${id}-q`} className="sr-only">
         {t('search')}
       </label>
-      <div className="flex h-12 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] pl-3 text-[var(--color-text)] transition-colors duration-[var(--duration-fast)] focus-within:border-[var(--color-text)] focus-within:ring-1 focus-within:ring-[var(--color-text)]">
+      <div className="flex h-12 items-center gap-2 rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] pl-4 hover:border-[var(--color-text-soft)] text-[var(--color-text)] transition-colors duration-[var(--duration-fast)] focus-within:border-[var(--color-text)] focus-within:ring-1 focus-within:ring-[var(--color-text)]">
         <Icon name="search" size={18} className="shrink-0 text-[var(--color-text-muted)]" />
         <input
           ref={inputRef}

@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Disclosure } from '../../../../components/ui/Disclosure'
-import { Input } from '../../../../components/ui/Input'
-import { OptionChip } from '../../../../components/ui/OptionChip'
 import type { FilterOption, FilterOptionsDto, RangeDto } from '../../types/catalog'
 import { DIMENSIONS, type CatalogFilters, type Dimension } from '../hooks/useCatalogQuery'
+import { FilterSection } from './FilterSection'
+import { RangeFilter } from './RangeFilter'
+import { SwatchChip } from './SwatchChip'
 
 const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
@@ -41,25 +41,29 @@ export function FilterPanel({
     onApply(draft)
   }
 
+  const dimensions = DIMENSIONS.filter((d) => hasSpan(options[d])).map((d) => ({
+    d,
+    minKey: `min${cap(d)}` as const,
+    maxKey: `max${cap(d)}` as const,
+  }))
+  const priceSet = Number(Boolean(draft.minPrice)) + Number(Boolean(draft.maxPrice))
+
   return (
     <form id={formId} onSubmit={onSubmit} aria-label={t('filters')}>
       {priceHasChoice(options.price) ? (
-        <Disclosure title={t('price')} defaultOpen>
-          <RangeInputs
-            minLabel={t('minPrice')}
-            maxLabel={t('maxPrice')}
+        <FilterSection title={`${t('price')} (MKD)`} count={priceSet} defaultOpen>
+          <RangeFilter
+            bounds={options.price}
             minValue={draft.minPrice}
             maxValue={draft.maxPrice}
-            minPlaceholder={options.price.min != null ? String(options.price.min) : 'MKD'}
-            maxPlaceholder={options.price.max != null ? String(options.price.max) : 'MKD'}
-            inputMode="decimal"
-            onMin={(v) => setDraft((d) => ({ ...d, minPrice: v }))}
-            onMax={(v) => setDraft((d) => ({ ...d, maxPrice: v }))}
+            minLabel={t('minPrice')}
+            maxLabel={t('maxPrice')}
+            onChange={(min, max) => setDraft((d) => ({ ...d, minPrice: min, maxPrice: max }))}
           />
-        </Disclosure>
+        </FilterSection>
       ) : null}
 
-      <OptionGroup
+      <ColorGroup
         title={t('colors')}
         options={options.colors}
         selected={draft.colorIds}
@@ -67,82 +71,37 @@ export function FilterPanel({
         onToggle={(id) => setDraft((d) => ({ ...d, colorIds: toggle(d.colorIds, id) }))}
       />
 
-      {DIMENSIONS.filter((d) => hasSpan(options[d])).map((d) => {
-        const minKey = `min${cap(d)}` as const
-        const maxKey = `max${cap(d)}` as const
-        const range = options[d]
-        return (
-          <Disclosure key={d} title={`${t(d)} (cm)`} defaultOpen={Boolean(initial[minKey] || initial[maxKey])}>
-            <RangeInputs
-              minLabel={t('minValue')}
-              maxLabel={t('maxValue')}
-              minValue={draft[minKey]}
-              maxValue={draft[maxKey]}
-              minPlaceholder={String(range.min)}
-              maxPlaceholder={String(range.max)}
-              inputMode="decimal"
-              suffix="cm"
-              onMin={(v) => setDraft((s) => ({ ...s, [minKey]: v }))}
-              onMax={(v) => setDraft((s) => ({ ...s, [maxKey]: v }))}
-            />
-          </Disclosure>
-        )
-      })}
+      {dimensions.length > 0 ? (
+        <FilterSection
+          title={`${t('dimensions')} (cm)`}
+          count={dimensions.reduce((n, d) => n + Number(Boolean(draft[d.minKey])) + Number(Boolean(draft[d.maxKey])), 0)}
+          defaultOpen={dimensions.some((d) => initial[d.minKey] || initial[d.maxKey])}
+        >
+          {/* Width, height and depth share one group; each keeps its own Min / Max fields. */}
+          <div className="space-y-5">
+            {dimensions.map(({ d, minKey, maxKey }) => (
+              <div key={d} role="group" aria-labelledby={`dim-${formId}-${d}`} className="space-y-2">
+                <p id={`dim-${formId}-${d}`} className="text-xs font-medium text-[var(--color-text-soft)]">
+                  {t(d)}
+                </p>
+                <RangeFilter
+                  bounds={options[d]}
+                  minValue={draft[minKey]}
+                  maxValue={draft[maxKey]}
+                  minLabel={t('minValue')}
+                  maxLabel={t('maxValue')}
+                  onChange={(min, max) => setDraft((s) => ({ ...s, [minKey]: min, [maxKey]: max }))}
+                />
+              </div>
+            ))}
+          </div>
+        </FilterSection>
+      ) : null}
     </form>
   )
 }
 
-function RangeInputs({
-  minLabel,
-  maxLabel,
-  minValue,
-  maxValue,
-  minPlaceholder,
-  maxPlaceholder,
-  inputMode,
-  suffix,
-  onMin,
-  onMax,
-}: {
-  minLabel: string
-  maxLabel: string
-  minValue: string
-  maxValue: string
-  minPlaceholder: string
-  maxPlaceholder: string
-  inputMode: 'decimal' | 'numeric'
-  suffix?: string
-  onMin: (value: string) => void
-  onMax: (value: string) => void
-}) {
-  const field = (label: string, value: string, placeholder: string, onChange: (v: string) => void) => (
-    <label className="space-y-2 text-xs text-[var(--color-text-muted)]">
-      <span className="block">{label}</span>
-      <span className="relative block">
-        <Input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          inputMode={inputMode}
-          placeholder={placeholder}
-          className={suffix ? 'pr-10' : undefined}
-        />
-        {suffix ? (
-          <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--color-text-muted)]">
-            {suffix}
-          </span>
-        ) : null}
-      </span>
-    </label>
-  )
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      {field(minLabel, minValue, minPlaceholder, onMin)}
-      {field(maxLabel, maxValue, maxPlaceholder, onMax)}
-    </div>
-  )
-}
-
-function OptionGroup({
+function ColorGroup({
   title,
   options,
   selected,
@@ -159,14 +118,14 @@ function OptionGroup({
   if (options.length < 2) return null
   const count = options.filter((o) => selected.includes(o.id)).length
   return (
-    <Disclosure title={count > 0 ? `${title} (${count})` : title} defaultOpen={defaultOpen}>
+    <FilterSection title={title} count={count} defaultOpen={defaultOpen}>
       <div className="flex flex-wrap gap-2" role="group" aria-label={title}>
         {options.map((o) => (
-          <OptionChip key={o.id} selected={selected.includes(o.id)} hexCode={o.hexCode} onClick={() => onToggle(o.id)}>
+          <SwatchChip key={o.id} selected={selected.includes(o.id)} hexCode={o.hexCode} onClick={() => onToggle(o.id)}>
             {o.name}
-          </OptionChip>
+          </SwatchChip>
         ))}
       </div>
-    </Disclosure>
+    </FilterSection>
   )
 }

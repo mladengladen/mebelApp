@@ -30,7 +30,6 @@ export function HomeHero() {
 
       <div className="container-page relative pb-14 pt-32 lg:pb-24">
         <div className="max-w-3xl space-y-6 lg:space-y-8">
-          <p className="eyebrow animate-fade-up text-[var(--color-inverse-text)]/85">{t('home:heroEyebrow')}</p>
           <h1
             id="home-hero-title"
             className="display-heading animate-fade-up text-[length:var(--text-display)] [animation-delay:120ms]"

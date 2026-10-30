@@ -77,7 +77,6 @@ export function OrderTrackingPage() {
     <div>
       <Seo title={`${t('orders:trackTitle')} — Mebel`} />
       <OrderDetailView
-        eyebrow={t('orders:trackTitle')}
         order={order}
         cancelPending={cancelPending}
         onCancel={async () => {

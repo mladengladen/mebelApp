@@ -53,6 +53,12 @@ body {
 }
 
 @layer base {
+  /* Tailwind v4 leaves buttons on the arrow cursor; enabled ones should read as clickable. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
   h1,
   h2 {
     font-family: var(--font-display);

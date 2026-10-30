@@ -25,8 +25,12 @@ export function ArticleInfo({
   ].filter((d): d is { key: string; value: number } => d.value != null)
 
   return (
-    <div className="border-t border-[var(--color-border)]">
+    <div>
       <Disclosure title={t('catalog:detailsHeading')} defaultOpen>
+        {/* Sizes differ between the variants still in play: say what unlocks them instead of an empty box. */}
+        {dims.length === 0 && !sku ? (
+          <p className="text-sm text-[var(--color-text-muted)]">{t('catalog:detailsAfterChoice')}</p>
+        ) : null}
         <dl className="divide-y divide-[var(--color-border)] text-sm">
           {dims.map((d) => (
             <div key={d.key} className={row}>

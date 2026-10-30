@@ -19,7 +19,7 @@ export function useHomeData() {
       setLoading(true)
       const headers = { 'Accept-Language': i18n.language.startsWith('mk') ? 'mk' : 'en' }
       const [a, c, b] = await Promise.all([
-        apiFetch('/api/articles?page=1&pageSize=12&sort=newest', { headers }),
+        apiFetch('/api/articles?page=1&pageSize=20&sort=newest', { headers }),
         apiFetch('/api/categories', { headers }),
         apiFetch('/api/promotions/banners', { headers }),
       ])

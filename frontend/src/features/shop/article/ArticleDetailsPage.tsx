@@ -12,7 +12,7 @@ import type { ArticleDetailsDto } from '../types/catalog'
 import { useArticleDetails } from './hooks/useArticleDetails'
 import { useVariantSelection } from './hooks/useVariantSelection'
 import { useAddToCart } from './hooks/useAddToCart'
-import { useStickyAtRest } from './hooks/useStickyAtRest'
+import { useSharedDimensions } from './hooks/useSharedDimensions'
 import { ArticleImage } from './components/ArticleImage'
 import { ArticleBuyBox } from './components/ArticleBuyBox'
 import { ArticleInfo } from './components/ArticleInfo'
@@ -53,7 +53,7 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
   const { add, added, canAdd } = useAddToCart(article, selected)
   const buttonRowRef = useRef<HTMLDivElement>(null)
   const buttonInView = useInView(buttonRowRef)
-  const stickyRef = useStickyAtRest<HTMLDivElement>()
+  const dimensions = useSharedDimensions(article, selected, selection.chosen)
 
   const price = selected?.price ?? article.price
   const title =
@@ -106,30 +106,37 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
     <div className="space-y-[var(--section-y)] pb-24 lg:pb-0">
       <Seo title={`${title} — Mebel`} description={article.description ?? undefined} jsonLd={jsonLd} />
 
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 xl:gap-24">
-        {/* Desktop: breadcrumbs + photo move as one column, locked in place until the details have scrolled past. */}
-        <div ref={stickyRef} className="min-w-0 space-y-6 self-start lg:sticky lg:top-[calc(var(--header-h)+2rem)] lg:space-y-10">
-          <Breadcrumbs
-            items={[
-              { label: t('common:home'), to: '/' },
-              { label: article.categoryName, to: `/articles?category=${article.categorySlug}` },
-              { label: title },
-            ]}
-          />
-          <ArticleImage name={title} images={mainImages} gallery={galleryImages} variantKey={String(selected?.id ?? 'none')} />
-        </div>
-        {/* lg:pt-16 = one breadcrumb line (1.5rem) + its gap (2.5rem), so the title lines up with the photo. */}
-        <div className="space-y-10 lg:pt-16">
-          <ArticleBuyBox
-            ref={buttonRowRef}
-            article={article}
-            selection={selection}
-            price={price}
-            added={added}
-            canAdd={canAdd}
-            onAdd={add}
-          />
-          <ArticleInfo article={article} sku={selected?.sku ?? null} dimensions={selected} />
+      {/*
+        Phones: photo, buy box, then the details, in reading order.
+        Desktop: the photo with the details under it on the left, and the buy box on the right.
+        Both scroll with the page.
+      */}
+      <div className="space-y-6 lg:space-y-10">
+        <Breadcrumbs
+          items={[
+            { label: t('common:home'), to: '/' },
+            { label: article.categoryName, to: `/articles?category=${article.categorySlug}` },
+            { label: title },
+          ]}
+        />
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:gap-x-12 xl:grid-cols-[minmax(0,1fr)_28rem] xl:gap-x-16">
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+            <ArticleImage name={title} images={mainImages} gallery={galleryImages} variantKey={String(selected?.id ?? 'none')} />
+          </div>
+          <div className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            <ArticleBuyBox
+              ref={buttonRowRef}
+              article={article}
+              selection={selection}
+              price={price}
+              added={added}
+              canAdd={canAdd}
+              onAdd={add}
+            />
+          </div>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+            <ArticleInfo article={article} sku={selected?.sku ?? null} dimensions={dimensions} />
+          </div>
         </div>
       </div>
 
@@ -150,8 +157,8 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
 
 function ArticleDetailsSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 xl:gap-24" aria-busy="true">
-      <Skeleton className="-mx-[var(--gutter)] aspect-[3/2] sm:mx-0" />
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_28rem] xl:gap-16" aria-busy="true">
+      <Skeleton className="aspect-[3/2] rounded-[var(--radius-md)]" />
       <div className="space-y-5">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-12 w-4/5" />

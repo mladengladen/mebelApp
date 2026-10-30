@@ -215,7 +215,6 @@ export function ProfilePage() {
     <div className="space-y-12">
       <Seo title={`${t('profileTitle')} — Mebel`} />
       <header className="space-y-4">
-        <p className="eyebrow text-[var(--color-text-muted)]">{t('accountEyebrow')}</p>
         <h1 className="display-heading text-[length:var(--text-4xl)]">
           {firstName ? t('greeting', { name: firstName }) : t('profileTitle')}
         </h1>
