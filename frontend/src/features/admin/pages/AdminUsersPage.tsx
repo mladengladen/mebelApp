@@ -1,5 +1,4 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
@@ -9,6 +8,8 @@ import { Modal } from '../../../components/ui/Modal'
 import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatStoreDateTime } from '../../../lib/formatStoreDateTime'
+import { AdminPage } from '../components/AdminPage'
+import { Select } from '../../../components/ui/Select'
 import {
   listAdminUsers,
   setAdminUserActive,
@@ -152,15 +153,9 @@ export function AdminUsersPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-4xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-          ← {t('adminHome')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{t('usersTitle')}</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">{t('usersHint')}</p>
-      </div>
-
+    <AdminPage
+      title={t('usersTitle')} description={t('usersHint')}
+    >
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={onApply}>
         <label className="block space-y-1 text-sm sm:col-span-2">
           <span>{t('userSearch')}</span>
@@ -172,44 +167,45 @@ export function AdminUsersPage() {
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('userRole')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
+          <Select
+            className="w-full"
             value={role}
             onChange={(e) => setRole(e.target.value)}
           >
             <option value="">{t('filterAny')}</option>
             <option value="1">{t('roleCustomer')}</option>
             <option value="2">{t('roleAdmin')}</option>
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('userActive')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
+          <Select
+            className="w-full"
             value={isActive}
             onChange={(e) => setIsActive(e.target.value)}
           >
             <option value="">{t('filterAny')}</option>
             <option value="true">{t('userActiveYes')}</option>
             <option value="false">{t('userActiveNo')}</option>
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('orderingBlocked')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
+          <Select
+            className="w-full"
             value={isOrderingBlocked}
             onChange={(e) => setIsOrderingBlocked(e.target.value)}
           >
             <option value="">{t('filterAny')}</option>
             <option value="true">{t('orderingBlockedYes')}</option>
             <option value="false">{t('orderingBlockedNo')}</option>
-          </select>
+          </Select>
         </label>
-        <div className="flex gap-2 sm:col-span-2">
-          <Button type="submit">{t('applyFilters')}</Button>
+        <div className="flex items-end gap-2 sm:col-span-2">
+          <Button type="submit" className="h-12">{t('applyFilters')}</Button>
           <Button
             type="button"
+            className="h-12"
             variant="secondary"
             onClick={() => {
               setSearch('')
@@ -430,6 +426,6 @@ export function AdminUsersPage() {
           </div>
         ) : null}
       </Modal>
-    </div>
+    </AdminPage>
   )
 }

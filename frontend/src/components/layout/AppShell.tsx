@@ -17,6 +17,8 @@ export function AppShell() {
   const { count } = useCart()
   // The home page is full-bleed and starts with a hero photo under a transparent header.
   const isHome = useMatch({ path: '/', end: true }) != null
+  // Article pages open straight on the product: no announcement strip above the header.
+  const isArticle = useMatch('/articles/:slug') != null
   const { pathname } = useLocation()
 
   // A new page starts at the top; query-only changes (filters, sort) keep the scroll position.
@@ -38,7 +40,7 @@ export function AppShell() {
       >
         {t('skipToContent')}
       </a>
-      <AnnouncementBar />
+      {isArticle ? null : <AnnouncementBar />}
       <Header cartCount={count} onOpenCart={() => setCartOpen(true)} overlay={isHome} />
       <main id="main" tabIndex={-1} className={clsx('flex-1 outline-none', !isHome && 'container-page py-10 lg:py-16')}>
         <Suspense

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatMKD } from '../../../lib/formatMKD'
+import { AdminPage } from '../components/AdminPage'
 import {
   getDashboardSummary,
   openHangfireDashboard,
@@ -74,12 +75,9 @@ export function AdminHomePage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-4xl space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">{t('admin:adminHomeTitle')}</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">{t('admin:adminHomeHint')}</p>
-      </div>
-
+    <AdminPage
+      title={t('admin:adminHomeTitle')} description={t('admin:adminHomeHint')}
+    >
       <section className="space-y-3" aria-labelledby="dashboard-preview">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="dashboard-preview" className="text-lg font-semibold">
@@ -146,6 +144,6 @@ export function AdminHomePage() {
           </p>
         ) : null}
       </section>
-    </div>
+    </AdminPage>
   )
 }

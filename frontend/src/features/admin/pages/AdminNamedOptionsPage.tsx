@@ -1,5 +1,4 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BilingualField } from '../../../components/ui/BilingualField'
 import { Button } from '../../../components/ui/Button'
@@ -21,6 +20,7 @@ import {
 import { ImageCropPicker } from '../components/ImageCropPicker'
 import { errorCodeOf, fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
+import { AdminPage } from '../components/AdminPage'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const DEFAULT_HEX = '#CCCCCC'
@@ -169,14 +169,9 @@ export function AdminNamedOptionsPage({ kind }: { kind: Kind }) {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-          ← {t('admin:adminHome')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{t(`admin:${titleKey}`)}</h1>
-      </div>
-
+    <AdminPage
+      title={t(`admin:${titleKey}`)} narrow
+    >
       {kind === 'Fabrics' ? <FabricColorQuickCreate /> : null}
 
       <form className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] p-4" onSubmit={(e) => void onSubmit(e)}>
@@ -285,7 +280,7 @@ export function AdminNamedOptionsPage({ kind }: { kind: Kind }) {
           </li>
         ))}
       </ul>
-    </div>
+    </AdminPage>
   )
 }
 

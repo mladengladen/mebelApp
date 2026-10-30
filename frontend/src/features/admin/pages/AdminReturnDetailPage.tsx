@@ -5,6 +5,8 @@ import { Button } from '../../../components/ui/Button'
 import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatStoreDateTime } from '../../../lib/formatStoreDateTime'
+import { AdminPage } from '../components/AdminPage'
+import { Select } from '../../../components/ui/Select'
 import {
   getAdminReturn,
   updateAdminReturnStatus,
@@ -90,16 +92,11 @@ export function AdminReturnDetailPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-2xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin/returns" className="text-sm text-[var(--color-accent)]">
-          ← {t('returnsTitle')}
-        </Link>
-        <h1 className="text-2xl font-semibold">
-          {t('returnDetailTitle')} #{detail.id}
-        </h1>
-      </div>
-
+    <AdminPage
+      back={{ to: '/admin/returns', label: t('returnsTitle') }}
+      title={`${t('returnDetailTitle')} #${detail.id}`}
+      narrow
+    >
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-[var(--color-text-muted)]">{t('ordersTitle')}</dt>
@@ -138,8 +135,8 @@ export function AdminReturnDetailPage() {
       <form className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] p-4" onSubmit={(e) => void onSubmit(e)}>
         <label className="block space-y-1 text-sm">
           <span>{t('returnStatus')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
+          <Select
+            className="w-full"
             value={status}
             onChange={(e) => setStatus(Number(e.target.value))}
           >
@@ -147,7 +144,7 @@ export function AdminReturnDetailPage() {
             <option value={2}>{t('returnStatusApproved')}</option>
             <option value={3}>{t('returnStatusRejected')}</option>
             <option value={4}>{t('returnStatusCompleted')}</option>
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('returnAdminNote')}</span>
@@ -163,6 +160,6 @@ export function AdminReturnDetailPage() {
           {saving ? t('saving') : t('saveReturnStatus')}
         </Button>
       </form>
-    </div>
+    </AdminPage>
   )
 }

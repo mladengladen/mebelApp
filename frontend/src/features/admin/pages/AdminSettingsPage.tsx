@@ -1,11 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { getAdminSettings, updateAdminSettings, type AdminSettings } from '../api/adminSettingsApi'
+import { AdminPage } from '../components/AdminPage'
 
 const empty: AdminSettings = {
   deliveryFee: '0',
@@ -82,15 +82,9 @@ export function AdminSettingsPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-2xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-          ← {t('admin:adminHome')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{t('admin:settingsTitle')}</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">{t('admin:settingsHint')}</p>
-      </div>
-
+    <AdminPage
+      title={t('admin:settingsTitle')} description={t('admin:settingsHint')} narrow
+    >
       <form className="space-y-8" onSubmit={(e) => void onSubmit(e)}>
         <fieldset className="space-y-4">
           <legend className="font-medium">{t('admin:sectionOrders')}</legend>
@@ -250,6 +244,6 @@ export function AdminSettingsPage() {
           {saving ? t('admin:saving') : t('admin:save')}
         </Button>
       </form>
-    </div>
+    </AdminPage>
   )
 }

@@ -52,3 +52,6 @@ TestResults/
 
 ## User secrets
 **/secrets.json
+
+## Local AI assistant instructions (kept on this machine only)
+CLAUDE.md

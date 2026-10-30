@@ -8,6 +8,8 @@ import { EmptyState } from '../../../components/ui/EmptyState'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatMKD } from '../../../lib/formatMKD'
 import { formatStoreDateTime } from '../../../lib/formatStoreDateTime'
+import { AdminPage } from '../components/AdminPage'
+import { Select } from '../../../components/ui/Select'
 import {
   listAdminOrders,
   type AdminOrderListFilters,
@@ -71,23 +73,17 @@ export function AdminOrdersPage() {
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
   return (
-    <div className="animate-fade-up space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-          ← {t('admin:adminHome')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{t('admin:ordersTitle')}</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">{t('admin:ordersHint')}</p>
-      </div>
-
+    <AdminPage
+      title={t('admin:ordersTitle')} description={t('admin:ordersHint')}
+    >
       <form
         className="grid gap-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] p-4 sm:grid-cols-2 lg:grid-cols-3"
         onSubmit={onApply}
       >
         <label className="block space-y-1 text-sm">
           <span>{t('orders:status')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-3"
+          <Select
+            className="w-full"
             value={filters.status}
             onChange={(e) => setFilters({ ...filters, status: e.target.value ? Number(e.target.value) : '' })}
           >
@@ -97,12 +93,12 @@ export function AdminOrdersPage() {
                 {t(`orders:statuses.${s}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('orders:payment')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-3"
+          <Select
+            className="w-full"
             value={filters.paymentStatus}
             onChange={(e) =>
               setFilters({ ...filters, paymentStatus: e.target.value ? Number(e.target.value) : '' })
@@ -114,12 +110,12 @@ export function AdminOrdersPage() {
                 {t(`orders:paymentStatuses.${s}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('orders:delivery')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg)] px-3"
+          <Select
+            className="w-full"
             value={filters.deliveryMethod}
             onChange={(e) =>
               setFilters({ ...filters, deliveryMethod: e.target.value ? Number(e.target.value) : '' })
@@ -131,7 +127,7 @@ export function AdminOrdersPage() {
                 {t(`orders:deliveryMethods.${s}`)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('admin:fromDate')}</span>
@@ -158,10 +154,11 @@ export function AdminOrdersPage() {
           />
         </label>
         <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
-          <Button type="submit">{t('admin:applyFilters')}</Button>
+          <Button type="submit" className="h-12">{t('admin:applyFilters')}</Button>
           <Button
             type="button"
-            variant="ghost"
+            className="h-12"
+            variant="secondary"
             onClick={() => {
               setFilters(emptyFilters)
               setApplied(emptyFilters)
@@ -262,6 +259,6 @@ export function AdminOrdersPage() {
           ) : null}
         </>
       )}
-    </div>
+    </AdminPage>
   )
 }

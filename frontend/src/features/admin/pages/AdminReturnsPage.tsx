@@ -8,6 +8,8 @@ import { EmptyState } from '../../../components/ui/EmptyState'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatStoreDateTime } from '../../../lib/formatStoreDateTime'
 import { listAdminReturns, type AdminReturnListItem } from '../api/adminReturnsApi'
+import { AdminPage } from '../components/AdminPage'
+import { Select } from '../../../components/ui/Select'
 
 const statusOptions = [
   { value: '', labelKey: 'filterAny' },
@@ -86,20 +88,14 @@ export function AdminReturnsPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-4xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-          ← {t('adminHome')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{t('returnsTitle')}</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">{t('returnsHint')}</p>
-      </div>
-
+    <AdminPage
+      title={t('returnsTitle')} description={t('returnsHint')}
+    >
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={onApply}>
         <label className="block space-y-1 text-sm">
           <span>{t('returnStatus')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
+          <Select
+            className="w-full"
             value={status}
             onChange={(e) => setStatus(e.target.value)}
           >
@@ -108,7 +104,7 @@ export function AdminReturnsPage() {
                 {t(o.labelKey)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('fromDate')}</span>
@@ -122,10 +118,11 @@ export function AdminReturnsPage() {
           <span>{t('customerFilter')}</span>
           <Input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder={t('customerFilterHint')} />
         </label>
-        <div className="flex gap-2 sm:col-span-2">
-          <Button type="submit">{t('applyFilters')}</Button>
+        <div className="flex items-end gap-2 sm:col-span-2">
+          <Button type="submit" className="h-12">{t('applyFilters')}</Button>
           <Button
             type="button"
+            className="h-12"
             variant="secondary"
             onClick={() => {
               setStatus('')
@@ -272,6 +269,6 @@ export function AdminReturnsPage() {
           </div>
         </>
       )}
-    </div>
+    </AdminPage>
   )
 }

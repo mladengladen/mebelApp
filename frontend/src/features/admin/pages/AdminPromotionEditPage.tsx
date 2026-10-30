@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BilingualField } from '../../../components/ui/BilingualField'
 import { Button } from '../../../components/ui/Button'
@@ -20,6 +20,8 @@ import {
 import { ImageCropPicker } from '../components/ImageCropPicker'
 import { fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
+import { AdminPage } from '../components/AdminPage'
+import { Select } from '../../../components/ui/Select'
 
 function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return ''
@@ -221,14 +223,11 @@ export function AdminPromotionEditPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin/promotions" className="text-sm text-[var(--color-accent)]">
-          ← {t('promotionsTitle')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{isNew ? t('createPromotion') : t('editPromotion')}</h1>
-      </div>
-
+    <AdminPage
+      back={{ to: '/admin/promotions', label: t('promotionsTitle') }}
+      title={isNew ? t('createPromotion') : t('editPromotion')}
+      narrow
+    >
       <form className="space-y-4" onSubmit={(e) => void onSubmit(e)}>
         <BilingualField
           label={t('name')}
@@ -251,15 +250,15 @@ export function AdminPromotionEditPage() {
 
         <label className="block space-y-1 text-sm">
           <span>{t('discountType')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
+          <Select
+            className="w-full"
             value={form.discountType}
             onChange={(e) => setForm({ ...form, discountType: Number(e.target.value) })}
           >
             <option value={1}>{t('discountPercent')}</option>
             <option value={2}>{t('discountAmount')}</option>
             <option value={3}>{t('discountFixed')}</option>
-          </select>
+          </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('discountValue')}</span>
@@ -272,15 +271,15 @@ export function AdminPromotionEditPage() {
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t('promoStatus')}</span>
-          <select
-            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3"
+          <Select
+            className="w-full"
             value={form.status}
             onChange={(e) => setForm({ ...form, status: Number(e.target.value) })}
           >
             <option value={1}>Draft</option>
             <option value={2}>Active</option>
             <option value={3}>Inactive</option>
-          </select>
+          </Select>
         </label>
 
         <label className="flex items-center gap-2 text-sm">
@@ -400,6 +399,6 @@ export function AdminPromotionEditPage() {
           </Button>
         </div>
       </Modal>
-    </div>
+    </AdminPage>
   )
 }

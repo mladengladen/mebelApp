@@ -9,7 +9,7 @@ export function Select({ className, children, ...props }: SelectProps) {
   return (
     <span className={clsx('relative inline-flex', className)}>
       <select
-        className="min-h-11 w-full appearance-none rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] py-2 pl-4 pr-10 text-base text-[var(--color-text)] transition-colors hover:border-[var(--color-text-soft)] focus:border-[var(--color-text)] sm:text-sm"
+        className="min-h-12 w-full appearance-none rounded-[var(--radius-md)] border border-[var(--color-border-strong)] bg-[var(--color-bg-elevated)] py-2 pl-4 pr-10 text-base text-[var(--color-text)] transition-colors hover:border-[var(--color-text-soft)] focus:border-[var(--color-text)] sm:text-sm"
         {...props}
       >
         {children}

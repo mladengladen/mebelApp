@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BilingualField } from '../../../components/ui/BilingualField'
 import { Button } from '../../../components/ui/Button'
@@ -20,6 +20,7 @@ import {
 } from '../api/adminCatalogApi'
 import { errorCodeOf, fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
+import { AdminPage } from '../components/AdminPage'
 
 /** Stands for the category being created / edited inside the sibling order. */
 const SELF = -1
@@ -180,14 +181,11 @@ export function AdminCategoryEditPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin/categories" className="text-sm text-[var(--color-accent)]">
-          ← {t('categoriesTitle')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{isNew ? t('createCategory') : t('editCategory')}</h1>
-      </div>
-
+    <AdminPage
+      back={{ to: '/admin/categories', label: t('categoriesTitle') }}
+      title={isNew ? t('createCategory') : t('editCategory')}
+      narrow
+    >
       <form className="space-y-5" onSubmit={(e) => void onSubmit(e)} noValidate>
         <BilingualField
           label={t('name')}
@@ -293,6 +291,6 @@ export function AdminCategoryEditPage() {
           ) : null}
         </div>
       </form>
-    </div>
+    </AdminPage>
   )
 }

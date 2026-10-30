@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BilingualField } from '../../../components/ui/BilingualField'
 import { Button } from '../../../components/ui/Button'
@@ -42,6 +42,7 @@ import {
 } from '../components/articleFormTypes'
 import { errorCodeOf, fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
+import { AdminPage } from '../components/AdminPage'
 
 type BasicsForm = {
   name: string
@@ -363,14 +364,11 @@ export function AdminArticleEditPage() {
       .then((msg) => msg && setFieldErrors((f) => ({ ...f, [field]: msg })))
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin/articles" className="text-sm text-[var(--color-accent)]">
-          ← {t('articlesTitle')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{isNew ? t('createArticle') : t('editArticle')}</h1>
-      </div>
-
+    <AdminPage
+      back={{ to: '/admin/articles', label: t('articlesTitle') }}
+      title={isNew ? t('createArticle') : t('editArticle')}
+      narrow
+    >
       <form className="space-y-8" onSubmit={(e) => void onSubmit(e)} noValidate>
         <fieldset className="space-y-4">
           <legend className="font-medium">{t('articleBasics')}</legend>
@@ -554,6 +552,6 @@ export function AdminArticleEditPage() {
           ) : null}
         </div>
       </form>
-    </div>
+    </AdminPage>
   )
 }

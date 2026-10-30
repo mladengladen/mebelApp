@@ -7,6 +7,8 @@ import { Spinner } from '../../../components/ui/Spinner'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { listArticles, type AdminArticleListItem } from '../api/adminCatalogApi'
+import { AdminPage } from '../components/AdminPage'
+import { ButtonLink } from '../../../components/ui/ButtonLink'
 
 export function AdminArticlesPage() {
   const { t } = useTranslation('admin')
@@ -44,22 +46,14 @@ export function AdminArticlesPage() {
   const pages = Math.max(1, Math.ceil(total / 24))
 
   return (
-    <div className="animate-fade-up mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-            ← {t('adminHome')}
-          </Link>
-          <h1 className="text-2xl font-semibold">{t('articlesTitle')}</h1>
-        </div>
-        <Link
-          to="/admin/articles/new"
-          className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-semibold text-[var(--color-accent-contrast)]"
-        >
+    <AdminPage
+      title={t('articlesTitle')}
+      actions={
+        <ButtonLink to="/admin/articles/new" size="sm">
           {t('createArticle')}
-        </Link>
-      </div>
-
+        </ButtonLink>
+      }
+    >
       <form
         className="flex flex-wrap gap-2"
         onSubmit={(e) => {
@@ -145,6 +139,6 @@ export function AdminArticlesPage() {
           </div>
         </>
       )}
-    </div>
+    </AdminPage>
   )
 }

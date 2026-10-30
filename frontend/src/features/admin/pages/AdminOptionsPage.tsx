@@ -1,5 +1,4 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BilingualField } from '../../../components/ui/BilingualField'
 import { Button } from '../../../components/ui/Button'
@@ -17,6 +16,7 @@ import {
 } from '../api/adminCatalogApi'
 import { errorCodeOf, fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
+import { AdminPage } from '../components/AdminPage'
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const DEFAULT_HEX = '#CCCCCC'
@@ -149,15 +149,9 @@ export function AdminColorsPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-          ← {t('admin:adminHome')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{t('admin:colorsTitle')}</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">{t('admin:optionsHint')}</p>
-      </div>
-
+    <AdminPage
+      title={t('admin:colorsTitle')} description={t('admin:optionsHint')} narrow
+    >
       <form
         className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] p-4"
         onSubmit={(e) => void onSubmit(e)}
@@ -271,6 +265,6 @@ export function AdminColorsPage() {
           </li>
         ))}
       </ul>
-    </div>
+    </AdminPage>
   )
 }

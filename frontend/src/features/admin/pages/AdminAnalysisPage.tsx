@@ -1,5 +1,4 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
@@ -7,6 +6,7 @@ import { Spinner } from '../../../components/ui/Spinner'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatMKD } from '../../../lib/formatMKD'
+import { AdminPage } from '../components/AdminPage'
 import {
   articleDisplayName,
   getAnalysisSummary,
@@ -71,15 +71,9 @@ export function AdminAnalysisPage() {
   const statusLabel = (status: number) => t(`orders:statuses.${status}`)
 
   return (
-    <div className="animate-fade-up mx-auto max-w-4xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-          ← {t('admin:adminHome')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{t('admin:analysisTitle')}</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">{t('admin:analysisHint')}</p>
-      </div>
-
+    <AdminPage
+      title={t('admin:analysisTitle')} description={t('admin:analysisHint')}
+    >
       <form className="grid gap-3 sm:grid-cols-3" onSubmit={onApply}>
         <label className="block space-y-1 text-sm">
           <span>{t('admin:fromDate')}</span>
@@ -90,9 +84,10 @@ export function AdminAnalysisPage() {
           <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
         </label>
         <div className="flex items-end gap-2">
-          <Button type="submit">{t('admin:applyFilters')}</Button>
+          <Button type="submit" className="h-12">{t('admin:applyFilters')}</Button>
           <Button
             type="button"
+            className="h-12"
             variant="secondary"
             onClick={() => {
               const from = defaultFromDate()
@@ -217,6 +212,6 @@ export function AdminAnalysisPage() {
 
         </>
       )}
-    </div>
+    </AdminPage>
   )
 }

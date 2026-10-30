@@ -14,6 +14,7 @@ import {
   type AdminOrderDetail,
 } from '../api/adminOrdersApi'
 import { OrderItemOptions } from '../../shop/orders/components/OrderItemOptions'
+import { AdminPage } from '../components/AdminPage'
 
 export function AdminOrderDetailPage() {
   const { id } = useParams()
@@ -101,33 +102,35 @@ export function AdminOrderDetailPage() {
   ].filter(Boolean)
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <Link to="/admin/orders" className="inline-flex min-h-11 items-center text-sm text-[var(--color-accent)]">
-        ← {t('admin:backToOrders')}
-      </Link>
-
-      <header className="space-y-1">
-        <p className="text-sm text-[var(--color-text-muted)]">
-          {t('orders:placedAt')}: {formatStoreDateTime(order.createdAt, locale)}
-        </p>
-        <h1 className="text-2xl font-semibold tabular-nums">
+    <AdminPage
+      back={{ to: '/admin/orders', label: t('admin:ordersTitle') }}
+      title={
+        <span className="tabular-nums">
           {t('orders:orderNumber')} {order.orderNumber}
-        </h1>
-        <p className="text-sm">
-          {t('orders:status')}: <strong>{t(`orders:statuses.${order.status}`)}</strong>
-          {' · '}
-          {t('orders:payment')}: {t(`orders:paymentStatuses.${order.paymentStatus}`)} (
-          {t(`orders:paymentMethods.${order.paymentMethod}`)})
-          {' · '}
-          {t('orders:delivery')}: {t(`orders:deliveryMethods.${order.deliveryMethod}`)}
-        </p>
-        {order.customerLabel ? (
-          <p className="text-sm">
-            {t('admin:customerFilter')}: {order.customerLabel}
+        </span>
+      }
+      description={
+        <>
+          <p>
+            {t('orders:placedAt')}: {formatStoreDateTime(order.createdAt, locale)}
           </p>
-        ) : null}
-      </header>
-
+          <p className="text-[var(--color-text)]">
+            {t('orders:status')}: <strong>{t(`orders:statuses.${order.status}`)}</strong>
+            {' · '}
+            {t('orders:payment')}: {t(`orders:paymentStatuses.${order.paymentStatus}`)} (
+            {t(`orders:paymentMethods.${order.paymentMethod}`)})
+            {' · '}
+            {t('orders:delivery')}: {t(`orders:deliveryMethods.${order.deliveryMethod}`)}
+          </p>
+          {order.customerLabel ? (
+            <p className="text-[var(--color-text)]">
+              {t('admin:customerFilter')}: {order.customerLabel}
+            </p>
+          ) : null}
+        </>
+      }
+      narrow
+    >
       {(order.contactEmail || order.contactPhone) && (
         <section className="space-y-1 text-sm">
           <h2 className="font-medium">{t('orders:contact')}</h2>
@@ -241,6 +244,6 @@ export function AdminOrderDetailPage() {
           </Button>
         </div>
       </Modal>
-    </div>
+    </AdminPage>
   )
 }

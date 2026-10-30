@@ -11,13 +11,16 @@ import { matchesOption } from '../../../components/ui/searchableOptions'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { deleteCategory, listCategories, reorderCategories, type AdminCategory } from '../api/adminCatalogApi'
 import { errorCodeOf } from '../hooks/useDuplicateCheck'
+import { AdminPage } from '../components/AdminPage'
+import { ButtonLink } from '../../../components/ui/ButtonLink'
 
 const byOrder = (a: AdminCategory, b: AdminCategory) => a.sortOrder - b.sortOrder || a.id - b.id
 
 // Same columns for the header and every row (desktop); phones stack the details under the name.
-// Numeric / status columns are centered so headers line up with the values.
+// Numeric / status columns are centered so headers line up with the values. The actions column
+// has a fixed width: with `auto` the empty header cell collapsed and every column drifted.
 const columns =
-  'md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_6rem_6rem_6rem_auto] md:items-center md:gap-3'
+  'md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_7rem_6rem_6rem_9rem] md:items-center md:gap-3'
 const colCenter = 'hidden text-center tabular-nums md:block'
 
 /** Category list: main categories with expandable subcategories, drag-to-reorder, search, Create. */
@@ -124,7 +127,7 @@ export function AdminCategoriesPage() {
   function row(c: AdminCategory, opts: { expandable: boolean; open: boolean; child: boolean }) {
     const subLabel = t('subcategoriesCount', { count: c.childCount })
     return (
-      <div className={`${columns} flex flex-col gap-1 py-2 pr-2`}>
+      <div className={`${columns} flex flex-col gap-1 py-2 pr-2 text-sm`}>
         <div className="flex min-w-0 items-center gap-1">
           {opts.expandable ? (
             <button
@@ -153,7 +156,7 @@ export function AdminCategoriesPage() {
         </span>
         <span className={colCenter}>{c.articleCount}</span>
         <span className="hidden text-center md:block">{c.isActive ? t('active') : t('inactive')}</span>
-        <span className="flex gap-1 pl-11 md:pl-0">
+        <span className="flex gap-1 pl-11 md:justify-end md:pl-0">
           <Link
             to={`/admin/categories/${c.id}`}
             className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-3 text-sm hover:bg-[var(--color-surface)]"
@@ -177,23 +180,15 @@ export function AdminCategoriesPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-            ← {t('adminHome')}
-          </Link>
-          <h1 className="text-2xl font-semibold">{t('categoriesTitle')}</h1>
-          <p className="text-sm text-[var(--color-text-muted)]">{t('categoriesHint')}</p>
-        </div>
-        <Link
-          to="/admin/categories/new"
-          className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] bg-[var(--color-accent)] px-4 text-sm font-semibold text-[var(--color-accent-contrast)]"
-        >
+    <AdminPage
+      title={t('categoriesTitle')}
+      description={t('categoriesHint')}
+      actions={
+        <ButtonLink to="/admin/categories/new" size="sm">
           {t('createCategory')}
-        </Link>
-      </div>
-
+        </ButtonLink>
+      }
+    >
       <form role="search" className="max-w-sm" onSubmit={(e) => e.preventDefault()}>
         <label className="sr-only" htmlFor="category-search">
           {t('searchCategories')}
@@ -216,7 +211,8 @@ export function AdminCategoriesPage() {
           <div className="hidden items-center gap-1 bg-[var(--color-surface)] md:flex">
             <span className="size-11 shrink-0" aria-hidden="true" />
             <div className={`${columns} min-w-0 flex-1 py-2 pr-2 text-sm text-[var(--color-text-muted)]`}>
-              <span>{t('name')}</span>
+              {/* Row names sit after the 44px expand toggle + 4px gap. */}
+              <span className="pl-12">{t('name')}</span>
               <span>{t('slug')}</span>
               <span className="text-center">{t('subcategories')}</span>
               <span className="text-center">{t('articlesTitle')}</span>
@@ -256,6 +252,6 @@ export function AdminCategoriesPage() {
           />
         </div>
       )}
-    </div>
+    </AdminPage>
   )
 }

@@ -11,6 +11,7 @@ import type { ArticleDetailsDto } from '../types/catalog'
 import { useArticleDetails } from './hooks/useArticleDetails'
 import { useVariantSelection } from './hooks/useVariantSelection'
 import { useAddToCart } from './hooks/useAddToCart'
+import { useStickyAtRest } from './hooks/useStickyAtRest'
 import { ArticleImage } from './components/ArticleImage'
 import { ArticleBuyBox } from './components/ArticleBuyBox'
 import { ArticleInfo } from './components/ArticleInfo'
@@ -51,6 +52,7 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
   const { add, added, canAdd } = useAddToCart(article, selected)
   const buttonRowRef = useRef<HTMLDivElement>(null)
   const buttonInView = useInView(buttonRowRef)
+  const stickyRef = useStickyAtRest<HTMLDivElement>()
 
   const price = selected?.price ?? article.price
   const title =
@@ -81,28 +83,30 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
     <div className="space-y-[var(--section-y)] pb-24 lg:pb-0">
       <Seo title={`${title} — Mebel`} description={article.description ?? undefined} jsonLd={jsonLd} />
 
-      <div className="space-y-6 lg:space-y-10">
-        <Breadcrumbs
-          items={[
-            { label: t('common:home'), to: '/' },
-            { label: article.categoryName, to: `/articles?category=${article.categorySlug}` },
-            { label: title },
-          ]}
-        />
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 xl:gap-24">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16 xl:gap-24">
+        {/* Desktop: breadcrumbs + photo move as one column, locked in place until the details have scrolled past. */}
+        <div ref={stickyRef} className="min-w-0 space-y-6 self-start lg:sticky lg:top-[calc(var(--header-h)+2rem)] lg:space-y-10">
+          <Breadcrumbs
+            items={[
+              { label: t('common:home'), to: '/' },
+              { label: article.categoryName, to: `/articles?category=${article.categorySlug}` },
+              { label: title },
+            ]}
+          />
           <ArticleImage name={title} images={mainImages} gallery={galleryImages} variantKey={String(selected?.id ?? 'none')} />
-          <div className="space-y-10">
-            <ArticleBuyBox
-              ref={buttonRowRef}
-              article={article}
-              selection={selection}
-              price={price}
-              added={added}
-              canAdd={canAdd}
-              onAdd={add}
-            />
-            <ArticleInfo article={article} sku={selected?.sku ?? null} dimensions={selected} />
-          </div>
+        </div>
+        {/* lg:pt-16 = one breadcrumb line (1.5rem) + its gap (2.5rem), so the title lines up with the photo. */}
+        <div className="space-y-10 lg:pt-16">
+          <ArticleBuyBox
+            ref={buttonRowRef}
+            article={article}
+            selection={selection}
+            price={price}
+            added={added}
+            canAdd={canAdd}
+            onAdd={add}
+          />
+          <ArticleInfo article={article} sku={selected?.sku ?? null} dimensions={selected} />
         </div>
       </div>
 

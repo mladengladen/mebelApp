@@ -67,7 +67,7 @@ export function AdminLayout() {
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[13.5rem_1fr] lg:gap-12">
       <aside className="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+2rem)] lg:self-start">
-        <p className="eyebrow mb-4 hidden text-[var(--color-text-muted)] lg:block">{t('adminHome')}</p>
+        <p className="eyebrow mb-4 hidden px-3 text-[var(--color-text-muted)] lg:block">{t('adminHome')}</p>
         <nav
           aria-label={t('adminNav')}
           className="-mx-[var(--gutter)] flex gap-1 overflow-x-auto px-[var(--gutter)] pb-2 lg:mx-0 lg:flex-col lg:gap-6 lg:overflow-visible lg:px-0"

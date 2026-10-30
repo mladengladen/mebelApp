@@ -1,10 +1,10 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
 import { Spinner } from '../../../components/ui/Spinner'
 import { useAuth } from '../../../lib/auth/AuthContext'
+import { AdminPage } from '../components/AdminPage'
 import {
   listAdminSettlements,
   updateAdminSettlement,
@@ -79,15 +79,9 @@ export function AdminSettlementsPage() {
   }
 
   return (
-    <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
-      <div className="space-y-1">
-        <Link to="/admin" className="text-sm text-[var(--color-accent)]">
-          ← {t('admin:adminHome')}
-        </Link>
-        <h1 className="text-2xl font-semibold">{t('admin:settlementsTitle')}</h1>
-        <p className="text-sm text-[var(--color-text-muted)]">{t('admin:settlementsHint')}</p>
-      </div>
-
+    <AdminPage
+      title={t('admin:settlementsTitle')} description={t('admin:settlementsHint')} narrow
+    >
       {error ? (
         <p className="text-sm text-[var(--color-danger)]" role="alert">
           {error}
@@ -152,6 +146,6 @@ export function AdminSettlementsPage() {
           </li>
         ))}
       </ul>
-    </div>
+    </AdminPage>
   )
 }

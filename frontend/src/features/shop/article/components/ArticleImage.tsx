@@ -96,7 +96,7 @@ export function ArticleImage({
   }
 
   return (
-    <div className="-mx-[var(--gutter)] space-y-4 self-start sm:mx-0 lg:sticky lg:top-[calc(var(--header-h)+2rem)]">
+    <div className="-mx-[var(--gutter)] space-y-4 sm:mx-0">
       <div
         role={multi ? 'group' : undefined}
         aria-roledescription={multi ? 'carousel' : undefined}
