@@ -331,6 +331,13 @@ but nothing below can ship against the current contract.
     Cart/priced lines use `fabricMaterialName` (not `materialName`). Order-item snapshots may
     still expose a localized `material` string filled from the fabric material.
     Remove any variant `MaterialId` if it was wired to structure materials.
+16. **Search: match plurals / word forms (2026-10-30).** `GET /api/articles?search=` (and
+    `GET /api/catalog/suggest`) only match the typed text as a substring, so "chairs" finds no
+    "Bitola Chair", and "каучи" finds no articles while "кауч" does. The catalog search box (in
+    the filters column) shows whatever the API returns (no matching in React), so the fix is
+    server side: e.g. match each word as a prefix and also try the query with a common plural
+    ending stripped (EN `-s`/`-es`; MK `-и`, `-ови`, `-иња`), or use SQL Server full-text search
+    with the inflectional forms. The header no longer calls `/api/catalog/suggest`.
 
 #### Exact contract the frontend now codes against (2026-10-25)
 

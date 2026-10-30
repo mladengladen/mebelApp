@@ -63,6 +63,7 @@ export function FilterPanel({
         title={t('colors')}
         options={options.colors}
         selected={draft.colorIds}
+        defaultOpen={initial.colorIds.length > 0}
         onToggle={(id) => setDraft((d) => ({ ...d, colorIds: toggle(d.colorIds, id) }))}
       />
 
@@ -71,7 +72,7 @@ export function FilterPanel({
         const maxKey = `max${cap(d)}` as const
         const range = options[d]
         return (
-          <Disclosure key={d} title={`${t(d)} (cm)`} defaultOpen>
+          <Disclosure key={d} title={`${t(d)} (cm)`} defaultOpen={Boolean(initial[minKey] || initial[maxKey])}>
             <RangeInputs
               minLabel={t('minValue')}
               maxLabel={t('maxValue')}
@@ -145,18 +146,20 @@ function OptionGroup({
   title,
   options,
   selected,
+  defaultOpen,
   onToggle,
 }: {
   title: string
   options: FilterOption[]
   selected: number[]
+  defaultOpen: boolean
   onToggle: (id: number) => void
 }) {
   // One value is not a choice: skip the group.
   if (options.length < 2) return null
   const count = options.filter((o) => selected.includes(o.id)).length
   return (
-    <Disclosure title={count > 0 ? `${title} (${count})` : title} defaultOpen>
+    <Disclosure title={count > 0 ? `${title} (${count})` : title} defaultOpen={defaultOpen}>
       <div className="flex flex-wrap gap-2" role="group" aria-label={title}>
         {options.map((o) => (
           <OptionChip key={o.id} selected={selected.includes(o.id)} hexCode={o.hexCode} onClick={() => onToggle(o.id)}>

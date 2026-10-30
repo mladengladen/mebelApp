@@ -85,7 +85,6 @@
   "galleryScrollPrevious": "Scroll thumbnails left",
   "galleryScrollNext": "Scroll thumbnails right",
   "galleryImageN": "Image {{current}} of {{total}}",
-  "suggestCategory": "Category",
-  "suggestions": "Search suggestions",
-  "noSuggestions": "No suggestions"
+  "clearSearch": "Clear",
+  "subcategoriesOf": "Subcategories of {{category}}"
 }

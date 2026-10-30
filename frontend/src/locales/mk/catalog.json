@@ -85,7 +85,6 @@
   "galleryScrollPrevious": "Лизгај минијатури налево",
   "galleryScrollNext": "Лизгај минијатури надесно",
   "galleryImageN": "Слика {{current}} од {{total}}",
-  "suggestCategory": "Категорија",
-  "suggestions": "Предлози за пребарување",
-  "noSuggestions": "Нема предлози"
+  "clearSearch": "Избриши",
+  "subcategoriesOf": "Поткатегории во {{category}}"
 }
