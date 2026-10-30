@@ -348,6 +348,8 @@
   "poolNoneSelected": "Нема избрано",
   "poolAdd": "+ Додај",
   "poolNothingFound": "Нема резултати",
+  "poolSelectAll": "Избери ги сите",
+  "poolUnselectAll": "Отстрани ги сите",
   "removeNamed": "Отстрани {{name}}",
   "autoSku": "Автоматски SKU",
   "defaultPrice": "Стандардна цена",

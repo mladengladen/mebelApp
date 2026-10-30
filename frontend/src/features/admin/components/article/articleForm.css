@@ -382,6 +382,20 @@
   margin-bottom: 6px;
 }
 
+.article-form .af-pool-actions {
+  display: flex;
+  gap: 4px;
+  margin: -2px 0 6px;
+  padding: 0 2px;
+}
+
+.article-form .af-pool-actions .af-btn.t {
+  height: auto;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
 .article-form .af-pl {
   max-height: 210px;
   overflow: auto;
