@@ -89,5 +89,7 @@
   "openFullscreenImage": "Отвори слика на цел екран",
   "suggestCategory": "Категорија",
   "suggestions": "Предлози за пребарување",
-  "noSuggestions": "Нема предлози"
+  "noSuggestions": "Нема предлози",
+  "clearSearch": "Избриши",
+  "subcategoriesOf": "Поткатегории во {{category}}"
 }

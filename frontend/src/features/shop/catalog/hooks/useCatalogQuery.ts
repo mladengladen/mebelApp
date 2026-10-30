@@ -73,8 +73,9 @@ export function useCatalogQuery() {
     return next
   }
 
-  function updateParams(patch: Record<string, string | null>) {
-    setParams(nextParams(patch))
+  /** `replace` swaps the history entry (used while typing in search, so Back skips each keystroke). */
+  function updateParams(patch: Record<string, string | null>, options?: { replace?: boolean }) {
+    setParams(nextParams(patch), { replace: options?.replace })
   }
 
   /** Link target for a category tab, keeping the other filters. */

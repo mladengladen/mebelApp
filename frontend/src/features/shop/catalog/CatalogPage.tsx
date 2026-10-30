@@ -12,7 +12,9 @@ import { useCatalogArticles } from './hooks/useCatalogArticles'
 import { useCatalogOptions } from './hooks/useCatalogOptions'
 import { useActiveFilterChips } from './hooks/useActiveFilterChips'
 import { CategoryTabs } from './components/CategoryTabs'
+import { SubcategoryLinks } from './components/SubcategoryLinks'
 import { CatalogToolbar } from './components/CatalogToolbar'
+import { CatalogSearch } from './components/CatalogSearch'
 import { FilterPanel } from './components/FilterPanel'
 import { ActiveFilters } from './components/ActiveFilters'
 import { findCategory } from './utils/findCategory'
@@ -50,13 +52,17 @@ export function CatalogPage() {
     setFiltersOpen(false)
   }
 
+  function onSearch(q: string, replace: boolean) {
+    updateParams({ search: q || null }, { replace })
+  }
+
   function onPageChange(next: number) {
     updateParams({ page: String(next) })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
-    <div className="space-y-10 lg:space-y-14">
+    <div className="space-y-6 lg:space-y-8">
       <Seo title={`${current?.name ?? t('common:articles')} — Mebel`} description={t('catalog:catalogDescription')} />
 
       <header className="space-y-6">
@@ -68,7 +74,11 @@ export function CatalogPage() {
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-16">
         <aside className="hidden lg:block" aria-label={t('catalog:filters')}>
           <div className="space-y-6">
-            <FilterPanel key={filtersKey} formId={SIDEBAR_FORM} initial={filters} options={options} onApply={onApply} />
+            {/* No gap between search and the filter sections: each section is its own ruled row. */}
+            <div>
+              <CatalogSearch value={search} onSearch={onSearch} className="border-b border-[var(--color-border)] pb-6" />
+              <FilterPanel key={filtersKey} formId={SIDEBAR_FORM} initial={filters} options={options} onApply={onApply} />
+            </div>
             <div className="flex flex-col gap-2">
               <Button type="submit" form={SIDEBAR_FORM} className="w-full">
                 {t('catalog:applyFilters')}
@@ -81,11 +91,14 @@ export function CatalogPage() {
         </aside>
 
         <div className="min-w-0 space-y-8">
+          {/* Below desktop the filters live in a drawer, so the search sits above the results instead. */}
+          <CatalogSearch value={search} onSearch={onSearch} className="lg:hidden" />
           <CatalogToolbar
             totalCount={totalCount}
             loading={loading}
             sort={sort}
             activeFilterCount={filterCount}
+            subcategories={<SubcategoryLinks categories={categories} active={category} hrefFor={categoryHref} />}
             onSortChange={(value) => updateParams({ sort: value })}
             onOpenFilters={() => setFiltersOpen(true)}
           />

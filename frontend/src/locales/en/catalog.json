@@ -89,5 +89,7 @@
   "openFullscreenImage": "Open image fullscreen",
   "suggestCategory": "Category",
   "suggestions": "Search suggestions",
-  "noSuggestions": "No suggestions"
+  "noSuggestions": "No suggestions",
+  "clearSearch": "Clear",
+  "subcategoriesOf": "Subcategories of {{category}}"
 }

@@ -10,7 +10,7 @@ const tabState = (active: boolean) =>
     ? 'border-[var(--color-text)] text-[var(--color-text)]'
     : 'border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]'
 
-/** Top-level categories as underlined tabs; the active parent's subcategories as a second row. */
+/** Top-level categories as underlined tabs. Subcategories live in the toolbar row (SubcategoryLinks). */
 export function CategoryTabs({
   categories,
   active,
@@ -22,10 +22,9 @@ export function CategoryTabs({
 }) {
   const { t } = useTranslation('catalog')
   const parent = categories.find((c) => c.slug === active || c.children?.some((ch) => ch.slug === active))
-  const children = parent?.children ?? []
 
   return (
-    <nav aria-label={t('categories')} className="space-y-3">
+    <nav aria-label={t('categories')}>
       <div className="-mx-[var(--gutter)] overflow-x-auto px-[var(--gutter)]">
         <ul className="flex gap-8 border-b border-[var(--color-border)]">
           <li>
@@ -45,30 +44,6 @@ export function CategoryTabs({
           })}
         </ul>
       </div>
-
-      {parent && children.length > 0 ? (
-        <ul className="flex flex-wrap gap-2">
-          <li>
-            <Link
-              to={hrefFor(parent.slug)}
-              className={clsx('inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-3 text-sm', parent.slug === active ? 'bg-[var(--color-surface)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]')}
-            >
-              {t('allIn', { category: parent.name })}
-            </Link>
-          </li>
-          {children.map((ch) => (
-            <li key={ch.id}>
-              <Link
-                to={hrefFor(ch.slug)}
-                aria-current={ch.slug === active ? 'page' : undefined}
-                className={clsx('inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-3 text-sm', ch.slug === active ? 'bg-[var(--color-surface)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]')}
-              >
-                {ch.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </nav>
   )
 }
