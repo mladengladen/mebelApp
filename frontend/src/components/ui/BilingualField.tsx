@@ -8,7 +8,7 @@ type Lang = 'mk' | 'en'
 
 /**
  * One input for a Macedonian + English value, with an MK / EN toggle above it.
- * The Macedonian text is required; the toggle shows a dot when the other language is empty.
+ * When `required`, both languages must be filled; the toggle shows a dot when a language is empty.
  */
 export function BilingualField({
   label,
@@ -41,18 +41,19 @@ export function BilingualField({
   const { t, i18n } = useTranslation('admin')
   const id = useId()
   const [picked, setLang] = useState<Lang>(i18n.language.startsWith('mk') ? 'mk' : 'en')
-  // An error on an empty Macedonian text brings the Macedonian input back into view.
-  const lang: Lang = error && !mk.trim() ? 'mk' : picked
+  // Surface the language that failed validation when the other is filled.
+  const lang: Lang =
+    error && !mk.trim() ? 'mk' : error && mk.trim() && !en.trim() ? 'en' : picked
   const errorId = error ? `${id}-error` : undefined
   const hintId = hint ? `${id}-hint` : undefined
   const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined
   const isMk = lang === 'mk'
-  // Not the native `required`: it would test whichever language is showing. Parents validate MK on submit.
+  // Not the native `required`: it would test whichever language is showing. Parents validate on submit.
   const common = {
     id: `${id}-input`,
     'aria-describedby': describedBy,
     'aria-invalid': error ? true : undefined,
-    'aria-required': required && isMk ? true : undefined,
+    'aria-required': required ? true : undefined,
     placeholder,
     lang,
   }

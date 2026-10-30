@@ -276,7 +276,12 @@ public sealed class DemoCatalogSeeder
             CreatedAt = DateTime.UtcNow,
             PromotionArticles =
             {
-                new PromotionArticle { ArticleId = cornerSofa.Id }
+                new PromotionArticle
+                {
+                    ArticleId = cornerSofa.Id,
+                    DiscountType = DiscountType.Percent,
+                    Value = 10m,
+                }
             }
         };
         _db.Promotions.Add(promo);

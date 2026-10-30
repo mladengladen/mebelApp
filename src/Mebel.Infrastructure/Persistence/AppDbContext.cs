@@ -18,6 +18,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<ArticleAttribute> ArticleAttributes => Set<ArticleAttribute>();
     public DbSet<Color> Colors => Set<Color>();
     public DbSet<ArticleVariant> ArticleVariants => Set<ArticleVariant>();
+    public DbSet<ArticleVariantImage> ArticleVariantImages => Set<ArticleVariantImage>();
     public DbSet<ArticleImage> ArticleImages => Set<ArticleImage>();
     public DbSet<Material> Materials => Set<Material>();
     public DbSet<FabricMaterial> FabricMaterials => Set<FabricMaterial>();

@@ -141,13 +141,15 @@ public sealed class PricingService : IPricingService
         return new OrderPricingDto(lines, afterDiscount, discountTotal, deliveryFee, total, vatRate, vatAmount);
     }
 
-    private async Task<Dictionary<int, Promotion>> LoadApplicablePromotionsAsync(
+    private sealed record ApplicableDiscount(int PromotionId, DiscountType DiscountType, decimal Value);
+
+    private async Task<Dictionary<int, ApplicableDiscount>> LoadApplicablePromotionsAsync(
         IReadOnlyList<int> articleIds,
         CancellationToken cancellationToken)
     {
         if (articleIds.Count == 0)
         {
-            return new Dictionary<int, Promotion>();
+            return new Dictionary<int, ApplicableDiscount>();
         }
 
         var now = _clock.GetUtcNow().UtcDateTime;
@@ -160,19 +162,25 @@ public sealed class PricingService : IPricingService
                     && (!p.IsLimited || (p.StartDate <= now && p.EndDate >= now))),
                 pa => pa.PromotionId,
                 p => p.Id,
-                (pa, p) => new { pa.ArticleId, Promotion = p })
+                (pa, p) => new { pa.ArticleId, pa.DiscountType, pa.Value, PromotionId = p.Id })
             .ToListAsync(cancellationToken);
 
-        // One active promotion per article by business rule.
+        // One active promotion per article by business rule; discount comes from the link row.
         return rows
             .GroupBy(r => r.ArticleId)
-            .ToDictionary(g => g.Key, g => g.First().Promotion);
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var first = g.First();
+                    return new ApplicableDiscount(first.PromotionId, first.DiscountType, first.Value);
+                });
     }
 
-    private static PriceDto ToPrice(decimal originalPrice, Promotion? promotion)
-        => promotion is null
+    private static PriceDto ToPrice(decimal originalPrice, ApplicableDiscount? discount)
+        => discount is null
             ? PriceCalculator.Apply(originalPrice, null, 0, null)
-            : PriceCalculator.Apply(originalPrice, promotion.DiscountType, promotion.Value, promotion.Id);
+            : PriceCalculator.Apply(originalPrice, discount.DiscountType, discount.Value, discount.PromotionId);
 
     private static decimal ParseDecimal(IReadOnlyDictionary<string, string> settings, string key)
         => settings.TryGetValue(key, out var raw) && decimal.TryParse(raw, out var v) ? v : 0m;

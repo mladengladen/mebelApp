@@ -6,7 +6,7 @@ import { Icon } from '../../../components/ui/Icon'
 /**
  * Shared frame for every admin page: the header (optional back link, title, description, actions)
  * always sits in the same place, so switching pages never shifts the title.
- * `narrow` caps the body width for forms and detail views while keeping it left-aligned.
+ * `narrow` caps and centers the column for forms and detail views.
  */
 export function AdminPage({
   title,
@@ -24,7 +24,7 @@ export function AdminPage({
   children: ReactNode
 }) {
   return (
-    <div className="animate-fade-up space-y-8">
+    <div className={clsx('animate-fade-up space-y-8', narrow && 'mx-auto w-full max-w-5xl')}>
       <header className="space-y-2 border-b border-[var(--color-border)] pb-6">
         {back ? (
           <Link
@@ -47,7 +47,7 @@ export function AdminPage({
           {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
         </div>
       </header>
-      <div className={clsx('space-y-6', narrow && 'max-w-3xl')}>{children}</div>
+      <div className="space-y-6">{children}</div>
     </div>
   )
 }

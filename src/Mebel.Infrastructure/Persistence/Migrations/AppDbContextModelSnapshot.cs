@@ -415,6 +415,30 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.ToTable("ArticleVariants", (string)null);
                 });
 
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleVariantImage", b =>
+                {
+                    b.Property<int>("VariantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ImageId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("VariantId", "ImageId");
+
+                    b.HasIndex("ImageId")
+                        .HasDatabaseName("IX_ArticleVariantImages_Image");
+
+                    b.HasIndex("VariantId", "SortOrder")
+                        .HasDatabaseName("IX_ArticleVariantImages_Order");
+
+                    b.ToTable("ArticleVariantImages", (string)null);
+                });
+
             modelBuilder.Entity("Mebel.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<int>("Id")
@@ -1179,12 +1203,24 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.Property<int>("ArticleId")
                         .HasColumnType("int");
 
+                    b.Property<byte>("DiscountType")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("PromotionId", "ArticleId");
 
                     b.HasIndex("ArticleId")
                         .HasDatabaseName("IX_PromotionArticles_Article");
 
-                    b.ToTable("PromotionArticles", (string)null);
+                    b.ToTable("PromotionArticles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PromotionArticles_Percent", "[DiscountType] <> 1 OR [Value] <= 100");
+
+                            t.HasCheckConstraint("CK_PromotionArticles_Value", "[Value] > 0");
+                        });
                 });
 
             modelBuilder.Entity("Mebel.Domain.Entities.ReturnRequest", b =>
@@ -1619,6 +1655,25 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.Navigation("Image");
                 });
 
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleVariantImage", b =>
+                {
+                    b.HasOne("Mebel.Domain.Entities.ArticleImage", "Image")
+                        .WithMany()
+                        .HasForeignKey("ImageId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("Mebel.Domain.Entities.ArticleVariant", "Variant")
+                        .WithMany("VariantImages")
+                        .HasForeignKey("VariantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Image");
+
+                    b.Navigation("Variant");
+                });
+
             modelBuilder.Entity("Mebel.Domain.Entities.AuditLog", b =>
                 {
                     b.HasOne("Mebel.Domain.Entities.User", "User")
@@ -1799,6 +1854,11 @@ namespace Mebel.Infrastructure.Persistence.Migrations
                     b.Navigation("PromotionArticles");
 
                     b.Navigation("Variants");
+                });
+
+            modelBuilder.Entity("Mebel.Domain.Entities.ArticleVariant", b =>
+                {
+                    b.Navigation("VariantImages");
                 });
 
             modelBuilder.Entity("Mebel.Domain.Entities.Category", b =>

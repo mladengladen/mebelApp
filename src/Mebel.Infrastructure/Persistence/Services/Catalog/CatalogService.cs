@@ -456,6 +456,8 @@ public sealed class CatalogService : ICatalogService
                 .ThenInclude(v => v.FabricMaterial)
             .Include(a => a.Variants.Where(v => !v.IsDeleted && v.IsActive))
                 .ThenInclude(v => v.Fabric)
+            .Include(a => a.Variants.Where(v => !v.IsDeleted && v.IsActive))
+                .ThenInclude(v => v.VariantImages)
             .FirstOrDefaultAsync(a => a.Slug == slug && a.IsActive && !a.IsDeleted, cancellationToken);
 
         if (article is null)
@@ -479,7 +481,18 @@ public sealed class CatalogService : ICatalogService
                 prices.TryGetValue(v.Id, out var price);
                 var effectivePrice = VariantRules.EffectivePrice(v.CustomPrice, article.Price);
                 price ??= new PriceDto(effectivePrice, effectivePrice, 0, null, false, null);
-                var image = v.ImageId is int imageId ? imageById.GetValueOrDefault(imageId) : null;
+                var imageIds = v.VariantImages
+                    .OrderBy(vi => vi.SortOrder).ThenBy(vi => vi.ImageId)
+                    .Select(vi => vi.ImageId)
+                    .Where(id => id > 0)
+                    .ToList();
+                if (imageIds.Count == 0 && v.ImageId is int legacyId)
+                {
+                    imageIds.Add(legacyId);
+                }
+
+                var primaryId = imageIds.FirstOrDefault();
+                var image = primaryId > 0 ? imageById.GetValueOrDefault(primaryId) : null;
                 var width = VariantRules.EffectiveDimension(v.CustomWidth, article.Width);
                 var height = VariantRules.EffectiveDimension(v.CustomHeight, article.Height);
                 var depth = VariantRules.EffectiveDimension(v.CustomDepth, article.Depth);
@@ -500,7 +513,8 @@ public sealed class CatalogService : ICatalogService
                     depth,
                     DimensionFormatter.Format(width, height, depth),
                     v.IsDefault,
-                    v.ImageId,
+                    primaryId > 0 ? primaryId : null,
+                    imageIds,
                     image is null ? null : ImageUrlBuilder.FromBasePath(image.ImgPath),
                     image?.FillColor,
                     price,

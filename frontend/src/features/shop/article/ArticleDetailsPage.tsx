@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Seo } from '../../../components/seo/Seo'
@@ -7,6 +7,7 @@ import { ButtonLink } from '../../../components/ui/ButtonLink'
 import { EmptyState } from '../../../components/ui/EmptyState'
 import { Skeleton } from '../../../components/ui/Skeleton'
 import { useInView } from '../../../hooks/useInView'
+import type { ArticleImages } from '../../../lib/articleSrcSet'
 import type { ArticleDetailsDto } from '../types/catalog'
 import { useArticleDetails } from './hooks/useArticleDetails'
 import { useVariantSelection } from './hooks/useVariantSelection'
@@ -57,12 +58,34 @@ function ArticleDetails({ article }: { article: ArticleDetailsDto }) {
   const price = selected?.price ?? article.price
   const title =
     selected?.name?.trim() ? `${article.name} — ${selected.name.trim()}` : article.name
-  // The main photo follows the selected variant; variants without their own image use the article's.
-  const mainImages = selected?.image ?? article.images
+
+  const galleryImages = useMemo(() => {
+    const fullGallery = article.gallery?.length
+      ? article.gallery
+      : [{ id: 0, sortOrder: 0, images: article.images }]
+    const colorId = selection.chosen.color
+    const fabricId = selection.chosen.fabric
+    if (colorId == null && fabricId == null) {
+      return fullGallery.map((g) => g.images)
+    }
+
+    const matchingIds = new Set<number>()
+    for (const v of article.variants) {
+      if (!v.isActive) continue
+      if (colorId != null && v.colorId !== colorId) continue
+      if (fabricId != null && v.fabricId !== fabricId) continue
+      for (const id of v.imageIds?.length ? v.imageIds : v.imageId != null ? [v.imageId] : []) {
+        matchingIds.add(id)
+      }
+    }
+
+    const filtered = fullGallery.filter((g) => matchingIds.has(g.id)).map((g) => g.images)
+    return filtered.length ? filtered : fullGallery.map((g) => g.images)
+  }, [article.gallery, article.images, article.variants, selection.chosen.color, selection.chosen.fabric])
+
+  // The main photo follows the selected variant; otherwise the first filtered/fallback gallery image.
+  const mainImages: ArticleImages = selected?.image ?? galleryImages[0] ?? article.images
   const image = mainImages.full ?? mainImages.card
-  const galleryImages = article.gallery?.length
-    ? article.gallery.map((g) => g.images)
-    : [article.images]
 
   const jsonLd = {
     '@context': 'https://schema.org',

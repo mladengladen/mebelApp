@@ -8,8 +8,14 @@ public sealed class PromotionArticleConfiguration : IEntityTypeConfiguration<Pro
 {
     public void Configure(EntityTypeBuilder<PromotionArticle> builder)
     {
-        builder.ToTable("PromotionArticles");
+        builder.ToTable("PromotionArticles", t =>
+        {
+            t.HasCheckConstraint("CK_PromotionArticles_Percent", "[DiscountType] <> 1 OR [Value] <= 100");
+            t.HasCheckConstraint("CK_PromotionArticles_Value", "[Value] > 0");
+        });
         builder.HasKey(x => new { x.PromotionId, x.ArticleId });
+        builder.Property(x => x.DiscountType).HasConversion<byte>();
+        builder.Property(x => x.Value).HasPrecision(18, 2);
         builder.HasIndex(x => x.ArticleId).HasDatabaseName("IX_PromotionArticles_Article");
 
         builder.HasOne(x => x.Promotion)

@@ -71,6 +71,8 @@ export type ArticleVariantDto = {
   dimensions?: string | null
   isDefault: boolean
   imageId?: number | null
+  /** Ordered gallery image ids for this variant. */
+  imageIds?: number[] | null
   /** The variant's own gallery image; null means use the article default image. */
   image?: ArticleImages | null
   imageFillColor?: string | null

@@ -92,6 +92,7 @@ function variant(
     isActive: true,
     isDefault,
     imageId,
+    imageIds: imageId != null ? [imageId] : [],
     rowVersionBase64: 'AA==',
   }
 }
@@ -175,7 +176,7 @@ let promotions: AdminPromotionDetail[] = [
     isLimited: false,
     startDate: null,
     endDate: null,
-    articleIds: [1],
+    articles: [{ articleId: 1, discountType: 1, value: 10 }],
     createdAt: new Date().toISOString(),
     updatedAt: null,
   },
@@ -468,6 +469,7 @@ export function tryMockAdminCatalog(path: string, method: string, url: URL, init
           categoryName: categoryName(a.categoryId),
           isActive: a.isActive,
           variantCount: a.variants.length,
+          price: a.price,
           thumbUrl: a.thumbUrl,
           createdAt: a.createdAt,
         }))
@@ -524,7 +526,10 @@ export function tryMockAdminCatalog(path: string, method: string, url: URL, init
           id: v.id ?? nextId(),
           sku: v.customSku?.trim() || `ART-${String(i + 1).padStart(3, '0')}`,
           customSku: v.customSku ?? null,
-          imageId: v.imageId ?? null,
+          imageId: v.images?.[0]?.id ?? v.imageId ?? null,
+          imageIds: (v.images ?? [])
+            .map((img) => img.id)
+            .filter((id): id is number => id != null),
           isDefault: Boolean(v.isDefault),
         }))
       const next: AdminArticleDetail = {
@@ -580,7 +585,7 @@ export function tryMockAdminCatalog(path: string, method: string, url: URL, init
           startDate: p.startDate,
           endDate: p.endDate,
           showAsBanner: p.showAsBanner,
-          articleCount: p.articleIds.length,
+          articleCount: p.articles.length,
         })),
       )
     }
@@ -595,9 +600,13 @@ export function tryMockAdminCatalog(path: string, method: string, url: URL, init
       return json(promotions.find((p) => p.id === id))
     }
     if (method === 'POST' || method === 'PUT') {
-      const body = bodyOf(init) as Partial<AdminPromotionDetail>
+      const body = bodyOf(init) as Partial<AdminPromotionDetail> & {
+        articles?: { articleId: number; discountType: number; value: number }[]
+      }
       if (promotions.some((p) => p.id !== id && norm(p.name) === norm(body.name))) return conflict('NameAlreadyExists')
       const base = id != null ? promotions.find((p) => p.id === id) : null
+      const articles = body.articles ?? []
+      const first = articles[0]
       const next: AdminPromotionDetail = {
         id: base?.id ?? nextId(),
         name: body.name ?? '',
@@ -605,13 +614,13 @@ export function tryMockAdminCatalog(path: string, method: string, url: URL, init
         showAsBanner: body.showAsBanner ?? false,
         imgPath: null,
         bannerUrl: base?.bannerUrl ?? null,
-        discountType: body.discountType ?? 1,
-        value: body.value ?? 0,
+        discountType: first?.discountType ?? 1,
+        value: first?.value ?? 10,
         status: body.status ?? 1,
         isLimited: body.isLimited ?? false,
         startDate: body.startDate ?? null,
         endDate: body.endDate ?? null,
-        articleIds: body.articleIds ?? [],
+        articles,
         createdAt: base?.createdAt ?? new Date().toISOString(),
         updatedAt: base ? new Date().toISOString() : null,
       }

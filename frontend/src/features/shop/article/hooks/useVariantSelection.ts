@@ -1,36 +1,29 @@
 import { useMemo, useState } from 'react'
-import type { ArticleDetailsDto, ArticleVariantDto, FabricOption, FilterOption } from '../../types/catalog'
+import type { ArticleDetailsDto, FabricOption, FilterOption } from '../../types/catalog'
 
 const sameId = (a: number | null | undefined, b: number | null | undefined) => (a ?? null) === (b ?? null)
 
 /**
  * Color-first picker: choose a colour, then a fabric available in that colour.
- * Fabric material is derived from the matching variant (shown in the fabric hover card).
+ * Filters start unselected (unless ?color= is provided). Fabric material is derived
+ * from the matching variant (shown in the fabric hover card).
  */
 export function useVariantSelection(article: ArticleDetailsDto, initialColorId: number | null = null) {
-  const start = useMemo<ArticleVariantDto | undefined>(() => {
-    const active = article.variants.filter((v) => v.isActive)
-    const pool = active.length ? active : article.variants
-    const byColor = initialColorId != null ? pool.filter((v) => v.colorId === initialColorId) : []
-    return byColor.find((v) => v.isDefault) ?? byColor[0] ?? pool.find((v) => v.isDefault) ?? pool[0]
-  }, [article.variants, initialColorId])
-
   const colors = article.availableColors ?? []
   const allFabrics = article.availableFabrics ?? []
   const fabricMaterials = article.availableFabricMaterials ?? []
   const hasColors = colors.length > 0
   const hasFabrics = allFabrics.length > 0
 
-  const [colorId, setColorId] = useState<number | null>(start?.colorId ?? null)
-  const [fabricId, setFabricId] = useState<number | null>(start?.fabricId ?? null)
+  const [colorId, setColorId] = useState<number | null>(() =>
+    initialColorId != null && colors.some((c) => c.id === initialColorId) ? initialColorId : null,
+  )
+  const [fabricId, setFabricId] = useState<number | null>(null)
 
-  /** Fabrics that appear on at least one active variant with the chosen colour (or any fabric if no colours). */
+  /** When a colour is selected, only fabrics on variants of that colour; otherwise all fabrics. */
   const fabricsForColor = useMemo(() => {
     if (!hasFabrics) return [] as FabricOption[]
-    if (!hasColors || colorId == null) {
-      // No colour axis: show every fabric; with colours, wait until one is chosen.
-      return hasColors ? [] : allFabrics
-    }
+    if (!hasColors || colorId == null) return allFabrics
     const ids = new Set(
       article.variants
         .filter((v) => v.isActive && sameId(v.colorId, colorId) && v.fabricId != null)
@@ -40,6 +33,9 @@ export function useVariantSelection(article: ArticleDetailsDto, initialColorId: 
   }, [article.variants, allFabrics, colorId, hasColors, hasFabrics])
 
   const selected = useMemo(() => {
+    // Require every present axis to be chosen before resolving a variant.
+    if (hasColors && colorId == null) return null
+    if (hasFabrics && fabricId == null) return null
     const active = article.variants.filter((v) => v.isActive)
     const pool = active.length ? active : article.variants
     return (
@@ -52,18 +48,22 @@ export function useVariantSelection(article: ArticleDetailsDto, initialColorId: 
   }, [article.variants, colorId, fabricId, hasColors, hasFabrics])
 
   function chooseColor(id: number) {
+    if (colorId === id) {
+      setColorId(null)
+      return
+    }
     setColorId(id)
     const ofColor = article.variants.filter((v) => v.isActive && sameId(v.colorId, id))
-    const keep = ofColor.find((v) => sameId(v.fabricId, fabricId)) ?? ofColor.find((v) => v.isDefault) ?? ofColor[0]
-    setFabricId(keep?.fabricId ?? null)
+    const keep = ofColor.find((v) => sameId(v.fabricId, fabricId))
+    if (!keep && fabricId != null) setFabricId(null)
   }
 
   function chooseFabric(id: number) {
+    if (fabricId === id) {
+      setFabricId(null)
+      return
+    }
     setFabricId(id)
-    if (!hasColors) return
-    const ofFab = article.variants.filter((v) => v.isActive && sameId(v.fabricId, id))
-    const keep = ofFab.find((v) => sameId(v.colorId, colorId)) ?? ofFab[0]
-    if (keep?.colorId != null) setColorId(keep.colorId)
   }
 
   /** Labels for a fabric-color swatch (in the current product-colour context). */
@@ -77,7 +77,7 @@ export function useVariantSelection(article: ArticleDetailsDto, initialColorId: 
         (x) =>
           x.isActive &&
           sameId(x.fabricId, fabricOptionId) &&
-          (!hasColors || sameId(x.colorId, colorId)),
+          (!hasColors || colorId == null || sameId(x.colorId, colorId)),
       ) ?? article.variants.find((x) => x.isActive && sameId(x.fabricId, fabricOptionId))
     const fabricOpt = allFabrics.find((f) => f.id === fabricOptionId)
     return {
@@ -92,7 +92,7 @@ export function useVariantSelection(article: ArticleDetailsDto, initialColorId: 
 
   const needsCombination =
     !selected &&
-    ((hasColors && colorId == null) || (hasFabrics && (hasColors ? colorId != null && fabricId == null : fabricId == null)))
+    ((hasColors && colorId == null) || (hasFabrics && fabricId == null))
 
   return {
     selected,
@@ -107,7 +107,7 @@ export function useVariantSelection(article: ArticleDetailsDto, initialColorId: 
     hasColors,
     hasFabrics,
     needsCombination,
-    /** True once a colour is picked (or the article has no colour axis). */
-    showFabrics: hasFabrics && (!hasColors || colorId != null),
+    /** Fabrics stay visible even when colour is unselected (shows every fabric). */
+    showFabrics: hasFabrics,
   }
 }
