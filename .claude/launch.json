@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "frontend-mock",
+      "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "frontend", "run", "dev:mock"],
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"],
       "port": 5173
     }
   ]

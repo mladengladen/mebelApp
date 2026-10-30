@@ -47,7 +47,9 @@ public sealed class UpsertAdminArticleRequestValidator : AbstractValidator<Upser
         RuleForEach(x => x.Specifications).ChildRules(a =>
         {
             a.RuleFor(x => x.Key).NotEmpty().MaximumLength(100);
+            a.RuleFor(x => x.KeyEn).MaximumLength(100).When(x => !string.IsNullOrWhiteSpace(x.KeyEn));
             a.RuleFor(x => x.Value).NotEmpty().MaximumLength(300);
+            a.RuleFor(x => x.ValueEn).MaximumLength(300).When(x => !string.IsNullOrWhiteSpace(x.ValueEn));
         });
     }
 }

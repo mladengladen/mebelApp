@@ -1,6 +1,8 @@
 using Mebel.Application.Common.Interfaces;
+using Mebel.Application.Common.Options;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Mebel.Infrastructure.Persistence.Seed;
 
@@ -19,7 +21,9 @@ public sealed class DatabaseSeeder
     {
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+        var images = scope.ServiceProvider.GetRequiredService<IImageProcessor>();
+        var seedOptions = scope.ServiceProvider.GetRequiredService<IOptions<SeedOptions>>();
+        var demoLogger = scope.ServiceProvider.GetRequiredService<ILogger<DemoCatalogSeeder>>();
 
         _logger.LogInformation("Running database seeders...");
         await new SettingsSeeder(db).SeedAsync(cancellationToken);
@@ -27,7 +31,7 @@ public sealed class DatabaseSeeder
         await new ColorsSeeder(db).SeedAsync(cancellationToken);
         await new MaterialsFabricsSeeder(db).SeedAsync(cancellationToken);
         await new SettlementsSeeder(db).SeedAsync(cancellationToken);
-        await new DemoCatalogSeeder(db, storage).SeedAsync(cancellationToken);
+        await new DemoCatalogSeeder(db, images, seedOptions, demoLogger).SeedAsync(cancellationToken);
         _logger.LogInformation("Database seed complete.");
     }
 }

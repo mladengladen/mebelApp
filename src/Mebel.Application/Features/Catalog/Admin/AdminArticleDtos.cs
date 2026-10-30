@@ -31,8 +31,8 @@ public sealed record AdminArticleListResponse(
     int Page,
     int PageSize);
 
-/// <summary>Key/value specification row shown on the article page.</summary>
-public sealed record AdminArticleAttributeDto(string Key, string Value);
+/// <summary>Bilingual key/value specification row shown on the article page.</summary>
+public sealed record AdminArticleAttributeDto(string Key, string? KeyEn, string Value, string? ValueEn);
 
 public sealed record AdminArticleImageDto(
     int Id,

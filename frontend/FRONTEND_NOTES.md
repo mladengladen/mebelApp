@@ -13,7 +13,6 @@ read of the current code on 2026-10-22. Rules about what not to touch are in the
 - Shell: `src/components/layout` (AppShell, Header, Footer, CartDrawer), consent banner, `Price`, `Seo`.
 - Features: `src/features/shop/*` and `src/features/admin/*` (pages + thin `api/` modules).
 - Routes: `src/routes/AppRoutes.tsx` (one tree; admin routes behind `RequireAuth roles={['Admin']}`).
-- Mock mode (no API/SQL needed): `npm run dev:mock` (data in `src/lib/api/mockCatalog.ts`).
 - Checks: `npm run lint`, `npm run typecheck`, `npm run build`, `npm run test:e2e`.
 
 ## Pages that exist (routes)
@@ -214,10 +213,8 @@ Done (2026-10-22, third pass):
   React Router (which applies navigation as a transition) showed the confirmation, so the
   empty-cart `<Navigate to="/">` won. An `orderPlaced` flag now skips that redirect.
 - Confirmation and mock payment pages restyled (same logic).
-- Mock mode now also answers settlements, cart price/validate, place order and mock pay/fail
-  (`src/lib/api/mockCheckout.ts`), so the full guest checkout can be demoed without the API.
-- Checked in the mock preview: COD order to confirmation, card order to payment page to
-  confirmation, cart kept until payment succeeds, no horizontal scroll at 320px on all of these.
+- Checked: COD order to confirmation, card order to payment page to confirmation, cart kept until
+  payment succeeds, no horizontal scroll at 320px on all of these.
 
 Done (2026-10-22, fourth pass):
 - New UI pieces: StatusPill, Textarea, Toast (fixed bottom, aria-live), a `danger` button variant.
@@ -234,38 +231,28 @@ Done (2026-10-22, fourth pass):
   `profile/components/*`.
 - Layout fix: single-column page grids now use `grid-cols-1` so a wide child (one-line tabs,
   long SKUs) cannot widen the page on phones (the profile page was 494px wide at 320px).
-- Mock mode now has a demo customer (any email + password logs in), two sample orders, an
-  address, eligible returns, profile save, cancel, and tracking links (`mockAccount.ts`,
-  `mockStore.ts`; state kept in sessionStorage). Orders placed in checkout show up in My Orders.
-- Checked in the mock preview: guest empty state, login, list, detail, tracking, return request,
-  profile save, logged-in checkout prefill, cancel; no horizontal scroll at 320px on any of them.
+- Checked: guest empty state, login, list, detail, tracking, return request, profile save,
+  logged-in checkout prefill, cancel; no horizontal scroll at 320px on any of them.
 
 Next: legal pages (and the cookie preferences modal), then the admin pages.
 
 Demo photos (Unsplash License: free for commercial use, no attribution required), in
 `public/images/`: hero `photo-1783110688414-6aea203563f2`, editorial texture
 `photo-1768946131536-39b5f3ec329d`, editorial dining `photo-1771596378772-858323ca698f`, banner
-`photo-1776186243368-50a3ed7cd200`, demo products (mock catalog only) corner sofa
-`photo-1759722665614-265fdf133b37`, dining table `photo-1605635544350-5796fb1622d1`, chair
-`photo-1598300042247-d088f8ab3a91`, lounge chair `photo-1605797063353-4cbcb6027f2c`.
+`photo-1776186243368-50a3ed7cd200`.
 
 ## Backend change requests (for the collaborator)
 
 When a frontend change needs something from the backend, add it here with: what is needed, which
 screen needs it, and why. Do not implement it on the frontend side.
 
-1. (Optional) Real photos for the full-stack demo. `DemoCatalogSeeder` writes generated placeholder
-   images, so with the real API the product cards will not look like the mock preview. Either the
-   admin uploads the photos in `public/images/demo/` through the article form, or the seeder could
-   use them. No change needed if uploading through the admin is fine.
-2. (Optional, only if wanted) Category images. Categories have no image field, so the home page
+1. (Optional, only if wanted) Category images. Categories have no image field, so the home page
    shows a typographic category list. Image tiles per category would need an image on `Categories`
    and in the category DTO.
 
 ### Catalog / images / variants / shop (scope 2026-10-25)
 
-Most of the new product work needs API + schema changes. Frontend can build UI against mocks first,
-but nothing below can ship against the current contract.
+Most of the new product work needs API + schema changes. Nothing below can ship against an outdated contract.
 
 3. **Article image gallery (many images).** Today `Article.ImgPath` is a single path; admin upload
    only works after save (`POST /api/admin/Articles/{id}/image`). Need: gallery of images per
@@ -341,9 +328,8 @@ but nothing below can ship against the current contract.
 
 #### Exact contract the frontend now codes against (2026-10-25)
 
-The UI and `npm run dev:mock` already use these shapes (see `types/catalog.ts`, `adminCatalogApi.ts`,
-`cartApi.ts`, and `lib/api/mock*.ts`). Anything the server does differently needs a one-line
-adjustment on the frontend, so please tell us.
+The UI uses these shapes (see `types/catalog.ts`, `adminCatalogApi.ts`, `cartApi.ts`). Anything the
+server does differently needs a one-line adjustment on the frontend, so please tell us.
 
 - `GET /api/filter-options?category={slug}` → `{ colors: [{id,name,hexCode}], width|height|depth|price: {min,max} }`
   scoped to the category (a main category includes its subcategories). Removed: `sizes`, `angles`.

@@ -48,7 +48,7 @@ export type CombinationDraft = {
   applied: boolean
 }
 
-export type SpecRow = { rowKey: string; key: string; value: string }
+export type SpecRow = { rowKey: string; key: string; keyEn: string; value: string; valueEn: string }
 
 export type ArticleDefaults = {
   width: string

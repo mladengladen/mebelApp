@@ -582,7 +582,9 @@ public sealed class CatalogService : ICatalogService
             gallery
                 .Select(i => new ArticleImageDto(i.Id, i.SortOrder, ImageUrlBuilder.FromBasePath(i.ImgPath), i.FillColor))
                 .ToList(),
-            article.Attributes.Select(a => new ArticleAttributeDto(a.Key, a.Value)).ToList(),
+            article.Attributes.Select(a => new ArticleAttributeDto(
+                LocalizedName.Resolve(language, a.Key, a.KeyEn),
+                LocalizedName.Resolve(language, a.Value, a.ValueEn))).ToList(),
             materials,
             fabricMaterials,
             fabrics,
