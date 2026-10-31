@@ -72,7 +72,6 @@ export function MyOrdersPage() {
       <Seo title={`${t('orders:title')} — Mebel`} />
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div className="max-w-2xl space-y-4">
-          <p className="eyebrow text-[var(--color-text-muted)]">{t('orders:eyebrowCustomer')}</p>
           <h1 className="display-heading text-[length:var(--text-4xl)]">{t('orders:title')}</h1>
           <p className="leading-relaxed text-[var(--color-text-soft)]">{t('orders:leadCustomer')}</p>
         </div>

@@ -32,5 +32,6 @@
   "serviceReturnsBody": "Се премисливте за некое парче?",
   "serviceReturnsLink": "Како функционира враќањето",
   "servicePickupTitle": "Подигнување од продавница",
-  "servicePickupBody": "Подигнете ја нарачката од {{address}}."
+  "servicePickupBody": "Подигнете ја нарачката од {{address}}.",
+  "offersTitle": "Промоции"
 }

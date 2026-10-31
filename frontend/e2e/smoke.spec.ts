@@ -7,9 +7,10 @@ test.describe('shop smoke', () => {
     await expect(page.getByRole('link', { name: 'Mebel' }).first()).toBeVisible()
   })
 
-  test('catalog browse opens from articles link', async ({ page }) => {
+  test('catalog browse opens from the categories menu', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /articles|артикли/i }).click()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: /categories|категории/i }).click()
+    await page.getByRole('dialog').getByRole('link', { name: /all categories|сите категории/i }).click()
     await expect(page).toHaveURL(/\/articles/)
     await expect(page.getByRole('banner')).toBeVisible()
   })

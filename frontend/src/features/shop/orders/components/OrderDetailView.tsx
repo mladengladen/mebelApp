@@ -18,13 +18,10 @@ export function OrderDetailView({
   order,
   onCancel,
   cancelPending,
-  eyebrow,
 }: {
   order: OrderDetail
   onCancel: () => Promise<void>
   cancelPending?: boolean
-  /** Small label above the order number, e.g. "Order tracking". */
-  eyebrow?: string
 }) {
   const { t, i18n } = useTranslation(['orders', 'common'])
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
@@ -63,7 +60,6 @@ export function OrderDetailView({
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="space-y-3">
             <p className="eyebrow text-[var(--color-text-muted)]">
-              {eyebrow ? `${eyebrow} · ` : ''}
               {t('orders:placedAt')} {formatStoreDateTime(order.createdAt, locale)}
             </p>
             <h1 className="display-heading text-[length:var(--text-4xl)] lining-nums tabular-nums">

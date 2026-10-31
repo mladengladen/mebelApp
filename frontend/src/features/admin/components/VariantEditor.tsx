@@ -15,6 +15,7 @@ export function VariantEditor({
   onMakeDefault,
   onRemove,
   onUploadImage,
+  onDeleteImage,
   onCustomSkuBlur,
   skuError,
   disabled,
@@ -193,20 +194,30 @@ export function VariantEditor({
             ))}
           </div>
 
-          <div className="af-tg">
+          <div className="af-tg af-vimg-row">
+            {linked?.url ? (
+              <div className="af-img af-vimg">
+                <img src={linked.url} alt={t('variantImage')} />
+                {onDeleteImage ? (
+                  <button
+                    type="button"
+                    className="af-img-x"
+                    disabled={disabled}
+                    aria-label={t('removeVariantImage')}
+                    onClick={() => onDeleteImage(linked.key)}
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <ImageCropPicker
               preset="article"
-              label={
-                linked?.file?.name
-                  ? linked.file.name
-                  : linked
-                    ? t('replaceVariantImage')
-                    : t('uploadVariantImage')
-              }
+              label={linked ? t('replaceVariantImage') : t('uploadVariantImage')}
               onPick={onUploadImage}
               disabled={disabled}
             />
-            {!draft.imageKeys.length ? (
+            {!linked ? (
               <span className="af-hint" style={{ margin: 0 }}>
                 {t('variantImageEmpty')}
               </span>

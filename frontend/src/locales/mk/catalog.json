@@ -91,5 +91,9 @@
   "suggestions": "Предлози за пребарување",
   "noSuggestions": "Нема предлози",
   "clearSearch": "Избриши",
-  "subcategoriesOf": "Поткатегории во {{category}}"
+  "subcategoriesOf": "Поткатегории во {{category}}",
+  "showSubcategories": "Прикажи поткатегории во {{category}}",
+  "detailsAfterChoice": "Изберете боја и ткаенина за да ја видите големината.",
+  "railPrevious": "Претходни производи",
+  "railNext": "Следни производи"
 }

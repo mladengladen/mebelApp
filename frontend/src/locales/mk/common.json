@@ -101,5 +101,6 @@
   "dragToReorder": "Повлечете за промена на редоследот",
   "moveUp": "Премести нагоре",
   "moveDown": "Премести надолу",
-  "fabricLine": "Штоф: {{name}}"
+  "fabricLine": "Штоф: {{name}}",
+  "categories": "Категории"
 }

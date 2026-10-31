@@ -151,18 +151,18 @@ Local smoke: register → **resend** if needed → open the new verification lin
 ### Playwright smoke
 
 ```bash
-cd frontend && VITE_USE_MOCK=true npx vite --host 127.0.0.1 --port 5173 &
-npx playwright test
+# API + Vite must already be running (full stack; no frontend mock mode)
+cd frontend && npx playwright test
 ```
 
-Covers home load, catalog navigation, login page, legal page, cart drawer, and a mobile no-overflow check. Full guest checkout against SQL is optional when a DB is available.
+Covers home load, catalog navigation, login page, legal page, cart drawer, and a mobile no-overflow check.
 
 ## Tests
 
 ```bash
 dotnet test Mebel.slnx
 cd frontend && npm run lint && npm run typecheck && npm run build
-cd frontend && npm run test:e2e   # expects Vite on :5173 (mock or full stack)
+cd frontend && npm run test:e2e   # expects API + Vite on :5173
 ```
 
 CI runs unit, architecture, format, and frontend lint/tsc/build. It does **not** start a database. Integration tests that need SQL Server skip unless `ConnectionStrings__DefaultConnection` (or the equivalent config) is set.

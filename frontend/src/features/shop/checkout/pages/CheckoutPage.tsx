@@ -345,7 +345,6 @@ export function CheckoutPage() {
     <div className="space-y-10">
       <Seo title={`${t('checkout:title')} — Mebel`} />
       <div className="space-y-4">
-        <p className="eyebrow text-[var(--color-text-muted)]">{t('checkout:secureCheckout')}</p>
         <h1 className="display-heading text-[length:var(--text-4xl)]">{t('checkout:title')}</h1>
       </div>
 

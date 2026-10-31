@@ -38,7 +38,7 @@ export function Drawer({
         tabIndex={-1}
         className="animate-sheet-in sm:animate-drawer-in-left absolute inset-x-0 bottom-0 flex max-h-[92svh] flex-col rounded-t-[var(--radius-lg)] bg-[var(--color-bg)] shadow-[var(--shadow-md)] outline-none sm:inset-y-0 sm:left-0 sm:right-auto sm:max-h-none sm:w-full sm:max-w-sm sm:rounded-none"
       >
-        <div className="flex h-[var(--header-h)] shrink-0 items-center justify-between border-b border-[var(--color-border)] px-6">
+        <div className="flex h-[var(--header-h)] shrink-0 items-center justify-between px-6">
           <h2 id={titleId} className="text-[1.75rem] leading-none">
             {title}
           </h2>
@@ -52,7 +52,7 @@ export function Drawer({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-2">{children}</div>
-        {footer ? <div className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6 py-4">{footer}</div> : null}
+        {footer ? <div className="shrink-0 bg-[var(--color-bg-elevated)] px-6 py-4">{footer}</div> : null}
       </div>
     </div>
   )

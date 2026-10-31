@@ -15,7 +15,6 @@ export function RelatedArticles({ articleId, categorySlug, categoryName }: { art
     <section aria-labelledby="related-title" className="border-t border-[var(--color-border)] pt-[var(--section-y)]">
       <SectionHeading
         id="related-title"
-        eyebrow={t('relatedEyebrow')}
         title={t('relatedHeading', { category: categoryName })}
         action={
           <Link to={`/articles?category=${categorySlug}`} className="eyebrow link-underline">

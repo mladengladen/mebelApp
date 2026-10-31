@@ -24,8 +24,7 @@ export function CategoryIndex({ categories, loading }: { categories: CategoryDto
         </div>
 
         <div className="flex flex-col justify-center">
-          <p className="eyebrow text-[var(--color-text-muted)]">{t('collectionsEyebrow')}</p>
-          <h2 id="home-categories-title" className="display-heading mt-4 text-[length:var(--text-4xl)]">
+          <h2 id="home-categories-title" className="display-heading text-[length:var(--text-4xl)]">
             {t('collectionsHeading')}
           </h2>
 

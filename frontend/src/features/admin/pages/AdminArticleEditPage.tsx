@@ -183,7 +183,15 @@ export function AdminArticleEditPage() {
     setFabricMaterialIds(detail.fabricMaterialIds ?? [])
     setFabricIds(detail.fabricIds ?? [])
     setColorIds(detail.colorIds ?? [])
-    setSpecs((detail.specifications ?? []).map((a) => ({ rowKey: newKey('spec'), key: a.key, value: a.value })))
+    setSpecs(
+      (detail.specifications ?? []).map((a) => ({
+        rowKey: newKey('spec'),
+        key: a.key,
+        keyEn: a.keyEn ?? '',
+        value: a.value,
+        valueEn: a.valueEn ?? '',
+      })),
+    )
     const drafts = detail.variants.map(draftFromVariant)
     setVariants(withSingleDefault(drafts))
     setCombinations(drafts.length ? [] : [emptyCombination()])
@@ -347,7 +355,12 @@ export function AdminArticleEditPage() {
         colorIds,
         specifications: specs
           .filter((s) => s.key.trim() && s.value.trim())
-          .map((s) => ({ key: s.key.trim(), value: s.value.trim() })),
+          .map((s) => ({
+            key: s.key.trim(),
+            keyEn: s.keyEn.trim() || null,
+            value: s.value.trim(),
+            valueEn: s.valueEn.trim() || null,
+          })),
         images: gallery.map((g) => ({
           id: g.id,
           stagingId: staging.get(g.key) ?? g.stagingId ?? null,
@@ -426,10 +439,28 @@ export function AdminArticleEditPage() {
         onMakeDefault={() => makeDefault(v.rowKey)}
         onRemove={() => removeVariant(v.rowKey)}
         onUploadImage={(file) => {
+          const prev = v.imageKeys[0]
           const key = addGalleryFile(file)
           patchVariant(v.rowKey, { imageKeys: [key] })
+          // Drop a previous unsaved, unused upload so replace does not leave orphans.
+          if (!prev || prev === key) return
+          const prevItem = gallery.find((g) => g.key === prev)
+          const usedElsewhere = liveVariants.some(
+            (x) => x.rowKey !== v.rowKey && x.imageKeys.includes(prev),
+          )
+          if (prevItem?.id == null && !usedElsewhere) removeGalleryItem(prev)
         }}
-        onDeleteImage={removeGalleryItem}
+        onDeleteImage={(key) => {
+          const item = gallery.find((g) => g.key === key)
+          const usedElsewhere = liveVariants.some(
+            (x) => x.rowKey !== v.rowKey && x.imageKeys.includes(key),
+          )
+          if (item?.id == null && !usedElsewhere) {
+            removeGalleryItem(key)
+            return
+          }
+          patchVariant(v.rowKey, { imageKeys: [] })
+        }}
         onCustomSkuBlur={() => {
           if (!v.customSku.trim()) return
           void duplicate
@@ -657,7 +688,14 @@ export function AdminArticleEditPage() {
           disabled={saving}
         />
 
-        <SpecificationsField rows={specs} onChange={setSpecs} disabled={saving} />
+        <SpecificationsField
+          rows={specs}
+          onChange={setSpecs}
+          lang={uiLang}
+          onLangChange={setUiLang}
+          onMkBlur={onMkBlur}
+          disabled={saving}
+        />
 
         {fieldErrors.variants || fieldErrors.combo ? (
           <p role="alert" className="af-err" style={{ marginBottom: 12 }}>

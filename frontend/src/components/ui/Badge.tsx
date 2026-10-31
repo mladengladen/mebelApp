@@ -3,7 +3,7 @@ import { clsx } from 'clsx'
 import type { HTMLAttributes } from 'react'
 
 const badgeVariants = cva(
-  'inline-flex min-h-6 items-center rounded-[var(--radius-sm)] px-2 text-[length:var(--text-2xs)] font-semibold uppercase leading-none tracking-[0.16em]',
+  'inline-flex min-h-6 items-center rounded-[var(--radius-full)] px-2.5 text-[length:var(--text-2xs)] font-semibold uppercase leading-none tracking-[0.16em]',
   {
     variants: {
       tone: {

@@ -91,5 +91,9 @@
   "suggestions": "Search suggestions",
   "noSuggestions": "No suggestions",
   "clearSearch": "Clear",
-  "subcategoriesOf": "Subcategories of {{category}}"
+  "subcategoriesOf": "Subcategories of {{category}}",
+  "showSubcategories": "Show subcategories of {{category}}",
+  "detailsAfterChoice": "Choose a color and fabric to see the size.",
+  "railPrevious": "Previous pieces",
+  "railNext": "Next pieces"
 }

@@ -14,7 +14,6 @@ export function CheckoutGate({ onGuest }: { onGuest: () => void }) {
   return (
     <div className="space-y-12">
       <div className="space-y-4">
-        <p className="eyebrow text-[var(--color-text-muted)]">{t('checkout:title')}</p>
         <h1 className="display-heading text-[length:var(--text-4xl)]">{t('checkout:gateTitle')}</h1>
       </div>
 

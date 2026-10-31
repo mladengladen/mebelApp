@@ -10,7 +10,7 @@ function visiblePages(page: number, totalPages: number): (number | 'gap')[] {
 }
 
 const cell =
-  'inline-flex size-11 items-center justify-center rounded-[var(--radius-md)] text-sm tabular-nums transition-colors duration-[var(--duration-normal)]'
+  'inline-flex size-11 items-center justify-center rounded-[var(--radius-full)] text-sm tabular-nums transition-colors duration-[var(--duration-normal)]'
 
 export function Pagination({
   page,

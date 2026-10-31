@@ -20,7 +20,6 @@ export function CraftStory() {
           />
         </div>
         <div className="max-w-lg space-y-8">
-          <p className="eyebrow text-[var(--color-inverse-muted)]">{t('craftEyebrow')}</p>
           <h2 id="home-craft-title" className="display-heading text-[length:var(--text-4xl)]">
             {t('craftHeading')}
           </h2>

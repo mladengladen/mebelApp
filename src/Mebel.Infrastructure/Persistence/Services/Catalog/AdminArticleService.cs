@@ -862,7 +862,9 @@ public sealed class AdminArticleService : IAdminArticleService
             article.Attributes.Add(new ArticleAttribute
             {
                 Key = a.Key.Trim(),
+                KeyEn = string.IsNullOrWhiteSpace(a.KeyEn) ? null : a.KeyEn.Trim(),
                 Value = a.Value.Trim(),
+                ValueEn = string.IsNullOrWhiteSpace(a.ValueEn) ? null : a.ValueEn.Trim(),
             });
         }
     }
@@ -1178,7 +1180,7 @@ public sealed class AdminArticleService : IAdminArticleService
                 .Select(i => new AdminArticleImageDto(
                     i.Id, i.SortOrder, i.ImgPath, i.FillColor, ImageUrlBuilder.FromBasePath(i.ImgPath)))
                 .ToList(),
-            article.Attributes.Select(a => new AdminArticleAttributeDto(a.Key, a.Value)).ToList(),
+            article.Attributes.Select(a => new AdminArticleAttributeDto(a.Key, a.KeyEn, a.Value, a.ValueEn)).ToList(),
             article.Width,
             article.Height,
             article.Depth,

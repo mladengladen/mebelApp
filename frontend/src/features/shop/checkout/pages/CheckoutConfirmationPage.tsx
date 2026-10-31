@@ -19,7 +19,6 @@ export function CheckoutConfirmationPage() {
           <Icon name="check" size={28} />
         </span>
         <div className="space-y-4">
-          <p className="eyebrow text-[var(--color-text-muted)]">{t('confirmationEyebrow')}</p>
           <h1 className="display-heading text-[length:var(--text-display)]">{t('confirmationTitle')}</h1>
           <p className="mx-auto max-w-md leading-relaxed text-[var(--color-text-soft)]">
             {user ? t('confirmationBody') : t('confirmationBodyGuest')}

@@ -52,10 +52,7 @@ export function MockPaymentPage() {
     <div className="mx-auto max-w-lg py-6 lg:py-16">
       <Seo title={`${t('mockPaymentTitle')} — Mebel`} />
       <div className="animate-fade-up rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-8 sm:p-12">
-        <div className="flex items-center justify-between gap-4">
-          <p className="eyebrow text-[var(--color-text-muted)]">{t('mockPaymentEyebrow')}</p>
-          <Icon name="lock" size={18} className="text-[var(--color-text-muted)]" />
-        </div>
+        <Icon name="lock" size={18} className="text-[var(--color-text-muted)]" />
         <h1 className="display-heading mt-4 text-[length:var(--text-3xl)]">{t('mockPaymentTitle')}</h1>
         <p className="mt-4 text-sm leading-relaxed text-[var(--color-text-soft)]">{t('mockPaymentBody')}</p>
         {ref ? (

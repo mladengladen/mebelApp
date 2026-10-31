@@ -523,6 +523,20 @@
   opacity: 1;
 }
 
+.article-form .af-vimg-row {
+  align-items: center;
+}
+
+.article-form .af-vimg {
+  width: 120px;
+  flex: 0 0 120px;
+  cursor: default;
+}
+
+.article-form .af-vimg .af-img-x {
+  opacity: 1;
+}
+
 .article-form .af-drop {
   aspect-ratio: 3 / 2;
   border: 1.5px dashed var(--af-dash);

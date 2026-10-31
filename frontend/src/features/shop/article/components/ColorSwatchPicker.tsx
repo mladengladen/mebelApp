@@ -40,25 +40,18 @@ export function ColorSwatchPicker({
               title={o.name}
               onClick={() => onChoose(o.id)}
               className={clsx(
-                'relative inline-flex size-12 items-center justify-center rounded-full transition-[border-color,box-shadow,transform] duration-[var(--duration-normal)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text)]',
+                // One ring only: faint when not chosen, full ink when chosen (the name beside the label says which).
+                'relative inline-flex size-12 items-center justify-center rounded-full border-2 transition-[border-color] duration-[var(--duration-normal)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-text)]',
                 selected
-                  ? 'scale-105 border-[3px] border-[var(--color-text)] shadow-[0_0_0_3px_var(--color-bg),0_0_0_5px_var(--color-text)]'
-                  : 'border-2 border-[var(--color-border-strong)] hover:border-[var(--color-text)]',
+                  ? 'border-[var(--color-text)]'
+                  : 'border-[color-mix(in_srgb,var(--color-text)_22%,transparent)] hover:border-[color-mix(in_srgb,var(--color-text)_55%,transparent)]',
               )}
             >
               <span
                 aria-hidden="true"
-                className="size-8 rounded-full border border-[var(--color-border)]"
+                className="size-9 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-text)_10%,transparent)]"
                 style={{ backgroundColor: o.hexCode ?? 'var(--color-surface)' }}
               />
-              {selected ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full bg-[var(--color-text)] text-[0.5625rem] font-bold leading-none text-[var(--color-bg)]"
-                >
-                  ✓
-                </span>
-              ) : null}
             </button>
           )
         })}

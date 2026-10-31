@@ -235,7 +235,7 @@ export type AdminArticleImage = {
   fillColor?: string | null
   /** Nested image URLs from the API (`AdminArticleImageDto.Urls`). */
   urls?: { thumbnail?: string | null; card?: string | null; full?: string | null }
-  /** Flattened convenience fields (mock / after normalize). */
+  /** Flattened convenience fields after normalize. */
   thumbUrl?: string | null
   cardUrl?: string | null
   fullUrl?: string | null
@@ -298,7 +298,7 @@ export type AdminArticleDetail = {
   fabricMaterialIds: number[]
   fabricIds: number[]
   colorIds: number[]
-  specifications: { key: string; value: string }[]
+  specifications: { key: string; keyEn?: string | null; value: string; valueEn?: string | null }[]
   variants: AdminVariant[]
   createdAt: string
   updatedAt: string | null
@@ -320,7 +320,7 @@ export type UpsertArticle = {
   fabricMaterialIds: number[]
   fabricIds: number[]
   colorIds: number[]
-  specifications: { key: string; value: string }[]
+  specifications: { key: string; keyEn?: string | null; value: string; valueEn?: string | null }[]
   images?: UpsertAdminImage[] | null
   variants: UpsertAdminVariant[]
 }

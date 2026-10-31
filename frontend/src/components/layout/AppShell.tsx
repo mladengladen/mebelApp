@@ -42,7 +42,7 @@ export function AppShell() {
       </a>
       {isArticle ? null : <AnnouncementBar />}
       <Header cartCount={count} onOpenCart={() => setCartOpen(true)} overlay={isHome} />
-      <main id="main" tabIndex={-1} className={clsx('flex-1 outline-none', !isHome && 'container-page py-10 lg:py-16')}>
+      <main id="main" tabIndex={-1} className={clsx('flex-1 outline-none', !isHome && 'container-page pb-10 pt-6 lg:pb-16 lg:pt-8')}>
         <Suspense
           fallback={
             <div className="flex justify-center py-24">

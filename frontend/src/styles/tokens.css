@@ -1,6 +1,6 @@
 /*
  * Mebel design tokens — "quiet luxury" direction.
- * Warm ivory paper, espresso ink, one cognac accent. Hairlines instead of boxes.
+ * Warm ivory paper, espresso ink, one cognac accent. Hairlines and soft corners instead of hard boxes.
  * Contrast (WCAG 2.2 AA) checked against --color-bg: text 15.5:1, muted 5.4:1, accent 6.1:1,
  * input border 3.4:1, inverse muted 7.6:1 on ink.
  */
@@ -77,7 +77,7 @@
   --space-20: 5rem;
   --space-24: 6rem;
   --space-32: 8rem;
-  --section-y: clamp(4rem, 2.5rem + 6vw, 9rem);
+  --section-y: clamp(3rem, 2rem + 3.5vw, 5.5rem);
   --gutter: clamp(1rem, 0.4rem + 2.6vw, 3rem);
 
   /* Layout */
@@ -85,15 +85,17 @@
   --container-narrow: 46rem;
   --header-h: 4rem;
 
-  /* Radius: near-square corners */
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
+  /* Radius: soft, modern corners. sm = images and small marks, md = controls, lg = panels and sheets */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 18px;
   --radius-full: 999px;
 
   /* Shadow: almost none; depth comes from images and spacing */
   --shadow-sm: 0 1px 2px rgb(29 25 21 / 0.05);
   --shadow-md: 0 30px 80px -30px rgb(29 25 21 / 0.4);
+  /* A soft lift for hovered pills and slider thumbs */
+  --shadow-lift: 0 6px 18px -8px rgb(29 25 21 / 0.35);
 
   /* Breakpoints (documented; used via media queries) */
   --bp-sm: 640px;
