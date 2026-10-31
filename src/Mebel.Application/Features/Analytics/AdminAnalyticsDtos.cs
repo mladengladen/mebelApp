@@ -32,7 +32,8 @@ public sealed record BestSellingArticleDto(
     string ArticleName,
     string? ArticleNameEn,
     int QuantitySold,
-    decimal Revenue);
+    decimal Revenue,
+    string? ThumbUrl);
 
 public sealed record RevenuePointDto(DateOnly Date, decimal Revenue, int Orders);
 

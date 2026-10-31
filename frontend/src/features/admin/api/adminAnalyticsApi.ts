@@ -29,6 +29,7 @@ export type BestSellingArticle = {
   articleNameEn: string | null
   quantitySold: number
   revenue: number
+  thumbUrl?: string | null
 }
 
 export type RevenuePoint = {

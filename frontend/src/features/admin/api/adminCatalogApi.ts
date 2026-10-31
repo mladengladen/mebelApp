@@ -189,6 +189,15 @@ export type AdminArticleListResponse = {
   totalCount: number
   page: number
   pageSize: number
+  /** Chip counts: same search/category filter, ignoring isActive. */
+  allCount: number
+  activeCount: number
+  inactiveCount: number
+}
+
+export type AdminArticleActive = {
+  id: number
+  isActive: boolean
 }
 
 export type AdminVariant = {
@@ -323,6 +332,8 @@ export type AdminNamedOption = {
   nameEn: string | null
   hexCode?: string | null
   imgPath?: string | null
+  /** API may send imageUrl; we normalize to thumbUrl for list swatches. */
+  imageUrl?: string | null
   thumbUrl?: string | null
   sortOrder: number
   isActive: boolean
@@ -339,10 +350,18 @@ export type UpsertNamedOption = {
 
 type NamedKind = 'Materials' | 'FabricMaterials' | 'Fabrics'
 
+function normalizeNamedOption(item: AdminNamedOption): AdminNamedOption {
+  return {
+    ...item,
+    thumbUrl: item.thumbUrl ?? item.imageUrl ?? null,
+  }
+}
+
 export async function listNamedOptions(kind: NamedKind, fetcher: ApiFetcher): Promise<AdminNamedOption[]> {
   const res = await fetcher(`/api/admin/${kind}`)
   if (!res.ok) await readError(res)
-  return res.json()
+  const data = (await res.json()) as AdminNamedOption[]
+  return data.map(normalizeNamedOption)
 }
 
 export async function createNamedOption(kind: NamedKind, body: UpsertNamedOption, fetcher: ApiFetcher): Promise<AdminNamedOption> {
@@ -352,7 +371,7 @@ export async function createNamedOption(kind: NamedKind, body: UpsertNamedOption
     body: JSON.stringify(body),
   })
   if (!res.ok) await readError(res)
-  return res.json()
+  return normalizeNamedOption(await res.json())
 }
 
 export async function updateNamedOption(
@@ -367,7 +386,7 @@ export async function updateNamedOption(
     body: JSON.stringify(body),
   })
   if (!res.ok) await readError(res)
-  return res.json()
+  return normalizeNamedOption(await res.json())
 }
 
 export async function deleteNamedOption(kind: NamedKind, id: number, fetcher: ApiFetcher): Promise<void> {
@@ -380,7 +399,7 @@ export async function uploadFabricImage(id: number, file: File, fetcher: ApiFetc
   form.append('file', file)
   const res = await fetcher(`/api/admin/Fabrics/${id}/image`, { method: 'POST', body: form })
   if (!res.ok) await readError(res)
-  return res.json()
+  return normalizeNamedOption(await res.json())
 }
 
 export function normalizeAdminImage(img: AdminArticleImage): AdminArticleImage {
@@ -403,6 +422,26 @@ export async function listArticles(
   if (params.page) q.set('page', String(params.page))
   if (params.pageSize) q.set('pageSize', String(params.pageSize))
   const res = await fetcher(`/api/admin/Articles?${q}`)
+  if (!res.ok) await readError(res)
+  const data = (await res.json()) as AdminArticleListResponse
+  return {
+    ...data,
+    allCount: data.allCount ?? data.totalCount,
+    activeCount: data.activeCount ?? 0,
+    inactiveCount: data.inactiveCount ?? 0,
+  }
+}
+
+export async function setArticleActive(
+  id: number,
+  isActive: boolean,
+  fetcher: ApiFetcher,
+): Promise<AdminArticleActive> {
+  const res = await fetcher(`/api/admin/Articles/${id}/active`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isActive }),
+  })
   if (!res.ok) await readError(res)
   return res.json()
 }

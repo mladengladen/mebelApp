@@ -28,10 +28,7 @@ export function PromotionDetailsCard({
   const { t } = useTranslation('admin')
 
   return (
-    <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-5 shadow-sm sm:p-6">
-      <div className="mb-5">
-        <h2 className="text-[0.9375rem] font-semibold">{t('promotionDetails')}</h2>
-      </div>
+    <div>
       <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
         <BilingualField
           label={t('name')}
@@ -61,6 +58,6 @@ export function PromotionDetailsCard({
       </div>
       {translating ? <p className="mt-2 text-xs text-[var(--color-text-muted)]">{t('translating')}</p> : null}
       {translateNote ? <p className="mt-2 text-xs text-[var(--color-text-muted)]">{t('translateUnavailable')}</p> : null}
-    </section>
+    </div>
   )
 }

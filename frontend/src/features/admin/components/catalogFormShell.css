@@ -1,0 +1,72 @@
+/* Shared catalog create/edit shell — matched to articleForm .af-card / .af-bar */
+.catalog-form {
+  --cf-card: #fffdf9;
+  --cf-line: #e8e1d4;
+  --cf-ink: #1a1714;
+  --cf-mute: #8c8478;
+  font-family: var(--font-sans);
+  color: var(--cf-ink);
+  max-width: 864px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-bottom: 130px;
+  box-sizing: border-box;
+}
+
+.catalog-form *,
+.catalog-form *::before,
+.catalog-form *::after {
+  box-sizing: border-box;
+}
+
+.catalog-form-card {
+  background: var(--cf-card);
+  border: 1px solid var(--cf-line);
+  border-radius: 16px;
+  padding: 26px;
+  margin-bottom: 18px;
+  box-shadow:
+    0 1px 2px rgba(60, 40, 10, 0.03),
+    0 8px 24px rgba(60, 40, 10, 0.04);
+}
+
+.catalog-form-card__title {
+  margin: 0 0 20px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--cf-ink);
+}
+
+.catalog-form-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  border-top: 1px solid var(--cf-line);
+  background: rgba(255, 253, 249, 0.88);
+  backdrop-filter: blur(12px);
+  padding: 14px 24px;
+}
+
+.catalog-form-bar__inner {
+  max-width: 864px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.catalog-form-bar__summary {
+  font-size: 13px;
+  color: var(--cf-mute);
+}
+
+.catalog-form-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}

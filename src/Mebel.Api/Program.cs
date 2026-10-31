@@ -177,8 +177,11 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
 
+    var skipDatabase = app.Configuration.GetSection(PersistenceOptions.SectionName)
+        .Get<PersistenceOptions>()?.SkipDatabase == true;
+
     var hangfireOptions = app.Services.GetRequiredService<IOptions<HangfireOptions>>().Value;
-    if (hangfireOptions.DashboardEnabled)
+    if (!skipDatabase && hangfireOptions.DashboardEnabled)
     {
         app.UseHangfireDashboard("/hangfire", new DashboardOptions
         {
@@ -189,7 +192,7 @@ try
     app.MapControllers();
     app.MapOpenApi();
 
-    if (app.Environment.IsDevelopment() || args.Contains("--migrate"))
+    if (!skipDatabase && (app.Environment.IsDevelopment() || args.Contains("--migrate")))
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();

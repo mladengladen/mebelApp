@@ -44,7 +44,7 @@ const groups = [
 ] as const
 
 const item =
-  'flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm text-[var(--color-text-soft)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-text)] aria-[current=page]:bg-[var(--color-surface)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-text)]'
+  'flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm text-[var(--color-text-soft)] transition-colors hover:bg-[var(--color-surface)] hover:text-[var(--color-text)] aria-[current=page]:bg-[#1C1A17] aria-[current=page]:font-semibold aria-[current=page]:text-white'
 
 /** Admin frame: a sidebar on desktop, a scrollable tab row on phones and tablets. */
 export function AdminLayout() {

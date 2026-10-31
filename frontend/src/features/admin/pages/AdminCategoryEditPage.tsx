@@ -21,6 +21,9 @@ import {
 import { errorCodeOf, fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
 import { AdminPage } from '../components/AdminPage'
+import { CatalogFormCard } from '../components/CatalogFormCard'
+import { StickyFormBar } from '../components/StickyFormBar'
+import '../components/catalogFormShell.css'
 
 /** Stands for the category being created / edited inside the sibling order. */
 const SELF = -1
@@ -186,67 +189,68 @@ export function AdminCategoryEditPage() {
       title={isNew ? t('createCategory') : t('editCategory')}
       narrow
     >
-      <form className="space-y-5" onSubmit={(e) => void onSubmit(e)} noValidate>
-        <BilingualField
-          label={t('name')}
-          required
-          mk={form.name}
-          en={form.nameEn ?? ''}
-          error={nameError}
-          onMkChange={(v) => {
-            setNameError(null)
-            setForm((f) => ({ ...f, name: v }))
-          }}
-          onEnChange={(v) => setForm((f) => ({ ...f, nameEn: v }))}
-          onMkBlur={() => {
-            void onMkBlur(form.name, form.nameEn ?? '', (v) => setForm((f) => ({ ...f, nameEn: v })))
-            void duplicate
-              .check('name', form.name, { excludeId: categoryId, parentId: form.parentId ?? null })
-              .then((msg) => msg && setNameError(msg))
-          }}
-        />
-        {translating ? <p className="text-xs text-[var(--color-text-muted)]">{t('translating')}</p> : null}
-        {translateNote ? <p className="text-xs text-[var(--color-text-muted)]">{t('translateUnavailable')}</p> : null}
-
-        <FormField label={t('slug')} hint={t('slugHint')} error={slugError}>
-          {(control) => (
-            <Input
-              {...control}
-              value={form.slug ?? ''}
-              onChange={(e) => {
-                setSlugError(null)
-                setForm({ ...form, slug: e.target.value })
+      <form className="catalog-form space-y-0" onSubmit={(e) => void onSubmit(e)} noValidate>
+        <CatalogFormCard title={t('articleBasics')}>
+          <div className="space-y-5">
+            <BilingualField
+              label={t('name')}
+              required
+              mk={form.name}
+              en={form.nameEn ?? ''}
+              error={nameError}
+              onMkChange={(v) => {
+                setNameError(null)
+                setForm((f) => ({ ...f, name: v }))
               }}
-              onBlur={() =>
-                void duplicate.check('slug', form.slug ?? '', { excludeId: categoryId }).then((msg) => msg && setSlugError(msg))
-              }
+              onEnChange={(v) => setForm((f) => ({ ...f, nameEn: v }))}
+              onMkBlur={() => {
+                void onMkBlur(form.name, form.nameEn ?? '', (v) => setForm((f) => ({ ...f, nameEn: v })))
+                void duplicate
+                  .check('name', form.name, { excludeId: categoryId, parentId: form.parentId ?? null })
+                  .then((msg) => msg && setNameError(msg))
+              }}
             />
-          )}
-        </FormField>
+            {translating ? <p className="text-xs text-[var(--color-text-muted)]">{t('translating')}</p> : null}
+            {translateNote ? <p className="text-xs text-[var(--color-text-muted)]">{t('translateUnavailable')}</p> : null}
 
-        <div>
-          <SearchableSelect
-            label={t('parentCategory')}
-            options={parentOptions}
-            value={form.parentId ?? null}
-            clearable
-            disabled={hasChildren}
-            placeholder={t('noParent')}
-            onChange={onParentChange}
-          />
-          {hasChildren ? <p className="mt-2 text-xs text-[var(--color-text-muted)]">{t('parentLockedHint')}</p> : null}
-        </div>
+            <FormField label={t('slug')} hint={t('slugHint')} error={slugError}>
+              {(control) => (
+                <Input
+                  {...control}
+                  value={form.slug ?? ''}
+                  onChange={(e) => {
+                    setSlugError(null)
+                    setForm({ ...form, slug: e.target.value })
+                  }}
+                  onBlur={() =>
+                    void duplicate.check('slug', form.slug ?? '', { excludeId: categoryId }).then((msg) => msg && setSlugError(msg))
+                  }
+                />
+              )}
+            </FormField>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
-          {t('isActive')}
-        </label>
+            <div>
+              <SearchableSelect
+                label={t('parentCategory')}
+                options={parentOptions}
+                value={form.parentId ?? null}
+                clearable
+                disabled={hasChildren}
+                placeholder={t('noParent')}
+                onChange={onParentChange}
+              />
+              {hasChildren ? <p className="mt-2 text-xs text-[var(--color-text-muted)]">{t('parentLockedHint')}</p> : null}
+            </div>
 
-        <section className="space-y-2" aria-labelledby="sibling-order-title">
-          <h2 id="sibling-order-title" className="font-medium">
-            {form.parentId ? t('siblingOrderSub') : t('siblingOrderMain')}
-          </h2>
-          <p className="text-xs text-[var(--color-text-muted)]">{t('reorderHint')}</p>
+            <label className="flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} />
+              {t('isActive')}
+            </label>
+          </div>
+        </CatalogFormCard>
+
+        <CatalogFormCard title={form.parentId ? t('siblingOrderSub') : t('siblingOrderMain')}>
+          <p className="mb-3 text-xs text-[var(--color-text-muted)]">{t('reorderHint')}</p>
           <div className="rounded-[var(--radius-md)] border border-[var(--color-border)]">
             <SortableList
               label={t('siblingOrderMain')}
@@ -268,28 +272,37 @@ export function AdminCategoryEditPage() {
               }
             />
           </div>
-        </section>
+        </CatalogFormCard>
 
         {error ? (
-          <p role="alert" className="text-sm text-[var(--color-danger)]">
+          <p role="alert" className="mb-4 text-sm text-[var(--color-danger)]">
             {error}
           </p>
         ) : null}
         {saved ? (
-          <p role="status" className="text-sm text-[var(--color-text-soft)]">
+          <p role="status" className="mb-4 text-sm text-[var(--color-text-soft)]">
             {t('savedOk')}
           </p>
         ) : null}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={saving}>
-            {saving ? t('saving') : t('save')}
-          </Button>
-          {!isNew ? (
-            <Button type="button" variant="ghost" disabled={saving} onClick={() => void onDelete()}>
-              {t('delete')}
-            </Button>
-          ) : null}
-        </div>
+
+        <StickyFormBar
+          summary={form.name.trim() || t('thisCategory')}
+          actions={
+            <>
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => navigate('/admin/categories')}>
+                {t('cancelEdit')}
+              </Button>
+              {!isNew ? (
+                <Button type="button" variant="ghost" disabled={saving} onClick={() => void onDelete()}>
+                  {t('delete')}
+                </Button>
+              ) : null}
+              <Button type="submit" disabled={saving}>
+                {saving ? t('saving') : t('save')}
+              </Button>
+            </>
+          }
+        />
       </form>
     </AdminPage>
   )

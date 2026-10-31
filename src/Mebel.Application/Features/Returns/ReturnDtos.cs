@@ -65,7 +65,13 @@ public sealed record AdminReturnListResponse(
     IReadOnlyList<AdminReturnListItemDto> Items,
     int TotalCount,
     int Page,
-    int PageSize);
+    int PageSize,
+    /// <summary>Chip counts: same filters except status.</summary>
+    int AllCount,
+    int PendingCount,
+    int ApprovedCount,
+    int RejectedCount,
+    int CompletedCount);
 
 public sealed record AdminReturnDetailDto(
     int Id,

@@ -59,11 +59,6 @@ public sealed class AdminArticleService : IAdminArticleService
             q = q.Where(a => a.CategoryId == catId);
         }
 
-        if (query.IsActive is bool active)
-        {
-            q = q.Where(a => a.IsActive == active);
-        }
-
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = query.Search.Trim();
@@ -71,6 +66,16 @@ public sealed class AdminArticleService : IAdminArticleService
                 a.Name.Contains(term)
                 || (a.NameEn != null && a.NameEn.Contains(term))
                 || a.Slug.Contains(term));
+        }
+
+        // Chip counts: same search/category scope, ignore isActive filter.
+        var allCount = await q.CountAsync(cancellationToken);
+        var activeCount = await q.CountAsync(a => a.IsActive, cancellationToken);
+        var inactiveCount = allCount - activeCount;
+
+        if (query.IsActive is bool active)
+        {
+            q = q.Where(a => a.IsActive == active);
         }
 
         var total = await q.CountAsync(cancellationToken);
@@ -104,7 +109,10 @@ public sealed class AdminArticleService : IAdminArticleService
             }).ToList(),
             total,
             page,
-            pageSize);
+            pageSize,
+            allCount,
+            activeCount,
+            inactiveCount);
     }
 
     public async Task<AdminArticleDetailDto> GetAsync(int id, CancellationToken cancellationToken = default)
@@ -242,6 +250,22 @@ public sealed class AdminArticleService : IAdminArticleService
 
         await _db.SaveChangesAsync(cancellationToken);
         CatalogCacheInvalidator.InvalidateShop(_cache);
+    }
+
+    public async Task<AdminArticleActiveDto> SetActiveAsync(
+        int id,
+        bool isActive,
+        CancellationToken cancellationToken = default)
+    {
+        var article = await _db.Articles.AsTracking()
+            .FirstOrDefaultAsync(a => a.Id == id && !a.IsDeleted, cancellationToken)
+            ?? throw new BusinessException(CatalogErrorCodes.NotFound, "Article was not found.", 404);
+
+        article.IsActive = isActive;
+        article.UpdatedAt = _clock.GetUtcNow().UtcDateTime;
+        await _db.SaveChangesAsync(cancellationToken);
+        CatalogCacheInvalidator.InvalidateShop(_cache);
+        return new AdminArticleActiveDto(article.Id, article.IsActive);
     }
 
     public async Task<StagedImageDto> StageImageAsync(

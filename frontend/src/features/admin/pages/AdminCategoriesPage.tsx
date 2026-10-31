@@ -1,38 +1,57 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Button } from '../../../components/ui/Button'
 import { EmptyState } from '../../../components/ui/EmptyState'
-import { Icon } from '../../../components/ui/Icon'
 import { Input } from '../../../components/ui/Input'
-import { SortableList } from '../../../components/ui/SortableList'
 import { Spinner } from '../../../components/ui/Spinner'
 import { matchesOption } from '../../../components/ui/searchableOptions'
+import { ButtonLink } from '../../../components/ui/ButtonLink'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { deleteCategory, listCategories, reorderCategories, type AdminCategory } from '../api/adminCatalogApi'
 import { errorCodeOf } from '../hooks/useDuplicateCheck'
 import { AdminPage } from '../components/AdminPage'
-import { ButtonLink } from '../../../components/ui/ButtonLink'
+import {
+  buildCategoryDragHandleProps,
+  CategoriesTable,
+  type CategoriesTableItem,
+} from '../components/categories/CategoriesTable'
 
 const byOrder = (a: AdminCategory, b: AdminCategory) => a.sortOrder - b.sortOrder || a.id - b.id
 
-// Same columns for the header and every row (desktop); phones stack the details under the name.
-// Numeric / status columns are centered so headers line up with the values. The actions column
-// has a fixed width: with `auto` the empty header cell collapsed and every column drifted.
-const columns =
-  'md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_7rem_6rem_6rem_9rem] md:items-center md:gap-3'
-const colCenter = 'hidden text-center tabular-nums md:block'
+function moveIds(ids: number[], fromId: number, toId: number): number[] | null {
+  const from = ids.indexOf(fromId)
+  const to = ids.indexOf(toId)
+  if (from < 0 || to < 0 || from === to) return null
+  const next = [...ids]
+  const [item] = next.splice(from, 1)
+  next.splice(to, 0, item)
+  return next
+}
 
-/** Category list: main categories with expandable subcategories, drag-to-reorder, search, Create. */
+function toTableItem(c: AdminCategory, children: CategoriesTableItem[]): CategoriesTableItem {
+  return {
+    id: c.id,
+    nameMk: c.name,
+    nameEn: c.nameEn,
+    slug: c.slug,
+    articlesCount: c.articleCount,
+    active: c.isActive,
+    children,
+  }
+}
+
+/** Category list: nested parents/children, drag + up/down reorder, search, Create. */
 export function AdminCategoriesPage() {
   const { t } = useTranslation('admin')
   const { authFetch } = useAuth()
+  const navigate = useNavigate()
   const [items, setItems] = useState<AdminCategory[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
+  const [dragId, setDragId] = useState<number | null>(null)
+  const [overId, setOverId] = useState<number | null>(null)
 
   async function reload() {
     setItems(await listCategories(authFetch))
@@ -69,35 +88,43 @@ export function AdminCategoriesPage() {
     (c: AdminCategory) => matchesOption({ value: c.id, labelMk: c.name, labelEn: c.nameEn }, search),
     [search],
   )
+
   const roots = useMemo(() => {
     const all = items.filter((c) => c.parentId == null).sort(byOrder)
     if (!searching) return all
-    // A main category stays when it or one of its subcategories matches.
     return all.filter((r) => matches(r) || (childrenOf.get(r.id) ?? []).some(matches))
   }, [items, childrenOf, matches, searching])
 
-  const visibleChildren = (r: AdminCategory) => {
-    const kids = childrenOf.get(r.id) ?? []
-    return searching && !matches(r) ? kids.filter(matches) : kids
-  }
+  const visibleChildren = useCallback(
+    (r: AdminCategory) => {
+      const kids = childrenOf.get(r.id) ?? []
+      return searching && !matches(r) ? kids.filter(matches) : kids
+    },
+    [childrenOf, matches, searching],
+  )
 
-  function toggle(id: number) {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }
+  const tableCategories = useMemo(
+    () =>
+      roots.map((r) =>
+        toTableItem(
+          r,
+          visibleChildren(r).map((k) => toTableItem(k, [])),
+        ),
+      ),
+    [roots, visibleChildren],
+  )
 
-  /** Optimistic re-order among siblings, then saved through the reorder endpoint. */
-  async function onReorder(parentId: number | null, next: AdminCategory[]) {
-    const position = new Map(next.map((c, i) => [c.id, i]))
-    setItems((prev) => prev.map((c) => (position.has(c.id) ? { ...c, sortOrder: position.get(c.id) ?? c.sortOrder } : c)))
+  const byId = useMemo(() => new Map(items.map((c) => [c.id, c])), [items])
+
+  async function applyReorder(parentId: number | null, orderedIds: number[]) {
+    const position = new Map(orderedIds.map((id, i) => [id, i]))
+    setItems((prev) =>
+      prev.map((c) => (position.has(c.id) ? { ...c, sortOrder: position.get(c.id) ?? c.sortOrder } : c)),
+    )
     setBusy(true)
     setError(null)
     try {
-      await reorderCategories(parentId, next.map((c) => c.id), authFetch)
+      await reorderCategories(parentId, orderedIds, authFetch)
     } catch (err) {
       setError(t(`errors.${errorCodeOf(err) ?? 'generic'}`, { defaultValue: t('errors.reorderFailed') }))
       await reload().catch(() => undefined)
@@ -106,7 +133,36 @@ export function AdminCategoriesPage() {
     }
   }
 
-  async function onDelete(c: AdminCategory) {
+  function siblingIds(parentId: number | null): number[] {
+    if (parentId == null) return roots.map((r) => r.id)
+    const parent = byId.get(parentId)
+    return parent ? visibleChildren(parent).map((c) => c.id) : []
+  }
+
+  function onMove(id: number, direction: 'up' | 'down', parentId?: number) {
+    if (busy || searching) return
+    const ids = siblingIds(parentId ?? null)
+    const index = ids.indexOf(id)
+    if (index < 0) return
+    const target = direction === 'up' ? index - 1 : index + 1
+    if (target < 0 || target >= ids.length) return
+    const next = [...ids]
+    const [item] = next.splice(index, 1)
+    next.splice(target, 0, item)
+    void applyReorder(parentId ?? null, next)
+  }
+
+  function onDropReorder(fromId: number, toId: number, parentId?: number) {
+    if (busy || searching) return
+    const ids = siblingIds(parentId ?? null)
+    const next = moveIds(ids, fromId, toId)
+    if (!next) return
+    void applyReorder(parentId ?? null, next)
+  }
+
+  async function onDelete(item: CategoriesTableItem) {
+    const c = byId.get(item.id)
+    if (!c) return
     if (c.articleCount > 0 || c.childCount > 0) {
       setError(t('errors.CategoryInUse'))
       return
@@ -122,53 +178,6 @@ export function AdminCategoriesPage() {
     } finally {
       setBusy(false)
     }
-  }
-
-  function row(c: AdminCategory, opts: { expandable: boolean; open: boolean; child: boolean }) {
-    const subLabel = t('subcategoriesCount', { count: c.childCount })
-    return (
-      <div className={`${columns} flex flex-col gap-1 py-2 pr-2 text-sm`}>
-        <div className="flex min-w-0 items-center gap-1">
-          {opts.expandable ? (
-            <button
-              type="button"
-              aria-expanded={opts.open}
-              aria-label={t(opts.open ? 'collapseSubcategories' : 'expandSubcategories', { name: c.name })}
-              onClick={() => toggle(c.id)}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] hover:bg-[var(--color-surface)]"
-            >
-              <Icon name="chevronDown" size={16} className={opts.open ? '' : '-rotate-90'} />
-            </button>
-          ) : (
-            <span className={opts.child ? 'w-4 shrink-0' : 'w-11 shrink-0'} aria-hidden="true" />
-          )}
-          <Link to={`/admin/categories/${c.id}`} className="min-w-0 truncate font-medium text-[var(--color-accent)]">
-            {c.name}
-            {c.nameEn ? <span className="font-normal text-[var(--color-text-muted)]"> / {c.nameEn}</span> : null}
-          </Link>
-        </div>
-        <span className="truncate pl-11 text-xs text-[var(--color-text-muted)] md:pl-0 md:text-sm">{c.slug}</span>
-        <span className="pl-11 text-xs text-[var(--color-text-muted)] md:hidden">
-          {subLabel} · {t('articlesCount', { count: c.articleCount })} · {c.isActive ? t('active') : t('inactive')}
-        </span>
-        <span className={colCenter} aria-label={subLabel}>
-          {c.childCount}
-        </span>
-        <span className={colCenter}>{c.articleCount}</span>
-        <span className="hidden text-center md:block">{c.isActive ? t('active') : t('inactive')}</span>
-        <span className="flex gap-1 pl-11 md:justify-end md:pl-0">
-          <Link
-            to={`/admin/categories/${c.id}`}
-            className="inline-flex min-h-11 items-center rounded-[var(--radius-md)] px-3 text-sm hover:bg-[var(--color-surface)]"
-          >
-            {t('edit')}
-          </Link>
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => void onDelete(c)}>
-            {t('delete')}
-          </Button>
-        </span>
-      </div>
-    )
   }
 
   if (loading) {
@@ -193,7 +202,13 @@ export function AdminCategoriesPage() {
         <label className="sr-only" htmlFor="category-search">
           {t('searchCategories')}
         </label>
-        <Input id="category-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('searchCategories')} />
+        <Input
+          id="category-search"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t('searchCategories')}
+        />
       </form>
 
       {error ? (
@@ -203,54 +218,43 @@ export function AdminCategoriesPage() {
       ) : null}
       {searching ? null : <p className="text-xs text-[var(--color-text-muted)]">{t('reorderHint')}</p>}
 
-      {roots.length === 0 ? (
+      {tableCategories.length === 0 ? (
         <EmptyState title={t('categoriesEmpty')} description={t('categoriesEmptyHint')} />
       ) : (
-        <div className="rounded-[var(--radius-md)] border border-[var(--color-border)]">
-          {/* Match SortableList row chrome: drag handle spacer + up/down button spacers. */}
-          <div className="hidden items-center gap-1 bg-[var(--color-surface)] md:flex">
-            <span className="size-11 shrink-0" aria-hidden="true" />
-            <div className={`${columns} min-w-0 flex-1 py-2 pr-2 text-sm text-[var(--color-text-muted)]`}>
-              {/* Row names sit after the 44px expand toggle + 4px gap. */}
-              <span className="pl-12">{t('name')}</span>
-              <span>{t('slug')}</span>
-              <span className="text-center">{t('subcategories')}</span>
-              <span className="text-center">{t('articlesTitle')}</span>
-              <span className="text-center">{t('isActive')}</span>
-              <span className="sr-only">{t('actions')}</span>
-            </div>
-            <span className="size-11 shrink-0" aria-hidden="true" />
-            <span className="size-11 shrink-0" aria-hidden="true" />
-          </div>
-          <SortableList
-            label={t('categoriesTitle')}
-            items={roots}
-            getKey={(c) => c.id}
-            disabled={busy || searching}
-            onReorder={(next) => void onReorder(null, next)}
-            renderItem={(c) => {
-              const kids = visibleChildren(c)
-              const open = expanded.has(c.id) || (searching && kids.length > 0)
-              return (
-                <div>
-                  {row(c, { expandable: c.childCount > 0, open, child: false })}
-                  {open && kids.length > 0 ? (
-                    <div className="border-t border-[var(--color-border)] bg-[var(--color-bg)] pl-6 md:pl-10">
-                      <SortableList
-                        label={t('subcategoriesOf', { name: c.name })}
-                        items={kids}
-                        getKey={(k) => k.id}
-                        disabled={busy || searching}
-                        onReorder={(next) => void onReorder(c.id, next)}
-                        renderItem={(k) => row(k, { expandable: false, open: false, child: true })}
-                      />
-                    </div>
-                  ) : null}
-                </div>
-              )
-            }}
-          />
-        </div>
+        <CategoriesTable
+          categories={tableCategories}
+          dragDisabled={busy || searching}
+          onMove={onMove}
+          onEdit={(item) => navigate(`/admin/categories/${item.id}`)}
+          onDelete={(item) => void onDelete(item)}
+          getDragHandleProps={(item, parentId) =>
+            buildCategoryDragHandleProps({
+              disabled: busy || searching,
+              dragId,
+              overId,
+              setDragId,
+              setOverId,
+              onDropReorder,
+              parentId,
+              itemId: item.id,
+            })
+          }
+          labels={{
+            name: t('name'),
+            slug: t('slug'),
+            subcategories: t('subcategories'),
+            articles: t('articlesTitle'),
+            status: t('isActive'),
+            active: t('active'),
+            inactive: t('inactive'),
+            edit: t('edit'),
+            delete: t('delete'),
+            moveUp: t('moveUp'),
+            moveDown: t('moveDown'),
+            collapse: t('collapse'),
+            expand: t('expand'),
+          }}
+        />
       )}
     </AdminPage>
   )

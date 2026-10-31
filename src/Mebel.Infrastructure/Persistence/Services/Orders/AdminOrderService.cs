@@ -1,6 +1,7 @@
 using Mebel.Application.Common.Exceptions;
 using Mebel.Application.Common.Helpers;
 using Mebel.Application.Common.Options;
+using Mebel.Application.Features.Catalog;
 using Mebel.Application.Features.Orders;
 using Mebel.Domain.Entities;
 using Mebel.Domain.Enums;
@@ -38,11 +39,6 @@ public sealed class AdminOrderService : IAdminOrderService
             : Math.Min(query.PageSize, _paging.MaxPageSize);
 
         var q = _db.Orders.AsNoTracking().AsQueryable();
-
-        if (query.Status is OrderStatus status)
-        {
-            q = q.Where(o => o.Status == status);
-        }
 
         if (query.PaymentStatus is PaymentStatus paymentStatus)
         {
@@ -82,6 +78,18 @@ public sealed class AdminOrderService : IAdminOrderService
                 || (o.User != null && o.User.LastName.Contains(term)));
         }
 
+        // Status chip counts respect all filters except status (mirror articles chips).
+        var allCount = await q.CountAsync(cancellationToken);
+        var inProcessCount = await q.CountAsync(o => o.Status == OrderStatus.InProcess, cancellationToken);
+        var processedCount = await q.CountAsync(o => o.Status == OrderStatus.Processed, cancellationToken);
+        var completedCount = await q.CountAsync(o => o.Status == OrderStatus.Completed, cancellationToken);
+        var canceledCount = await q.CountAsync(o => o.Status == OrderStatus.Canceled, cancellationToken);
+
+        if (query.Status is OrderStatus status)
+        {
+            q = q.Where(o => o.Status == status);
+        }
+
         var total = await q.CountAsync(cancellationToken);
         var orders = await q
             .Include(o => o.Items)
@@ -117,13 +125,22 @@ public sealed class AdminOrderService : IAdminOrderService
                 o.Items.Sum(i => i.Quantity));
         }).ToList();
 
-        return new AdminOrderListResponse(items, page, pageSize, total);
+        return new AdminOrderListResponse(
+            items,
+            page,
+            pageSize,
+            total,
+            allCount,
+            inProcessCount,
+            processedCount,
+            completedCount,
+            canceledCount);
     }
 
     public async Task<AdminOrderDetailDto?> GetAsync(int orderId, CancellationToken cancellationToken = default)
     {
         var order = await LoadDetailAsync(orderId, cancellationToken);
-        return order is null ? null : MapDetail(order);
+        return order is null ? null : await MapDetailAsync(order, cancellationToken);
     }
 
     public async Task<AdminOrderDetailDto> ChangeStatusAsync(
@@ -136,7 +153,7 @@ public sealed class AdminOrderService : IAdminOrderService
         await _status.ChangeStatusByAdminAsync(orderId, adminUserId, newStatus, note, cancellationToken);
         var order = await LoadDetailAsync(orderId, cancellationToken)
             ?? throw new BusinessException(OrderErrorCodes.OrderNotFound, "Order was not found.", 404);
-        return MapDetail(order);
+        return await MapDetailAsync(order, cancellationToken);
     }
 
     private async Task<Order?> LoadDetailAsync(int orderId, CancellationToken cancellationToken)
@@ -146,7 +163,7 @@ public sealed class AdminOrderService : IAdminOrderService
             .Include(o => o.User)
             .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
 
-    private static AdminOrderDetailDto MapDetail(Order order)
+    private async Task<AdminOrderDetailDto> MapDetailAsync(Order order, CancellationToken cancellationToken)
     {
         var email = order.GuestEmail ?? order.User?.Email;
         var name = $"{order.ShipFirstName} {order.ShipLastName}".Trim();
@@ -161,6 +178,28 @@ public sealed class AdminOrderService : IAdminOrderService
             .ThenBy(h => h.Id)
             .Select(h => new OrderHistoryEntryDto(h.Id, h.OldStatus, h.NewStatus, h.Note, h.CreatedAt))
             .ToList();
+
+        var variantIds = order.Items.Select(i => i.VariantId).Distinct().ToList();
+        var variantMeta = await _db.ArticleVariants.AsNoTracking()
+            .Where(v => variantIds.Contains(v.Id))
+            .Select(v => new
+            {
+                v.Id,
+                VariantImgPath = v.Image != null ? v.Image.ImgPath : null,
+                ArticleImgPath = v.Article.ImgPath,
+                ColorHex = v.Color != null ? v.Color.HexCode : null,
+            })
+            .ToListAsync(cancellationToken);
+        var byVariant = variantMeta.ToDictionary(v => v.Id);
+
+        var items = order.Items.Select(i =>
+        {
+            var baseItem = OrderMapping.ToItem(i);
+            byVariant.TryGetValue(i.VariantId, out var meta);
+            var imgPath = meta?.VariantImgPath ?? meta?.ArticleImgPath;
+            var thumb = ImageUrlBuilder.FromBasePath(imgPath).Thumbnail;
+            return baseItem with { ImageUrl = thumb, ColorHex = meta?.ColorHex };
+        }).ToList();
 
         return new AdminOrderDetailDto(
             order.Id,
@@ -190,7 +229,7 @@ public sealed class AdminOrderService : IAdminOrderService
             order.ShipBuildingNumber,
             order.ShipBlockEntrance,
             order.ShipApartment,
-            order.Items.Select(OrderMapping.ToItem).ToList(),
+            items,
             history,
             AdminOrderStatusRules.GetAllowedNextStatuses(order));
     }

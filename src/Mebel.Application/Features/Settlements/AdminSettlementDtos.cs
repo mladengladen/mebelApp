@@ -7,8 +7,26 @@ public sealed record AdminSettlementDto(
     bool IsActive,
     decimal? DeliveryFee);
 
+public sealed record AdminSettlementListResponse(
+    IReadOnlyList<AdminSettlementDto> Items,
+    int AllCount,
+    int ActiveCount,
+    int InactiveCount);
+
+public sealed class CreateAdminSettlementRequest
+{
+    public string Name { get; set; } = string.Empty;
+    public string? Municipality { get; set; }
+    /// <summary>Null or empty = use global Settings DeliveryFee.</summary>
+    public string? DeliveryFee { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
 public sealed class UpdateAdminSettlementRequest
 {
+    /// <summary>When set, renames the settlement (edit form).</summary>
+    public string? Name { get; set; }
+    public string? Municipality { get; set; }
     public bool IsActive { get; set; } = true;
     /// <summary>Null or empty = use global Settings DeliveryFee.</summary>
     public string? DeliveryFee { get; set; }
@@ -16,7 +34,14 @@ public sealed class UpdateAdminSettlementRequest
 
 public interface IAdminSettlementService
 {
-    Task<IReadOnlyList<AdminSettlementDto>> ListAsync(CancellationToken cancellationToken = default);
+    Task<AdminSettlementListResponse> ListAsync(
+        string? search = null,
+        bool? isActive = null,
+        CancellationToken cancellationToken = default);
+
+    Task<AdminSettlementDto> CreateAsync(
+        CreateAdminSettlementRequest request,
+        CancellationToken cancellationToken = default);
 
     Task<AdminSettlementDto> UpdateAsync(
         int id,

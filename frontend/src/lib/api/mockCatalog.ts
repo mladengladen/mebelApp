@@ -1,5 +1,6 @@
 import type { PriceDto } from '../../components/price/Price'
 import { tryMockAdminCatalog } from './mockAdminCatalog'
+import { tryMockAdminOps } from './mockAdminOps'
 import { tryMockCheckout, type MockVariant } from './mockCheckout'
 import { tryMockAccount } from './mockAccount'
 
@@ -436,6 +437,8 @@ export function tryMockApi(input: string, init: RequestInit = {}): Response | nu
   if (account) return account
   const admin = tryMockAdminCatalog(path, method, url, init)
   if (admin) return admin
+  const adminOps = tryMockAdminOps(path, method, url, init)
+  if (adminOps) return adminOps
 
   if (method !== 'GET') {
     // Auth/profile/etc. — quiet success so UI does not explode in mock preview

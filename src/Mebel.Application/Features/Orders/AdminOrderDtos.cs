@@ -35,7 +35,13 @@ public sealed record AdminOrderListResponse(
     IReadOnlyList<AdminOrderListItemDto> Items,
     int Page,
     int PageSize,
-    int TotalCount);
+    int TotalCount,
+    /// <summary>Chip counts: same filters except status.</summary>
+    int AllCount,
+    int InProcessCount,
+    int ProcessedCount,
+    int CompletedCount,
+    int CanceledCount);
 
 public sealed record AdminOrderDetailDto(
     int Id,

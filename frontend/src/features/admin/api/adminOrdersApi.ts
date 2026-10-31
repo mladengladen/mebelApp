@@ -20,6 +20,12 @@ export type AdminOrderListResponse = {
   page: number
   pageSize: number
   totalCount: number
+  /** Chip counts: same filters except status. */
+  allCount: number
+  inProcessCount: number
+  processedCount: number
+  completedCount: number
+  canceledCount: number
 }
 
 export type AdminOrderDetail = {
@@ -60,6 +66,9 @@ export type AdminOrderDetail = {
     dimensions?: string | null
     color?: string | null
     fabric?: string | null
+    material?: string | null
+    imageUrl?: string | null
+    colorHex?: string | null
   }[]
   history: {
     id: number
@@ -99,10 +108,18 @@ export async function listAdminOrders(
   if (filters.toDate) params.set('toDate', filters.toDate)
   if (filters.customer?.trim()) params.set('customer', filters.customer.trim())
   params.set('page', String(filters.page ?? 1))
-  params.set('pageSize', String(filters.pageSize ?? 24))
+  params.set('pageSize', String(filters.pageSize ?? 10))
   const res = await fetcher(`/api/admin/Orders?${params}`)
   if (!res.ok) throw Object.assign(new Error('admin_orders_list_failed'), await readError(res))
-  return res.json()
+  const data = (await res.json()) as AdminOrderListResponse
+  return {
+    ...data,
+    allCount: data.allCount ?? data.totalCount,
+    inProcessCount: data.inProcessCount ?? 0,
+    processedCount: data.processedCount ?? 0,
+    completedCount: data.completedCount ?? 0,
+    canceledCount: data.canceledCount ?? 0,
+  }
 }
 
 export async function getAdminOrder(id: number, fetcher: ApiFetcher): Promise<AdminOrderDetail> {

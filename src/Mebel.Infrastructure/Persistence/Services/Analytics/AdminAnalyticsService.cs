@@ -109,11 +109,11 @@ public sealed class AdminAnalyticsService : IAdminAnalyticsService
         var bestSellerIds = bestSellerRows.Select(r => r.ArticleId).ToList();
         var articleNameRows = await _db.Articles.AsNoTracking()
             .Where(a => bestSellerIds.Contains(a.Id))
-            .Select(a => new { a.Id, a.Name, a.NameEn })
+            .Select(a => new { a.Id, a.Name, a.NameEn, a.ImgPath })
             .ToListAsync(cancellationToken);
         var articleNames = articleNameRows.ToDictionary(
             a => a.Id,
-            a => (a.Name, a.NameEn));
+            a => (a.Name, a.NameEn, a.ImgPath));
 
         var bestSellers = BestSellerRanking.Map(
             bestSellerRows.Select(r => (r.ArticleId, r.QuantitySold, r.Revenue)),

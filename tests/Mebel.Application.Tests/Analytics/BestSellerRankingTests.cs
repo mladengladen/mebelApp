@@ -15,10 +15,10 @@ public sealed class BestSellerRankingTests
             (ArticleId: 2, QuantitySold: 10, Revenue: 5000m),
             (ArticleId: 1, QuantitySold: 3, Revenue: 900m),
         };
-        var articles = new Dictionary<int, (string Name, string? NameEn)>
+        var articles = new Dictionary<int, (string Name, string? NameEn, string? ImgPath)>
         {
-            [1] = ("Стол", "Chair"),
-            [2] = ("Кауч", "Sofa"),
+            [1] = ("Стол", "Chair", "articles/chair"),
+            [2] = ("Кауч", "Sofa", null),
         };
 
         var result = BestSellerRanking.Map(aggregates, articles);
@@ -27,10 +27,12 @@ public sealed class BestSellerRankingTests
         Assert.Equal(2, result[0].ArticleId);
         Assert.Equal("Кауч", result[0].ArticleName);
         Assert.Equal("Sofa", result[0].ArticleNameEn);
+        Assert.Null(result[0].ThumbUrl);
         Assert.Equal(10, result[0].QuantitySold);
         Assert.Equal(5000m, result[0].Revenue);
         Assert.Equal("Стол", result[1].ArticleName);
         Assert.Equal("Chair", result[1].ArticleNameEn);
+        Assert.Equal("/media/articles/chair-thumb.webp", result[1].ThumbUrl);
     }
 
     [Fact]
@@ -38,10 +40,11 @@ public sealed class BestSellerRankingTests
     {
         var result = BestSellerRanking.Map(
             [(ArticleId: 99, QuantitySold: 1, Revenue: 10m)],
-            new Dictionary<int, (string Name, string? NameEn)>());
+            new Dictionary<int, (string Name, string? NameEn, string? ImgPath)>());
 
         Assert.Single(result);
         Assert.Equal(string.Empty, result[0].ArticleName);
         Assert.Null(result[0].ArticleNameEn);
+        Assert.Null(result[0].ThumbUrl);
     }
 }

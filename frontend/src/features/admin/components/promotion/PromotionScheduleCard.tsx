@@ -37,7 +37,7 @@ export function PromotionScheduleCard({
   const preview = pendingBannerUrl ?? bannerUrl
 
   return (
-    <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-5 pb-3 pt-5 shadow-sm sm:px-6 sm:pt-6">
+    <div>
       <Switch
         label={t('isLimited')}
         description={t('isLimitedHint')}
@@ -86,6 +86,6 @@ export function PromotionScheduleCard({
           </div>
         </div>
       ) : null}
-    </section>
+    </div>
   )
 }

@@ -1,15 +1,15 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '../../../components/ui/Badge'
 import { Button } from '../../../components/ui/Button'
 import { EmptyState } from '../../../components/ui/EmptyState'
+import { Icon } from '../../../components/ui/Icon'
 import { Input } from '../../../components/ui/Input'
 import { Modal } from '../../../components/ui/Modal'
-import { Spinner } from '../../../components/ui/Spinner'
-import { useAuth } from '../../../lib/auth/AuthContext'
-import { formatStoreDateTime } from '../../../lib/formatStoreDateTime'
-import { AdminPage } from '../components/AdminPage'
 import { Select } from '../../../components/ui/Select'
+import { Spinner } from '../../../components/ui/Spinner'
+import { Toast, type ToastMessage } from '../../../components/ui/Toast'
+import { useAuth } from '../../../lib/auth/AuthContext'
+import { formatStoreDate } from '../../../lib/formatStoreDateTime'
 import {
   listAdminUsers,
   setAdminUserActive,
@@ -17,35 +17,55 @@ import {
   softDeleteAdminUser,
   type AdminUserListItem,
 } from '../api/adminUsersApi'
+import { AdminPage } from '../components/AdminPage'
+import { AdminTableCard } from '../components/AdminTableCard'
+import { Avatar } from '../components/Avatar'
+import { StatusPill } from '../components/StatusPill'
+import { StatusSwitch } from '../components/StatusSwitch'
+import '../components/adminOps.css'
 
-type ConfirmAction =
-  | { type: 'block'; user: AdminUserListItem }
-  | { type: 'unblock'; user: AdminUserListItem }
-  | { type: 'enable'; user: AdminUserListItem }
-  | { type: 'disable'; user: AdminUserListItem }
-  | { type: 'delete'; user: AdminUserListItem }
+const PAGE_SIZE = 24
 
 export function AdminUsersPage() {
   const { t, i18n } = useTranslation('admin')
   const { authFetch, user: me } = useAuth()
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
+
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [role, setRole] = useState('')
   const [isActive, setIsActive] = useState('')
   const [isOrderingBlocked, setIsOrderingBlocked] = useState('')
-  const [applied, setApplied] = useState({
-    search: '',
-    role: '',
-    isActive: '',
-    isOrderingBlocked: '',
-    page: 1,
-  })
+  const [page, setPage] = useState(1)
+
   const [items, setItems] = useState<AdminUserListItem[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
-  const [confirm, setConfirm] = useState<ConfirmAction | null>(null)
+  const [deleteUser, setDeleteUser] = useState<AdminUserListItem | null>(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const toastTimer = useRef<number | null>(null)
+
+  const showToast = useCallback((message: ToastMessage) => {
+    setToast(message)
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setDebouncedSearch(search.trim())
+      setPage(1)
+    }, 300)
+    return () => window.clearTimeout(id)
+  }, [search])
 
   useEffect(() => {
     let cancelled = false
@@ -54,12 +74,12 @@ export function AdminUsersPage() {
       try {
         const res = await listAdminUsers(
           {
-            search: applied.search || undefined,
-            role: applied.role || undefined,
-            isActive: applied.isActive || undefined,
-            isOrderingBlocked: applied.isOrderingBlocked || undefined,
-            page: applied.page,
-            pageSize: 24,
+            search: debouncedSearch || undefined,
+            role: role || undefined,
+            isActive: isActive || undefined,
+            isOrderingBlocked: isOrderingBlocked || undefined,
+            page,
+            pageSize: PAGE_SIZE,
           },
           authFetch,
         )
@@ -77,355 +97,281 @@ export function AdminUsersPage() {
     return () => {
       cancelled = true
     }
-  }, [applied, authFetch, t])
+  }, [debouncedSearch, role, isActive, isOrderingBlocked, page, authFetch, t])
 
-  function onApply(e: FormEvent) {
-    e.preventDefault()
-    setApplied({
-      search: search.trim(),
-      role,
-      isActive,
-      isOrderingBlocked,
-      page: 1,
-    })
+  function clearFilters() {
+    setSearch('')
+    setDebouncedSearch('')
+    setRole('')
+    setIsActive('')
+    setIsOrderingBlocked('')
+    setPage(1)
   }
 
-  function replaceItem(updated: AdminUserListItem) {
-    setItems((prev) => prev.map((u) => (u.id === updated.id ? updated : u)))
-  }
-
-  async function runConfirm() {
-    if (!confirm) return
-    const { user, type } = confirm
+  async function onToggleActive(user: AdminUserListItem, next: boolean) {
+    if (me?.id === user.id) return
+    const prev = user.isActive
+    setItems((list) => list.map((u) => (u.id === user.id ? { ...u, isActive: next } : u)))
     setBusyId(user.id)
-    setError(null)
     try {
-      if (type === 'delete') {
-        await softDeleteAdminUser(user.id, authFetch)
-        setItems((prev) => prev.filter((u) => u.id !== user.id))
-        setTotal((n) => Math.max(0, n - 1))
-      } else if (type === 'block' || type === 'unblock') {
-        replaceItem(await setAdminUserOrderingBlocked(user.id, type === 'block', authFetch))
-      } else {
-        replaceItem(await setAdminUserActive(user.id, type === 'enable', authFetch))
-      }
-      setConfirm(null)
-    } catch (err) {
-      const code = (err as { code?: string }).code
-      setError(t(`errors.${code ?? 'generic'}`, { defaultValue: t('errors.generic') }))
-      setConfirm(null)
+      await setAdminUserActive(user.id, next, authFetch)
+    } catch {
+      setItems((list) => list.map((u) => (u.id === user.id ? { ...u, isActive: prev } : u)))
+      showToast({ kind: 'error', text: t('errors.userActiveToggleFailed') })
     } finally {
       setBusyId(null)
     }
   }
 
-  const pages = Math.max(1, Math.ceil(total / 24))
-  const roleLabel = (r: number) => (r === 2 ? t('roleAdmin') : t('roleCustomer'))
-
-  function confirmTitle(action: ConfirmAction): string {
-    switch (action.type) {
-      case 'block':
-        return t('confirmBlockOrderingTitle')
-      case 'unblock':
-        return t('confirmUnblockOrderingTitle')
-      case 'enable':
-        return t('confirmEnableUserTitle')
-      case 'disable':
-        return t('confirmDisableUserTitle')
-      case 'delete':
-        return t('confirmDeleteUserTitle')
+  async function onToggleOrdering(user: AdminUserListItem, blocked: boolean) {
+    if (me?.id === user.id) return
+    const prev = user.isOrderingBlocked
+    setItems((list) => list.map((u) => (u.id === user.id ? { ...u, isOrderingBlocked: blocked } : u)))
+    setBusyId(user.id)
+    try {
+      await setAdminUserOrderingBlocked(user.id, blocked, authFetch)
+    } catch {
+      setItems((list) => list.map((u) => (u.id === user.id ? { ...u, isOrderingBlocked: prev } : u)))
+      showToast({ kind: 'error', text: t('errors.userOrderingToggleFailed') })
+    } finally {
+      setBusyId(null)
     }
   }
 
-  function confirmBody(action: ConfirmAction): string {
-    switch (action.type) {
-      case 'block':
-        return t('confirmBlockOrderingBody', { email: action.user.email })
-      case 'unblock':
-        return t('confirmUnblockOrderingBody', { email: action.user.email })
-      case 'enable':
-        return t('confirmEnableUserBody', { email: action.user.email })
-      case 'disable':
-        return t('confirmDisableUserBody', { email: action.user.email })
-      case 'delete':
-        return t('confirmDeleteUserBody', { email: action.user.email })
+  async function confirmDelete() {
+    if (!deleteUser) return
+    const user = deleteUser
+    setBusyId(user.id)
+    try {
+      await softDeleteAdminUser(user.id, authFetch)
+      setItems((prev) => prev.filter((u) => u.id !== user.id))
+      setTotal((n) => Math.max(0, n - 1))
+      setDeleteUser(null)
+    } catch (err) {
+      const code = (err as { code?: string }).code
+      showToast({
+        kind: 'error',
+        text: t(`errors.${code ?? 'userDeleteFailed'}`, { defaultValue: t('errors.userDeleteFailed') }),
+      })
+      setDeleteUser(null)
+    } finally {
+      setBusyId(null)
     }
   }
+
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
-    <AdminPage
-      title={t('usersTitle')} description={t('usersHint')}
-    >
-      <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={onApply}>
-        <label className="block space-y-1 text-sm sm:col-span-2">
-          <span>{t('userSearch')}</span>
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('userSearchHint')}
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('userRole')}</span>
-          <Select
-            className="w-full"
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-          >
-            <option value="">{t('filterAny')}</option>
-            <option value="1">{t('roleCustomer')}</option>
-            <option value="2">{t('roleAdmin')}</option>
-          </Select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('userActive')}</span>
-          <Select
-            className="w-full"
-            value={isActive}
-            onChange={(e) => setIsActive(e.target.value)}
-          >
-            <option value="">{t('filterAny')}</option>
-            <option value="true">{t('userActiveYes')}</option>
-            <option value="false">{t('userActiveNo')}</option>
-          </Select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('orderingBlocked')}</span>
-          <Select
-            className="w-full"
-            value={isOrderingBlocked}
-            onChange={(e) => setIsOrderingBlocked(e.target.value)}
-          >
-            <option value="">{t('filterAny')}</option>
-            <option value="true">{t('orderingBlockedYes')}</option>
-            <option value="false">{t('orderingBlockedNo')}</option>
-          </Select>
-        </label>
-        <div className="flex items-end gap-2 sm:col-span-2">
-          <Button type="submit" className="h-12">{t('applyFilters')}</Button>
-          <Button
-            type="button"
-            className="h-12"
-            variant="secondary"
-            onClick={() => {
-              setSearch('')
-              setRole('')
-              setIsActive('')
-              setIsOrderingBlocked('')
-              setApplied({ search: '', role: '', isActive: '', isOrderingBlocked: '', page: 1 })
-            }}
-          >
-            {t('clearFilters')}
-          </Button>
+    <AdminPage title={t('usersTitle')} description={t('usersHint')}>
+      <div className="admin-ops space-y-4">
+        <div className="admin-filter-row">
+          <label className="admin-filter-row__field admin-filter-row__field--grow">
+            <span>{t('userSearch')}</span>
+            <Input
+              className="admin-filter-row__control"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('userSearchHint')}
+            />
+          </label>
+          <label className="admin-filter-row__field">
+            <span>{t('userRole')}</span>
+            <Select
+              className="admin-filter-row__control"
+              value={role}
+              onChange={(e) => {
+                setRole(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">{t('filterAny')}</option>
+              <option value="1">{t('roleCustomer')}</option>
+              <option value="2">{t('roleAdmin')}</option>
+            </Select>
+          </label>
+          <label className="admin-filter-row__field">
+            <span>{t('userActive')}</span>
+            <Select
+              className="admin-filter-row__control"
+              value={isActive}
+              onChange={(e) => {
+                setIsActive(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">{t('filterAny')}</option>
+              <option value="true">{t('userActiveYes')}</option>
+              <option value="false">{t('userActiveNo')}</option>
+            </Select>
+          </label>
+          <label className="admin-filter-row__field">
+            <span>{t('userOrdering')}</span>
+            <Select
+              className="admin-filter-row__control"
+              value={isOrderingBlocked}
+              onChange={(e) => {
+                setIsOrderingBlocked(e.target.value)
+                setPage(1)
+              }}
+            >
+              <option value="">{t('filterAny')}</option>
+              <option value="false">{t('userOrderingAllowed')}</option>
+              <option value="true">{t('userOrderingBlockedShort')}</option>
+            </Select>
+          </label>
+          <div className="admin-filter-row__actions">
+            <Button type="button" variant="secondary" className="h-11" onClick={clearFilters}>
+              {t('clearFilters')}
+            </Button>
+          </div>
         </div>
-      </form>
 
-      {error ? (
-        <p className="text-sm text-[var(--color-danger)]" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <Spinner />
-        </div>
-      ) : items.length === 0 ? (
-        <EmptyState title={t('usersEmpty')} description={t('usersEmptyHint')} />
-      ) : (
-        <>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            {t('usersCount', { count: total })}
+        {error ? (
+          <p className="text-sm text-[var(--color-danger)]" role="alert">
+            {error}
           </p>
+        ) : null}
 
-          <ul className="grid gap-3 md:hidden">
-            {items.map((u) => {
-              const isSelf = me?.id === u.id
-              return (
-                <li key={u.id} className="space-y-3 rounded-[var(--radius-lg)] border border-[var(--color-border)] p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold">
-                        {u.firstName} {u.lastName}
-                      </p>
-                      <p className="text-sm text-[var(--color-text-muted)]">{u.email}</p>
-                      <p className="mt-1 text-sm">{roleLabel(u.role)}</p>
-                      <p className="text-xs text-[var(--color-text-muted)]">
-                        {formatStoreDateTime(u.createdAt, locale)}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      {!u.isActive ? <Badge>{t('badgeInactive')}</Badge> : null}
-                      {u.isOrderingBlocked ? (
-                        <Badge className="bg-[var(--color-danger)]/10 text-[var(--color-danger)]">
-                          {t('badgeOrderingBlocked')}
-                        </Badge>
-                      ) : null}
-                    </div>
-                  </div>
-                  {!isSelf ? (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={busyId === u.id}
-                        onClick={() =>
-                          setConfirm({ type: u.isOrderingBlocked ? 'unblock' : 'block', user: u })
-                        }
-                      >
-                        {u.isOrderingBlocked ? t('unblockOrdering') : t('blockOrdering')}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={busyId === u.id}
-                        onClick={() => setConfirm({ type: u.isActive ? 'disable' : 'enable', user: u })}
-                      >
-                        {u.isActive ? t('disableUser') : t('enableUser')}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={busyId === u.id}
-                        onClick={() => setConfirm({ type: 'delete', user: u })}
-                      >
-                        {t('deleteUser')}
-                      </Button>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-[var(--color-text-muted)]">{t('usersSelfHint')}</p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
-                  <th className="px-3 py-2 font-medium">{t('userName')}</th>
-                  <th className="px-3 py-2 font-medium">{t('userEmail')}</th>
-                  <th className="px-3 py-2 font-medium">{t('userRole')}</th>
-                  <th className="px-3 py-2 font-medium">{t('userStatus')}</th>
-                  <th className="px-3 py-2 font-medium">{t('fromDate')}</th>
-                  <th className="px-3 py-2 font-medium">
-                    <span className="sr-only">{t('userActions')}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((u) => {
-                  const isSelf = me?.id === u.id
-                  return (
-                    <tr key={u.id} className="border-b border-[var(--color-border)]">
-                      <td className="px-3 py-3 font-medium">
-                        {u.firstName} {u.lastName}
-                      </td>
-                      <td className="px-3 py-3">{u.email}</td>
-                      <td className="px-3 py-3">{roleLabel(u.role)}</td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {!u.isActive ? <Badge>{t('badgeInactive')}</Badge> : <Badge>{t('badgeActive')}</Badge>}
-                          {u.isOrderingBlocked ? (
-                            <Badge className="bg-[var(--color-danger)]/10 text-[var(--color-danger)]">
-                              {t('badgeOrderingBlocked')}
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 text-[var(--color-text-muted)]">
-                        {formatStoreDateTime(u.createdAt, locale)}
-                      </td>
-                      <td className="px-3 py-3">
-                        {isSelf ? (
-                          <span className="text-[var(--color-text-muted)]">{t('usersSelfHint')}</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              disabled={busyId === u.id}
-                              onClick={() =>
-                                setConfirm({
-                                  type: u.isOrderingBlocked ? 'unblock' : 'block',
-                                  user: u,
-                                })
-                              }
-                            >
-                              {u.isOrderingBlocked ? t('unblockOrdering') : t('blockOrdering')}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              disabled={busyId === u.id}
-                              onClick={() =>
-                                setConfirm({ type: u.isActive ? 'disable' : 'enable', user: u })
-                              }
-                            >
-                              {u.isActive ? t('disableUser') : t('enableUser')}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              disabled={busyId === u.id}
-                              onClick={() => setConfirm({ type: 'delete', user: u })}
-                            >
-                              {t('deleteUser')}
-                            </Button>
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <Spinner />
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState title={t('usersEmpty')} description={t('usersEmptyHint')} />
+        ) : (
+          <>
+            <p className="admin-summary">{t('usersSummary', { count: total })}</p>
+            <AdminTableCard>
+              <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
+                    <th className="px-4 py-3 font-medium">{t('userColumn')}</th>
+                    <th className="px-4 py-3 font-medium">{t('userRole')}</th>
+                    <th className="px-4 py-3 font-medium">{t('userActive')}</th>
+                    <th className="px-4 py-3 font-medium">{t('userOrdering')}</th>
+                    <th className="px-4 py-3 font-medium">{t('userJoined')}</th>
+                    <th className="px-4 py-3 font-medium">
+                      <span className="sr-only">{t('userActions')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((u) => {
+                    const isSelf = me?.id === u.id
+                    const fullName = `${u.firstName} ${u.lastName}`.trim()
+                    const busy = busyId === u.id
+                    return (
+                      <tr key={u.id} className="border-b border-[var(--color-border)] last:border-0">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <Avatar name={fullName || u.email} />
+                            <div className="min-w-0">
+                              <p className="font-semibold text-[var(--color-text)]">{fullName || '—'}</p>
+                              <p className="truncate text-sm text-[var(--color-text-muted)]">{u.email}</p>
+                            </div>
                           </div>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusPill tone={u.role === 2 ? 'ink' : 'grey'}>
+                            {u.role === 2 ? t('roleAdmin') : t('roleCustomer')}
+                          </StatusPill>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span title={isSelf ? t('cannotModifySelf') : undefined}>
+                            <StatusSwitch
+                              checked={u.isActive}
+                              disabled={isSelf || busy}
+                              ariaLabel={t('userActive')}
+                              activeLabel={t('userActiveYes')}
+                              inactiveLabel={t('userActiveNo')}
+                              onChange={(next) => void onToggleActive(u, next)}
+                            />
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span title={isSelf ? t('cannotModifySelf') : undefined}>
+                            <StatusSwitch
+                              checked={!u.isOrderingBlocked}
+                              disabled={isSelf || busy}
+                              ariaLabel={t('userOrdering')}
+                              activeLabel={t('userOrderingAllowed')}
+                              inactiveLabel={t('userOrderingBlockedShort')}
+                              onChange={(allowed) => void onToggleOrdering(u, !allowed)}
+                            />
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-[var(--color-text-muted)] tabular-nums">
+                          {formatStoreDate(u.createdAt, locale)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            className="admin-delete-btn"
+                            disabled={isSelf || busy}
+                            title={isSelf ? t('cannotModifySelf') : t('deleteUser')}
+                            aria-label={t('deleteUser')}
+                            onClick={() => setDeleteUser(u)}
+                          >
+                            <Icon name="trash" size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </AdminTableCard>
 
-          <div className="flex items-center justify-between">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={applied.page <= 1}
-              onClick={() => setApplied((a) => ({ ...a, page: a.page - 1 }))}
-            >
-              {t('prevPage')}
-            </Button>
-            <span className="text-sm text-[var(--color-text-muted)]">
-              {applied.page} / {pages}
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={applied.page >= pages}
-              onClick={() => setApplied((a) => ({ ...a, page: a.page + 1 }))}
-            >
-              {t('nextPage')}
-            </Button>
-          </div>
-        </>
-      )}
+            {pages > 1 ? (
+              <div className="flex items-center justify-between gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  {t('prevPage')}
+                </Button>
+                <span className="text-sm text-[var(--color-text-muted)]">
+                  {page} / {pages}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={page >= pages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  {t('nextPage')}
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
 
       <Modal
-        open={confirm != null}
-        title={confirm ? confirmTitle(confirm) : ''}
-        onClose={() => setConfirm(null)}
+        open={deleteUser != null}
+        title={t('confirmDeleteUserTitle')}
+        onClose={() => setDeleteUser(null)}
       >
-        {confirm ? (
+        {deleteUser ? (
           <div className="space-y-4">
-            <p className="text-sm text-[var(--color-text-muted)]">{confirmBody(confirm)}</p>
+            <p className="text-sm text-[var(--color-text-muted)]">
+              {t('confirmDeleteUserBody', { email: deleteUser.email })}
+            </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="button" disabled={busyId != null} onClick={() => void runConfirm()}>
+              <Button type="button" disabled={busyId != null} onClick={() => void confirmDelete()}>
                 {t('confirmAction')}
               </Button>
-              <Button type="button" variant="secondary" onClick={() => setConfirm(null)}>
+              <Button type="button" variant="secondary" onClick={() => setDeleteUser(null)}>
                 {t('cancelEdit')}
               </Button>
             </div>
           </div>
         ) : null}
       </Modal>
+
+      <Toast toast={toast} />
     </AdminPage>
   )
 }

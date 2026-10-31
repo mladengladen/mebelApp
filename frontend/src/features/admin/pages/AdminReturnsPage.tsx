@@ -1,38 +1,64 @@
-import { type FormEvent, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/Button'
+import { EmptyState } from '../../../components/ui/EmptyState'
 import { Input } from '../../../components/ui/Input'
 import { Spinner } from '../../../components/ui/Spinner'
-import { EmptyState } from '../../../components/ui/EmptyState'
 import { useAuth } from '../../../lib/auth/AuthContext'
 import { formatStoreDateTime } from '../../../lib/formatStoreDateTime'
 import { listAdminReturns, type AdminReturnListItem } from '../api/adminReturnsApi'
+import { AdminListToolbar } from '../components/AdminListToolbar'
 import { AdminPage } from '../components/AdminPage'
-import { Select } from '../../../components/ui/Select'
+import { AdminTableCard } from '../components/AdminTableCard'
+import { Avatar } from '../components/Avatar'
+import { StatusPill, type AdminStatusTone } from '../components/StatusPill'
+import '../components/adminOps.css'
 
-const statusOptions = [
-  { value: '', labelKey: 'filterAny' },
-  { value: '1', labelKey: 'returnStatusPending' },
-  { value: '2', labelKey: 'returnStatusApproved' },
-  { value: '3', labelKey: 'returnStatusRejected' },
-  { value: '4', labelKey: 'returnStatusCompleted' },
-] as const
+const PAGE_SIZE = 10
+
+type StatusTab = 'all' | 1 | 2 | 3 | 4
+
+function returnTone(status: number): AdminStatusTone {
+  if (status === 2) return 'blue'
+  if (status === 3) return 'red'
+  if (status === 4) return 'green'
+  return 'amber'
+}
+
+function statusLabelKey(s: number): string {
+  if (s === 2) return 'returnStatusApproved'
+  if (s === 3) return 'returnStatusRejected'
+  if (s === 4) return 'returnStatusCompleted'
+  return 'returnStatusPending'
+}
 
 export function AdminReturnsPage() {
   const { t, i18n } = useTranslation('admin')
   const { authFetch } = useAuth()
   const navigate = useNavigate()
   const locale = i18n.language.startsWith('mk') ? 'mk' : 'en'
-  const [status, setStatus] = useState('')
+
+  const [search, setSearch] = useState('')
+  const [statusTab, setStatusTab] = useState<StatusTab>('all')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
-  const [customer, setCustomer] = useState('')
-  const [applied, setApplied] = useState({ status: '', fromDate: '', toDate: '', customer: '', page: 1 })
+  const [page, setPage] = useState(1)
+
   const [items, setItems] = useState<AdminReturnListItem[]>([])
-  const [total, setTotal] = useState(0)
+  const [totalCount, setTotalCount] = useState(0)
+  const [allCount, setAllCount] = useState(0)
+  const [pendingCount, setPendingCount] = useState(0)
+  const [approvedCount, setApprovedCount] = useState(0)
+  const [rejectedCount, setRejectedCount] = useState(0)
+  const [completedCount, setCompletedCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  const onSearchChange = useCallback((value: string) => {
+    setPage(1)
+    setSearch(value.trim())
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -41,22 +67,30 @@ export function AdminReturnsPage() {
       try {
         const res = await listAdminReturns(
           {
-            status: applied.status || undefined,
-            fromDate: applied.fromDate || undefined,
-            toDate: applied.toDate || undefined,
-            customer: applied.customer || undefined,
-            page: applied.page,
-            pageSize: 24,
+            status: statusTab === 'all' ? undefined : String(statusTab),
+            fromDate: fromDate || undefined,
+            toDate: toDate || undefined,
+            customer: search || undefined,
+            page,
+            pageSize: PAGE_SIZE,
           },
           authFetch,
         )
         if (!cancelled) {
           setItems(res.items)
-          setTotal(res.totalCount)
+          setTotalCount(res.totalCount)
+          setAllCount(res.allCount)
+          setPendingCount(res.pendingCount)
+          setApprovedCount(res.approvedCount)
+          setRejectedCount(res.rejectedCount)
+          setCompletedCount(res.completedCount)
           setError(null)
         }
       } catch {
-        if (!cancelled) setError(t('errors.returnsLoadFailed'))
+        if (!cancelled) {
+          setItems([])
+          setError(t('errors.returnsLoadFailed'))
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -64,211 +98,199 @@ export function AdminReturnsPage() {
     return () => {
       cancelled = true
     }
-  }, [applied, authFetch, t])
+  }, [search, statusTab, fromDate, toDate, page, authFetch, t])
 
-  function onApply(e: FormEvent) {
-    e.preventDefault()
-    setApplied({ status, fromDate, toDate, customer: customer.trim(), page: 1 })
+  function clearFilters() {
+    setSearch('')
+    setFromDate('')
+    setToDate('')
+    setPage(1)
   }
 
-  const pages = Math.max(1, Math.ceil(total / 24))
-  const statusLabel = (s: number) =>
-    t(
-      s === 2
-        ? 'returnStatusApproved'
-        : s === 3
-          ? 'returnStatusRejected'
-          : s === 4
-            ? 'returnStatusCompleted'
-            : 'returnStatusPending',
-    )
-
-  function openDetail(id: number) {
-    navigate(`/admin/returns/${id}`)
-  }
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE))
 
   return (
-    <AdminPage
-      title={t('returnsTitle')} description={t('returnsHint')}
-    >
-      <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={onApply}>
-        <label className="block space-y-1 text-sm">
-          <span>{t('returnStatus')}</span>
-          <Select
-            className="w-full"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            {statusOptions.map((o) => (
-              <option key={o.value || 'any'} value={o.value}>
-                {t(o.labelKey)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('fromDate')}</span>
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('toDate')}</span>
-          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t('customerFilter')}</span>
-          <Input value={customer} onChange={(e) => setCustomer(e.target.value)} placeholder={t('customerFilterHint')} />
-        </label>
-        <div className="flex items-end gap-2 sm:col-span-2">
-          <Button type="submit" className="h-12">{t('applyFilters')}</Button>
-          <Button
-            type="button"
-            className="h-12"
-            variant="secondary"
-            onClick={() => {
-              setStatus('')
-              setFromDate('')
-              setToDate('')
-              setCustomer('')
-              setApplied({ status: '', fromDate: '', toDate: '', customer: '', page: 1 })
-            }}
-          >
-            {t('clearFilters')}
-          </Button>
-        </div>
-      </form>
+    <AdminPage title={t('returnsTitle')} description={t('returnsHint')}>
+      <div className="admin-ops space-y-4">
+        <AdminListToolbar
+          search={search}
+          onSearchChange={onSearchChange}
+          placeholder={t('searchReturns')}
+          chips={[
+            {
+              id: 'all',
+              label: t('filterAll'),
+              count: allCount,
+              active: statusTab === 'all',
+              onSelect: () => {
+                setStatusTab('all')
+                setPage(1)
+              },
+            },
+            {
+              id: '1',
+              label: t('returnStatusPending'),
+              count: pendingCount,
+              active: statusTab === 1,
+              onSelect: () => {
+                setStatusTab(1)
+                setPage(1)
+              },
+            },
+            {
+              id: '2',
+              label: t('returnStatusApproved'),
+              count: approvedCount,
+              active: statusTab === 2,
+              onSelect: () => {
+                setStatusTab(2)
+                setPage(1)
+              },
+            },
+            {
+              id: '3',
+              label: t('returnStatusRejected'),
+              count: rejectedCount,
+              active: statusTab === 3,
+              onSelect: () => {
+                setStatusTab(3)
+                setPage(1)
+              },
+            },
+            {
+              id: '4',
+              label: t('returnStatusCompleted'),
+              count: completedCount,
+              active: statusTab === 4,
+              onSelect: () => {
+                setStatusTab(4)
+                setPage(1)
+              },
+            },
+          ]}
+        />
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <Spinner />
+        <div className="admin-filter-row">
+          <label className="admin-filter-row__field">
+            <span>{t('fromDate')}</span>
+            <Input
+              type="date"
+              className="admin-filter-row__control"
+              value={fromDate}
+              onChange={(e) => {
+                setFromDate(e.target.value)
+                setPage(1)
+              }}
+            />
+          </label>
+          <label className="admin-filter-row__field">
+            <span>{t('toDate')}</span>
+            <Input
+              type="date"
+              className="admin-filter-row__control"
+              value={toDate}
+              onChange={(e) => {
+                setToDate(e.target.value)
+                setPage(1)
+              }}
+            />
+          </label>
+          <div className="admin-filter-row__actions">
+            <Button type="button" variant="secondary" className="h-11" onClick={clearFilters}>
+              {t('clearFilters')}
+            </Button>
+          </div>
         </div>
-      ) : error ? (
-        <p className="text-[var(--color-danger)]">{error}</p>
-      ) : items.length === 0 ? (
-        <EmptyState title={t('returnsEmpty')} description={t('returnsEmptyHint')} />
-      ) : (
-        <>
-          {/* Mobile: entire card is the link (same idea as Admin Orders) */}
-          <ul className="grid gap-3 md:hidden">
-            {items.map((r) => (
-              <li key={r.id}>
-                <Link
-                  to={`/admin/returns/${r.id}`}
-                  className="block rounded-[var(--radius-lg)] border border-[var(--color-border)] p-4 transition hover:border-[var(--color-accent)]"
-                >
-                  <div className="flex justify-between gap-2">
-                    <p className="font-semibold">
-                      #{r.id} · {r.orderNumber}
-                    </p>
-                    <p className="text-sm">{statusLabel(r.status)}</p>
-                  </div>
-                  <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                    {formatStoreDateTime(r.createdAt, locale)}
-                  </p>
-                  <p className="mt-1 text-sm">{r.customerEmail}</p>
-                  <p className="mt-1 text-sm">
-                    {r.articleName} × {r.quantity}
-                  </p>
-                  <p className="mt-2 text-sm font-medium text-[var(--color-accent)]">{t('openReturn')}</p>
-                </Link>
-              </li>
-            ))}
-          </ul>
 
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
-                  <th className="px-3 py-2 font-medium">#</th>
-                  <th className="px-3 py-2 font-medium">{t('ordersTitle')}</th>
-                  <th className="px-3 py-2 font-medium">{t('customerFilter')}</th>
-                  <th className="px-3 py-2 font-medium">{t('articlesNav')}</th>
-                  <th className="px-3 py-2 font-medium">{t('returnStatus')}</th>
-                  <th className="px-3 py-2 font-medium">{t('fromDate')}</th>
-                  <th className="px-3 py-2 font-medium">
-                    <span className="sr-only">{t('openReturn')}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((r) => (
-                  <tr
-                    key={r.id}
-                    className="cursor-pointer border-b border-[var(--color-border)] hover:bg-[var(--color-surface)]"
-                    onClick={() => openDetail(r.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        openDetail(r.id)
-                      }
-                    }}
-                    tabIndex={0}
-                    role="link"
-                    aria-label={`${t('openReturn')} #${r.id}`}
-                  >
-                    <td className="px-3 py-3">
-                      <Link
-                        to={`/admin/returns/${r.id}`}
-                        className="font-medium text-[var(--color-accent)]"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {r.id}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3">
-                      <Link
-                        to={`/admin/returns/${r.id}`}
-                        className="font-medium text-[var(--color-accent)] tabular-nums"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {r.orderNumber}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-3">{r.customerEmail}</td>
-                    <td className="px-3 py-3">
-                      {r.articleName} × {r.quantity}
-                    </td>
-                    <td className="px-3 py-3">{statusLabel(r.status)}</td>
-                    <td className="px-3 py-3 text-[var(--color-text-muted)]">
-                      {formatStoreDateTime(r.createdAt, locale)}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Link
-                        to={`/admin/returns/${r.id}`}
-                        className="font-medium text-[var(--color-accent)]"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        {t('openReturn')}
-                      </Link>
-                    </td>
+        {loading ? (
+          <div className="flex justify-center py-12">
+            <Spinner />
+          </div>
+        ) : error ? (
+          <p className="text-sm text-[var(--color-danger)]" role="alert">
+            {error}
+          </p>
+        ) : items.length === 0 ? (
+          <EmptyState title={t('returnsEmpty')} description={t('returnsEmptyHint')} />
+        ) : (
+          <>
+            <p className="admin-summary">{t('returnsSummary', { count: totalCount })}</p>
+            <AdminTableCard>
+              <table className="w-full min-w-[48rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
+                    <th className="px-4 py-3 font-medium">{t('orderColumn')}</th>
+                    <th className="px-4 py-3 font-medium">{t('placedColumn')}</th>
+                    <th className="px-4 py-3 font-medium">{t('customerFilter')}</th>
+                    <th className="px-4 py-3 font-medium">{t('articlesNav')}</th>
+                    <th className="px-4 py-3 font-medium">{t('returnQty')}</th>
+                    <th className="px-4 py-3 font-medium">{t('returnStatus')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {items.map((r) => (
+                    <tr
+                      key={r.id}
+                      className="admin-table-row border-b border-[var(--color-border)] last:border-0"
+                      onClick={() => navigate(`/admin/returns/${r.id}`)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          navigate(`/admin/returns/${r.id}`)
+                        }
+                      }}
+                      tabIndex={0}
+                      role="link"
+                    >
+                      <td className="px-4 py-3">
+                        <span className="admin-link-brown">{r.orderNumber}</span>
+                      </td>
+                      <td className="px-4 py-3 text-[var(--color-text-muted)]">
+                        {formatStoreDateTime(r.createdAt, locale)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <Avatar name={r.customerEmail} size={36} />
+                          <span className="truncate font-medium">{r.customerEmail}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">{r.articleName}</td>
+                      <td className="px-4 py-3 tabular-nums">{r.quantity}</td>
+                      <td className="px-4 py-3">
+                        <StatusPill tone={returnTone(r.status)}>{t(statusLabelKey(r.status))}</StatusPill>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </AdminTableCard>
 
-          <div className="flex items-center justify-between">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={applied.page <= 1}
-              onClick={() => setApplied((a) => ({ ...a, page: a.page - 1 }))}
-            >
-              {t('prevPage')}
-            </Button>
-            <span className="text-sm text-[var(--color-text-muted)]">
-              {applied.page} / {pages}
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={applied.page >= pages}
-              onClick={() => setApplied((a) => ({ ...a, page: a.page + 1 }))}
-            >
-              {t('nextPage')}
-            </Button>
-          </div>
-        </>
-      )}
+            {totalPages > 1 ? (
+              <div className="flex items-center justify-between gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                >
+                  {t('prevPage')}
+                </Button>
+                <span className="text-sm text-[var(--color-text-muted)]">
+                  {page} / {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  {t('nextPage')}
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </AdminPage>
   )
 }

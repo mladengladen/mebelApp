@@ -67,6 +67,14 @@ public sealed class ArticlesController : AdminApiControllerBase
         return NoContent();
     }
 
+    [HttpPost("{id:int}/active")]
+    [ProducesResponseType(typeof(AdminArticleActiveDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AdminArticleActiveDto>> SetActive(
+        int id,
+        [FromBody] SetAdminArticleActiveRequest body,
+        CancellationToken cancellationToken)
+        => Ok(await _service.SetActiveAsync(id, body.IsActive, cancellationToken));
+
     /// <summary>
     /// Uploads an image (3:2, processed to 300x200 / 600x400 / 1800x1200 WebP) before it is attached to an article.
     /// Pass the returned stagingId in the create/update request's images.

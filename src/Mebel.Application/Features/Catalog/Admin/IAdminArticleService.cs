@@ -8,6 +8,8 @@ public interface IAdminArticleService
     Task<AdminArticleDetailDto> UpdateAsync(int id, UpsertAdminArticleRequest request, CancellationToken cancellationToken = default);
     Task SoftDeleteAsync(int id, CancellationToken cancellationToken = default);
 
+    Task<AdminArticleActiveDto> SetActiveAsync(int id, bool isActive, CancellationToken cancellationToken = default);
+
     /// <summary>Validates (3:2) and processes an image without attaching it to an article yet.</summary>
     Task<StagedImageDto> StageImageAsync(Stream image, string fileName, CancellationToken cancellationToken = default);
 

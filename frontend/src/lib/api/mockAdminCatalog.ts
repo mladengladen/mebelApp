@@ -38,16 +38,19 @@ let colors: AdminOption[] = [
 let materials: AdminNamedOption[] = [
   { id: 1, nameMk: 'Даб', nameEn: 'Oak', sortOrder: 0, isActive: true, inUse: true },
   { id: 2, nameMk: 'Метал', nameEn: 'Metal', sortOrder: 1, isActive: true, inUse: false },
+  { id: 3, nameMk: 'Орев', nameEn: 'Walnut', sortOrder: 2, isActive: true, inUse: true },
 ]
 
 let fabricMaterials: AdminNamedOption[] = [
   { id: 1, nameMk: 'Памук', nameEn: 'Cotton', sortOrder: 0, isActive: true, inUse: true },
   { id: 2, nameMk: 'Полиестер', nameEn: 'Polyester', sortOrder: 1, isActive: true, inUse: true },
+  { id: 3, nameMk: 'Волна', nameEn: 'Wool', sortOrder: 2, isActive: true, inUse: false },
 ]
 
 let fabrics: AdminNamedOption[] = [
   { id: 1, nameMk: 'Кадифе', nameEn: 'Velvet', hexCode: '#4A3728', thumbUrl: null, sortOrder: 0, isActive: true, inUse: true },
   { id: 2, nameMk: 'Лен', nameEn: 'Linen', hexCode: '#C4B7A6', thumbUrl: null, sortOrder: 1, isActive: true, inUse: true },
+  { id: 3, nameMk: 'Букле', nameEn: 'Bouclé', hexCode: '#E8E0D5', thumbUrl: null, sortOrder: 2, isActive: true, inUse: true },
 ]
 
 type CategoryRow = Omit<AdminCategory, 'articleCount' | 'childCount'>
@@ -160,6 +163,60 @@ let articles: AdminArticleDetail[] = [
     createdAt: new Date().toISOString(),
     updatedAt: null,
   },
+  {
+    id: 3,
+    categoryId: 5,
+    name: 'Тетово лаунџ столица',
+    nameEn: 'Tetovo Lounge Chair',
+    slug: 'tetovo-lounge-chair',
+    description: 'Мека лаунџ столица за читање.',
+    descriptionEn: 'Soft lounge chair for reading corners.',
+    isActive: true,
+    imgPath: null,
+    thumbUrl: photo('lounge-chair').thumbUrl,
+    cardUrl: photo('lounge-chair').cardUrl,
+    fullUrl: photo('lounge-chair').fullUrl,
+    images: [withId(photo('lounge-chair'), 31)],
+    width: 75,
+    height: 90,
+    depth: 80,
+    price: 14990,
+    materialIds: [3],
+    fabricMaterialIds: [1],
+    fabricIds: [3],
+    colorIds: [2],
+    specifications: [{ key: 'Стил', value: 'Скандинавски' }],
+    variants: [variant(301, 'CHR-301', 1, 3, 2, 75, 90, 80, 14990, true, 31, 'Beige bouclé')],
+    createdAt: new Date().toISOString(),
+    updatedAt: null,
+  },
+  {
+    id: 4,
+    categoryId: 1,
+    name: 'Куманово кауч',
+    nameEn: 'Kumanovo Sofa',
+    slug: 'kumanovo-sofa',
+    description: 'Тросед за семејна дневна соба.',
+    descriptionEn: 'Three-seater sofa for family living rooms.',
+    isActive: false,
+    imgPath: null,
+    thumbUrl: photo('corner-sofa').thumbUrl,
+    cardUrl: photo('corner-sofa').cardUrl,
+    fullUrl: photo('corner-sofa').fullUrl,
+    images: [withId(photo('corner-sofa'), 41)],
+    width: 220,
+    height: 88,
+    depth: 95,
+    price: 38990,
+    materialIds: [1],
+    fabricMaterialIds: [2],
+    fabricIds: [1],
+    colorIds: [1],
+    specifications: [],
+    variants: [variant(401, 'SOFA-401', 2, 1, 1, 220, 88, 95, 38990, true, 41, 'Gray velvet')],
+    createdAt: new Date().toISOString(),
+    updatedAt: null,
+  },
 ]
 
 let promotions: AdminPromotionDetail[] = [
@@ -177,6 +234,26 @@ let promotions: AdminPromotionDetail[] = [
     startDate: null,
     endDate: null,
     articles: [{ articleId: 1, discountType: 1, value: 10 }],
+    createdAt: new Date().toISOString(),
+    updatedAt: null,
+  },
+  {
+    id: 2,
+    name: 'Викенд попуст',
+    nameEn: 'Weekend discount',
+    showAsBanner: false,
+    imgPath: null,
+    bannerUrl: null,
+    discountType: 1,
+    value: 15,
+    status: 1,
+    isLimited: true,
+    startDate: new Date().toISOString(),
+    endDate: new Date(Date.now() + 7 * 86400000).toISOString(),
+    articles: [
+      { articleId: 2, discountType: 1, value: 15 },
+      { articleId: 3, discountType: 1, value: 10 },
+    ],
     createdAt: new Date().toISOString(),
     updatedAt: null,
   },
@@ -269,6 +346,18 @@ const ROUTE =
 
 export function tryMockAdminCatalog(path: string, method: string, url: URL, init: RequestInit): Response | null {
   if (path === '/api/admin/Translate' && method === 'POST') return json({ translatedText: null, available: false })
+
+  {
+    const activeMatch = path.match(/^\/api\/admin\/Articles\/(\d+)\/active$/)
+    if (activeMatch && method === 'POST') {
+      const articleId = Number(activeMatch[1])
+      const body = bodyOf(init) as { isActive?: boolean }
+      const found = articles.find((a) => a.id === articleId)
+      if (!found) return json({ code: 'NotFound' }, 404)
+      found.isActive = Boolean(body.isActive)
+      return json({ id: found.id, isActive: found.isActive })
+    }
+  }
 
   // Stage before the article exists: POST /api/admin/Articles/images/stage
   if (path === '/api/admin/Articles/images/stage' && method === 'POST') {
@@ -458,22 +547,41 @@ export function tryMockAdminCatalog(path: string, method: string, url: URL, init
   if (resource === 'Articles') {
     if (method === 'GET' && id == null) {
       const search = norm(url.searchParams.get('search'))
-      const items = articles
-        .filter((a) => !search || norm(a.name).includes(search) || norm(a.nameEn).includes(search))
-        .map((a) => ({
-          id: a.id,
-          name: a.name,
-          nameEn: a.nameEn,
-          slug: a.slug,
-          categoryId: a.categoryId,
-          categoryName: categoryName(a.categoryId),
-          isActive: a.isActive,
-          variantCount: a.variants.length,
-          price: a.price,
-          thumbUrl: a.thumbUrl,
-          createdAt: a.createdAt,
-        }))
-      return json({ items, totalCount: items.length, page: 1, pageSize: 24 })
+      const isActiveParam = url.searchParams.get('isActive')
+      const page = Math.max(1, Number(url.searchParams.get('page') || 1))
+      const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get('pageSize') || 10)))
+      const scoped = articles.filter(
+        (a) => !search || norm(a.name).includes(search) || norm(a.nameEn).includes(search) || norm(a.slug).includes(search),
+      )
+      const allCount = scoped.length
+      const activeCount = scoped.filter((a) => a.isActive).length
+      const inactiveCount = allCount - activeCount
+      let filtered = scoped
+      if (isActiveParam === 'true') filtered = scoped.filter((a) => a.isActive)
+      if (isActiveParam === 'false') filtered = scoped.filter((a) => !a.isActive)
+      const start = (page - 1) * pageSize
+      const pageItems = filtered.slice(start, start + pageSize).map((a) => ({
+        id: a.id,
+        name: a.name,
+        nameEn: a.nameEn,
+        slug: a.slug,
+        categoryId: a.categoryId,
+        categoryName: categoryName(a.categoryId),
+        isActive: a.isActive,
+        variantCount: a.variants.length,
+        price: a.price,
+        thumbUrl: a.thumbUrl,
+        createdAt: a.createdAt,
+      }))
+      return json({
+        items: pageItems,
+        totalCount: filtered.length,
+        page,
+        pageSize,
+        allCount,
+        activeCount,
+        inactiveCount,
+      })
     }
     if (method === 'GET' && id != null) {
       const found = articles.find((a) => a.id === id)

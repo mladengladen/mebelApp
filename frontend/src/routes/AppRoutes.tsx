@@ -28,12 +28,18 @@ const AdminHomePage = lazy(() => import('../features/admin/pages/AdminHomePage')
 const AdminSettingsPage = lazy(() => import('../features/admin/pages/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })))
 const AdminOrdersPage = lazy(() => import('../features/admin/pages/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })))
 const AdminOrderDetailPage = lazy(() => import('../features/admin/pages/AdminOrderDetailPage').then((m) => ({ default: m.AdminOrderDetailPage })))
-const AdminColorsPage = lazy(() => import('../features/admin/pages/AdminOptionsPage').then((m) => ({ default: m.AdminColorsPage })))
-const AdminMaterialsPage = lazy(() => import('../features/admin/pages/AdminNamedOptionsPage').then((m) => ({ default: m.AdminMaterialsPage })))
-const AdminFabricMaterialsPage = lazy(() =>
-  import('../features/admin/pages/AdminNamedOptionsPage').then((m) => ({ default: m.AdminFabricMaterialsPage })),
+const AdminColorsPage = lazy(() =>
+  import('../features/admin/pages/AdminOptionCatalogPage').then((m) => ({ default: m.AdminColorsPage })),
 )
-const AdminFabricsPage = lazy(() => import('../features/admin/pages/AdminNamedOptionsPage').then((m) => ({ default: m.AdminFabricsPage })))
+const AdminMaterialsPage = lazy(() =>
+  import('../features/admin/pages/AdminOptionCatalogPage').then((m) => ({ default: m.AdminMaterialsPage })),
+)
+const AdminFabricMaterialsPage = lazy(() =>
+  import('../features/admin/pages/AdminOptionCatalogPage').then((m) => ({ default: m.AdminFabricMaterialsPage })),
+)
+const AdminFabricsPage = lazy(() =>
+  import('../features/admin/pages/AdminOptionCatalogPage').then((m) => ({ default: m.AdminFabricsPage })),
+)
 const AdminCategoriesPage = lazy(() => import('../features/admin/pages/AdminCategoriesPage').then((m) => ({ default: m.AdminCategoriesPage })))
 const AdminCategoryEditPage = lazy(() => import('../features/admin/pages/AdminCategoryEditPage').then((m) => ({ default: m.AdminCategoryEditPage })))
 const AdminArticlesPage = lazy(() => import('../features/admin/pages/AdminArticlesPage').then((m) => ({ default: m.AdminArticlesPage })))

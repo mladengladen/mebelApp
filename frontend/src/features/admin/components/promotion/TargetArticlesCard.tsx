@@ -71,14 +71,11 @@ export function TargetArticlesCard({
   }, [rows, viewMode])
 
   return (
-    <section className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg-elevated)] p-5 shadow-sm sm:p-6">
+    <div>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[0.9375rem] font-semibold">{t('targetArticles')}</h2>
-          <p className="mt-0.5 text-[0.8125rem] text-[var(--color-text-muted)]">
-            {t('articlesCount', { count: rows.length })}
-          </p>
-        </div>
+        <p className="text-[0.8125rem] text-[var(--color-text-muted)]">
+          {t('articlesCount', { count: rows.length })}
+        </p>
         <SegmentedControl
           label={t('articleViewMode')}
           value={viewMode}
@@ -163,6 +160,6 @@ export function TargetArticlesCard({
           </div>
         </div>
       )}
-    </section>
+    </div>
   )
 }

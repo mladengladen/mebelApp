@@ -29,7 +29,18 @@ public sealed record AdminArticleListResponse(
     IReadOnlyList<AdminArticleListItemDto> Items,
     int TotalCount,
     int Page,
-    int PageSize);
+    int PageSize,
+    /// <summary>Counts for filter chips; respect search/category, ignore isActive.</summary>
+    int AllCount,
+    int ActiveCount,
+    int InactiveCount);
+
+public sealed class SetAdminArticleActiveRequest
+{
+    public bool IsActive { get; set; }
+}
+
+public sealed record AdminArticleActiveDto(int Id, bool IsActive);
 
 /// <summary>Key/value specification row shown on the article page.</summary>
 public sealed record AdminArticleAttributeDto(string Key, string Value);

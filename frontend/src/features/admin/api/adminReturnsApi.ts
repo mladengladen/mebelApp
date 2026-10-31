@@ -23,6 +23,11 @@ export type AdminReturnListResponse = {
   totalCount: number
   page: number
   pageSize: number
+  allCount: number
+  pendingCount: number
+  approvedCount: number
+  rejectedCount: number
+  completedCount: number
 }
 
 export type AdminReturnDetail = {
@@ -64,7 +69,15 @@ export async function listAdminReturns(
   if (filters.pageSize) q.set('pageSize', String(filters.pageSize))
   const res = await fetcher(`/api/admin/ReturnRequests?${q}`)
   if (!res.ok) await readError(res)
-  return res.json()
+  const data = (await res.json()) as AdminReturnListResponse
+  return {
+    ...data,
+    allCount: data.allCount ?? data.totalCount,
+    pendingCount: data.pendingCount ?? 0,
+    approvedCount: data.approvedCount ?? 0,
+    rejectedCount: data.rejectedCount ?? 0,
+    completedCount: data.completedCount ?? 0,
+  }
 }
 
 export async function getAdminReturn(id: number, fetcher: ApiFetcher): Promise<AdminReturnDetail> {

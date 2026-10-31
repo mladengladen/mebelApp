@@ -56,11 +56,22 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAuthEmailSender, AuthEmailSender>();
 
+        var skipDatabase = configuration.GetSection(PersistenceOptions.SectionName)
+            .Get<PersistenceOptions>()?.SkipDatabase == true;
+
         services.AddDbContext<AppDbContext>((sp, options) =>
         {
-            var connectionString = configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is missing.");
-            options.UseSqlServer(connectionString);
+            if (skipDatabase)
+            {
+                options.UseInMemoryDatabase("MebelSkipDatabase");
+            }
+            else
+            {
+                var connectionString = configuration.GetConnectionString("DefaultConnection")
+                    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is missing.");
+                options.UseSqlServer(connectionString);
+            }
+
             options.AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>());
             options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
         });
@@ -68,24 +79,31 @@ public static class ServiceCollectionExtensions
         services.AddHealthChecks()
             .AddDbContextCheck<AppDbContext>("database");
 
-        services.AddHangfire(config => config
-            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-            .UseSimpleAssemblyNameTypeSerializer()
-            .UseRecommendedSerializerSettings()
-            .UseSqlServerStorage(
-                configuration.GetConnectionString("DefaultConnection"),
-                new SqlServerStorageOptions
-                {
-                    SchemaName = "HangFire",
-                    PrepareSchemaIfNecessary = true
-                }));
-        services.AddHangfireServer();
-
         services.AddScoped<IEmailService, SmtpEmailService>();
-        services.AddScoped<IEmailQueue, HangfireEmailQueue>();
-        services.AddScoped<SendEmailJob>();
-        services.AddScoped<CleanupJob>();
-        services.AddScoped<PaymentTimeoutJob>();
+
+        if (skipDatabase)
+        {
+            services.AddScoped<IEmailQueue, NoOpEmailQueue>();
+        }
+        else
+        {
+            services.AddHangfire(config => config
+                .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+                .UseSimpleAssemblyNameTypeSerializer()
+                .UseRecommendedSerializerSettings()
+                .UseSqlServerStorage(
+                    configuration.GetConnectionString("DefaultConnection"),
+                    new SqlServerStorageOptions
+                    {
+                        SchemaName = "HangFire",
+                        PrepareSchemaIfNecessary = true
+                    }));
+            services.AddHangfireServer();
+            services.AddScoped<IEmailQueue, HangfireEmailQueue>();
+            services.AddScoped<SendEmailJob>();
+            services.AddScoped<CleanupJob>();
+            services.AddScoped<PaymentTimeoutJob>();
+        }
         services.AddScoped<IPaymentService, MockPaymentService>();
         services.AddScoped<IBotCheck, NoOpBotCheck>();
         services.AddScoped<IFileStorage, LocalFileStorage>();

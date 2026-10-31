@@ -62,4 +62,8 @@ public sealed record OrderItemSummaryDto(
     string? Dimensions = null,
     string? Color = null,
     string? Fabric = null,
-    string? Material = null);
+    string? Material = null,
+    /// <summary>Live catalog thumb (variant image, else article default). Admin detail enrichment.</summary>
+    string? ImageUrl = null,
+    /// <summary>Live color hex from catalog. Admin detail enrichment.</summary>
+    string? ColorHex = null);

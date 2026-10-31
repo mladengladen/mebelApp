@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
         BindOptions<TokenLifetimeOptions>(services, configuration, TokenLifetimeOptions.SectionName);
         BindOptions<LocalizationOptions>(services, configuration, LocalizationOptions.SectionName);
         BindOptions<HangfireOptions>(services, configuration, HangfireOptions.SectionName);
+        BindOptions<PersistenceOptions>(services, configuration, PersistenceOptions.SectionName);
         BindOptions<SecurityHeadersOptions>(services, configuration, SecurityHeadersOptions.SectionName);
         BindOptions<CsrfOptions>(services, configuration, CsrfOptions.SectionName);
         BindOptions<RateLimitOptions>(services, configuration, RateLimitOptions.SectionName);

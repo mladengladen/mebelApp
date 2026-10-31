@@ -40,10 +40,6 @@ public sealed class AdminReturnService : IAdminReturnService
             : Math.Min(query.PageSize, _paging.MaxPageSize);
 
         var q = _db.ReturnRequests.AsNoTracking().AsQueryable();
-        if (query.Status is ReturnRequestStatus status)
-        {
-            q = q.Where(r => r.Status == status);
-        }
 
         var tz = StoreTimeZone.Resolve(_app.StoreTimeZone);
         if (query.FromDate is DateOnly from)
@@ -68,6 +64,17 @@ public sealed class AdminReturnService : IAdminReturnService
                 || r.Order.OrderNumber.Contains(term));
         }
 
+        var allCount = await q.CountAsync(cancellationToken);
+        var pendingCount = await q.CountAsync(r => r.Status == ReturnRequestStatus.Pending, cancellationToken);
+        var approvedCount = await q.CountAsync(r => r.Status == ReturnRequestStatus.Approved, cancellationToken);
+        var rejectedCount = await q.CountAsync(r => r.Status == ReturnRequestStatus.Rejected, cancellationToken);
+        var completedCount = await q.CountAsync(r => r.Status == ReturnRequestStatus.Completed, cancellationToken);
+
+        if (query.Status is ReturnRequestStatus status)
+        {
+            q = q.Where(r => r.Status == status);
+        }
+
         var total = await q.CountAsync(cancellationToken);
         var items = await q
             .OrderByDescending(r => r.CreatedAt)
@@ -83,7 +90,16 @@ public sealed class AdminReturnService : IAdminReturnService
                 r.CreatedAt))
             .ToListAsync(cancellationToken);
 
-        return new AdminReturnListResponse(items, total, page, pageSize);
+        return new AdminReturnListResponse(
+            items,
+            total,
+            page,
+            pageSize,
+            allCount,
+            pendingCount,
+            approvedCount,
+            rejectedCount,
+            completedCount);
     }
 
     public async Task<AdminReturnDetailDto> GetAsync(int id, CancellationToken cancellationToken = default)

@@ -19,14 +19,17 @@ import {
 import { fieldOfErrorCode, useDuplicateCheck } from '../hooks/useDuplicateCheck'
 import { useTranslateOnBlur } from '../hooks/useTranslateOnBlur'
 import { AdminPage } from '../components/AdminPage'
+import { CatalogFormCard } from '../components/CatalogFormCard'
+import { StickyFormBar } from '../components/StickyFormBar'
+import '../components/catalogFormShell.css'
 import { PromotionDetailsCard } from '../components/promotion/PromotionDetailsCard'
 import { PromotionScheduleCard } from '../components/promotion/PromotionScheduleCard'
-import { StickyFormFooter } from '../components/promotion/StickyFormFooter'
 import { TargetArticlesCard } from '../components/promotion/TargetArticlesCard'
 import {
   DISCOUNT_FIXED,
   DISCOUNT_PERCENT,
   clamp,
+  fmt,
   pricedFromRow,
   type CatalogArticleOption,
   type PromotionArticleRow,
@@ -362,82 +365,102 @@ export function AdminPromotionEditPage() {
         ) : null
       }
     >
-      <form className="space-y-6 pb-24" onSubmit={(e) => void onSubmit(e)}>
-        <PromotionDetailsCard
-          name={form.name}
-          nameEn={form.nameEn}
-          status={form.status}
-          nameError={nameError}
-          translating={translating}
-          translateNote={translateNote}
-          onNameMkChange={(v) => {
-            setNameError(null)
-            setForm((f) => ({ ...f, name: v }))
-          }}
-          onNameEnChange={(v) => setForm((f) => ({ ...f, nameEn: v }))}
-          onNameMkBlur={() => {
-            void onMkBlur(form.name, form.nameEn, (v) => setForm((f) => ({ ...f, nameEn: v })))
-            void duplicate.check('name', form.name, { excludeId: promoId }).then((msg) => msg && setNameError(msg))
-          }}
-          onStatusChange={(status) => setForm((f) => ({ ...f, status }))}
-        />
+      <form className="catalog-form" onSubmit={(e) => void onSubmit(e)}>
+        <CatalogFormCard title={t('promotionDetails')}>
+          <PromotionDetailsCard
+            name={form.name}
+            nameEn={form.nameEn}
+            status={form.status}
+            nameError={nameError}
+            translating={translating}
+            translateNote={translateNote}
+            onNameMkChange={(v) => {
+              setNameError(null)
+              setForm((f) => ({ ...f, name: v }))
+            }}
+            onNameEnChange={(v) => setForm((f) => ({ ...f, nameEn: v }))}
+            onNameMkBlur={() => {
+              void onMkBlur(form.name, form.nameEn, (v) => setForm((f) => ({ ...f, nameEn: v })))
+              void duplicate.check('name', form.name, { excludeId: promoId }).then((msg) => msg && setNameError(msg))
+            }}
+            onStatusChange={(status) => setForm((f) => ({ ...f, status }))}
+          />
+        </CatalogFormCard>
 
-        <PromotionScheduleCard
-          isLimited={form.isLimited}
-          startDate={form.startDate}
-          endDate={form.endDate}
-          showAsBanner={form.showAsBanner}
-          bannerUrl={bannerUrl}
-          pendingBannerUrl={pendingBanner?.url ?? null}
-          saving={saving}
-          onLimitedChange={(v) => setForm((f) => ({ ...f, isLimited: v }))}
-          onStartChange={(v) => setForm((f) => ({ ...f, startDate: v }))}
-          onEndChange={(v) => setForm((f) => ({ ...f, endDate: v }))}
-          onBannerChange={(v) => setForm((f) => ({ ...f, showAsBanner: v }))}
-          onBannerPick={onBannerPicked}
-          onDiscardBanner={clearPendingBanner}
-        />
+        <CatalogFormCard title={t('scheduleAndBanner')}>
+          <PromotionScheduleCard
+            isLimited={form.isLimited}
+            startDate={form.startDate}
+            endDate={form.endDate}
+            showAsBanner={form.showAsBanner}
+            bannerUrl={bannerUrl}
+            pendingBannerUrl={pendingBanner?.url ?? null}
+            saving={saving}
+            onLimitedChange={(v) => setForm((f) => ({ ...f, isLimited: v }))}
+            onStartChange={(v) => setForm((f) => ({ ...f, startDate: v }))}
+            onEndChange={(v) => setForm((f) => ({ ...f, endDate: v }))}
+            onBannerChange={(v) => setForm((f) => ({ ...f, showAsBanner: v }))}
+            onBannerPick={onBannerPicked}
+            onDiscardBanner={clearPendingBanner}
+          />
+        </CatalogFormCard>
 
-        <TargetArticlesCard
-          rows={rows}
-          selectedIds={selectedIds}
-          viewMode={viewMode}
-          bulkPercent={bulkPercent}
-          searchQuery={articleSearch}
-          searchOptions={availableSearch}
-          onSearchChange={setArticleSearch}
-          onAdd={addArticle}
-          onViewModeChange={setViewMode}
-          onBulkPercentChange={setBulkPercent}
-          onToggle={(articleId) =>
-            setSelectedIds((ids) => (ids.includes(articleId) ? ids.filter((x) => x !== articleId) : [...ids, articleId]))
-          }
-          onToggleAll={() =>
-            setSelectedIds((ids) => (ids.length === rows.length ? [] : rows.map((r) => r.articleId)))
-          }
-          onPercentChange={setPercent}
-          onFinalChange={setFinalPrice}
-          onRemove={removeRow}
-          onApplyBulk={applyBulk}
-          onRemoveSelected={() => {
-            setRows((list) => list.filter((r) => !selectedIds.includes(r.articleId)))
-            setSelectedIds([])
-          }}
-        />
+        <CatalogFormCard title={t('targetArticles')}>
+          <TargetArticlesCard
+            rows={rows}
+            selectedIds={selectedIds}
+            viewMode={viewMode}
+            bulkPercent={bulkPercent}
+            searchQuery={articleSearch}
+            searchOptions={availableSearch}
+            onSearchChange={setArticleSearch}
+            onAdd={addArticle}
+            onViewModeChange={setViewMode}
+            onBulkPercentChange={setBulkPercent}
+            onToggle={(articleId) =>
+              setSelectedIds((ids) => (ids.includes(articleId) ? ids.filter((x) => x !== articleId) : [...ids, articleId]))
+            }
+            onToggleAll={() =>
+              setSelectedIds((ids) => (ids.length === rows.length ? [] : rows.map((r) => r.articleId)))
+            }
+            onPercentChange={setPercent}
+            onFinalChange={setFinalPrice}
+            onRemove={removeRow}
+            onApplyBulk={applyBulk}
+            onRemoveSelected={() => {
+              setRows((list) => list.filter((r) => !selectedIds.includes(r.articleId)))
+              setSelectedIds([])
+            }}
+          />
+        </CatalogFormCard>
 
         {error ? (
-          <p role="alert" className="text-sm text-[var(--color-danger)]">
+          <p role="alert" className="mb-4 text-sm text-[var(--color-danger)]">
             {error}
           </p>
         ) : null}
 
-        <StickyFormFooter
-          avgPercent={summary.avgPercent}
-          totalSave={summary.totalSave}
-          hasItems={rows.length > 0}
-          saving={saving}
-          canSave={rows.length > 0 && !!form.name.trim()}
-          onCancel={() => navigate('/admin/promotions')}
+        <StickyFormBar
+          summary={
+            summary.avgPercent > 0 || rows.length > 0 ? (
+              <>
+                {t('promoSummaryPrefix')}{' '}
+                <b className="font-semibold text-[var(--cf-ink)]">{summary.avgPercent.toFixed(1)}%</b>{' '}
+                {t('promoSummaryMid')}{' '}
+                <b className="font-semibold text-[var(--cf-ink)]">{fmt(summary.totalSave)}</b>
+              </>
+            ) : null
+          }
+          actions={
+            <>
+              <Button type="button" variant="secondary" disabled={saving} onClick={() => navigate('/admin/promotions')}>
+                {t('cancelEdit')}
+              </Button>
+              <Button type="submit" disabled={saving || rows.length === 0 || !form.name.trim()}>
+                {saving ? t('saving') : t('save')}
+              </Button>
+            </>
+          }
         />
       </form>
 
