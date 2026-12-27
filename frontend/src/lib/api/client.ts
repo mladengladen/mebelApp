@@ -13,7 +13,7 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   headers.set('Accept-Language', lang)
 
   if (import.meta.env.VITE_USE_MOCK === 'true') {
-    const mocked = mockShop(input, lang.startsWith('mk') ? 'mk' : 'en', init.method)
+    const mocked = mockShop(input, lang.startsWith('mk') ? 'mk' : 'en', init.method, init.body)
     if (mocked) return mocked
   }
 

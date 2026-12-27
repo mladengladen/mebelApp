@@ -30,29 +30,29 @@ const categories: { id: number; slug: string; name: Text }[] = [
 ]
 
 const products = [
-  { slug: 'skopje-corner-sofa', category: 'sofas', image: 'corner', price: 45990, off: 10, size: [280, 85, 180],
-    name: { mk: 'Аголен кауч Скопје', en: 'Skopje Corner Sofa' },
+  { slug: 'oblak-corner-sofa', category: 'sofas', image: 'corner', price: 45990, off: 10, size: [280, 85, 180],
+    name: { mk: 'Аголен кауч Облак', en: 'Cloud Corner Sofa' },
     text: { mk: 'Просторен аголен кауч со длабоки седишта и отстранливи навлаки.', en: 'Spacious corner sofa with deep seats and removable covers.' } },
-  { slug: 'ohrid-3-seater', category: 'sofas', image: 'sofa', price: 32990, off: 0, size: [220, 88, 95],
-    name: { mk: 'Тросед Охрид', en: 'Ohrid 3-Seater Sofa' },
+  { slug: 'breg-3-seater', category: 'sofas', image: 'sofa', price: 32990, off: 0, size: [220, 88, 95],
+    name: { mk: 'Тросед Брег', en: 'Shore 3-Seater Sofa' },
     text: { mk: 'Класичен тросед со цврста дрвена рамка и меки перници.', en: 'Classic three-seater with a solid wood frame and soft cushions.' } },
-  { slug: 'bitola-sofa-bed', category: 'sofas', image: 'bed', price: 27990, off: 0, size: [200, 90, 100],
-    name: { mk: 'Кауч-кревет Битола', en: 'Bitola Sofa Bed' },
+  { slug: 'predvecerje-sofa-bed', category: 'sofas', image: 'bed', price: 27990, off: 0, size: [200, 90, 100],
+    name: { mk: 'Кауч-кревет Предвечерје', en: 'Dusk Sofa Bed' },
     text: { mk: 'Дневен кауч што се претвора во кревет за гости.', en: 'Day sofa that turns into a guest bed.' } },
-  { slug: 'prilep-armchair', category: 'armchairs', image: 'armchair', price: 14990, off: 15, size: [85, 95, 90],
-    name: { mk: 'Фотелја Прилеп', en: 'Prilep Armchair' },
+  { slug: 'zar-armchair', category: 'armchairs', image: 'armchair', price: 14990, off: 15, size: [85, 95, 90],
+    name: { mk: 'Фотелја Жар', en: 'Ember Armchair' },
     text: { mk: 'Удобна фотелја со широки раце и меко седиште.', en: 'Comfortable armchair with wide arms and a soft seat.' } },
-  { slug: 'kumanovo-dining-chair', category: 'chairs', image: 'dchair', price: 4990, off: 0, size: [45, 90, 52],
-    name: { mk: 'Трпезарска столица Куманово', en: 'Kumanovo Dining Chair' },
+  { slug: 'lipa-dining-chair', category: 'chairs', image: 'dchair', price: 4990, off: 0, size: [45, 90, 52],
+    name: { mk: 'Столица Липа', en: 'Linden Dining Chair' },
     text: { mk: 'Лесна трпезарска столица со тапацирано седиште.', en: 'Lightweight dining chair with an upholstered seat.' } },
-  { slug: 'tetovo-office-chair', category: 'chairs', image: 'office', price: 8990, off: 0, size: [65, 120, 65],
-    name: { mk: 'Канцелариска столица Тетово', en: 'Tetovo Office Chair' },
+  { slug: 'fokus-office-chair', category: 'chairs', image: 'office', price: 8990, off: 0, size: [65, 120, 65],
+    name: { mk: 'Канцелариска столица Фокус', en: 'Focus Office Chair' },
     text: { mk: 'Ергономска столица со лумбална поддршка.', en: 'Ergonomic chair with lumbar support.' } },
-  { slug: 'struga-dining-table', category: 'tables', image: 'dtable', price: 21990, off: 0, size: [180, 76, 90],
-    name: { mk: 'Трпезариска маса Струга', en: 'Struga Dining Table' },
+  { slug: 'dabrava-dining-table', category: 'tables', image: 'dtable', price: 21990, off: 0, size: [180, 76, 90],
+    name: { mk: 'Трпезариска маса Дабрава', en: 'Grove Dining Table' },
     text: { mk: 'Маса од даб за шест лица.', en: 'Oak table that seats six.' } },
-  { slug: 'veles-coffee-table', category: 'tables', image: 'ctable', price: 7990, off: 0, size: [110, 45, 60],
-    name: { mk: 'Клуб маса Велес', en: 'Veles Coffee Table' },
+  { slug: 'mir-coffee-table', category: 'tables', image: 'ctable', price: 7990, off: 0, size: [110, 45, 60],
+    name: { mk: 'Клуб маса Мир', en: 'Stillness Coffee Table' },
     text: { mk: 'Ниска маса со долна полица.', en: 'Low table with a shelf underneath.' } },
 ]
 
@@ -88,11 +88,29 @@ const details = (p: Product, i: number, lang: Lang): ArticleDetailsDto => {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
+const priceCart = (body: string, lang: Lang) => {
+  const { items = [] } = JSON.parse(body) as { items?: { variantId: number; quantity: number }[] }
+  const lines = items.flatMap(({ variantId, quantity }) => {
+    const p = products[variantId - 1]
+    if (!p) return []
+    const unitPrice = price(p.price, p.off)
+    return [{ variantId, quantity, articleName: p.name[lang], articleSlug: p.slug, imageUrl: picture(p.image).thumbnail, unitPrice, lineTotal: unitPrice.finalPrice * quantity, stockState: 'InStock', stockLeft: null }]
+  })
+  const subtotal = lines.reduce((n, l) => n + l.lineTotal, 0)
+  return { lines, subtotal, discountTotal: 0, deliveryFee: 0, total: subtotal, vatRatePercent: 18, vatAmount: Math.round(subtotal - subtotal / 1.18), minimumOrderAmount: 0, meetsMinimumOrder: true }
+}
+
 /** Returns a sample response for public storefront reads, or null to let the request go to the network. */
-export function mockShop(input: string, lang: Lang, method = 'GET'): Response | null {
-  if (method.toUpperCase() !== 'GET') return null
+export function mockShop(input: string, lang: Lang, method = 'GET', body?: unknown): Response | null {
   const url = new URL(input, 'http://mock')
   const path = url.pathname
+
+  if (method.toUpperCase() === 'POST') {
+    if (path === '/api/cart/price') return json(priceCart(String(body), lang))
+    if (path === '/api/cart/validate') return json({ ok: true, removedItems: [], cart: priceCart(String(body), lang), errorCode: null })
+    return null
+  }
+  if (method.toUpperCase() !== 'GET') return null
 
   if (path === '/api/categories') {
     const list: CategoryDto[] = categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name[lang], children: [] }))
@@ -110,6 +128,7 @@ export function mockShop(input: string, lang: Lang, method = 'GET'): Response | 
     return i < 0 ? json({}, 404) : json(details(products[i], i, lang))
   }
   if (path === '/api/filter-options') return json({ colors: [], priceMin: 4990, priceMax: 45990 })
+  if (path === '/api/settlements') return json([{ id: 1, name: lang === 'mk' ? 'Скопје' : 'Skopje' }])
   if (path === '/api/promotions/banners') return json([])
   if (path === '/api/public-settings') {
     return json({

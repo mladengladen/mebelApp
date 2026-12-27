@@ -1,0 +1,6 @@
+{
+  "installCommand": "cd frontend && npm ci",
+  "buildCommand": "cd frontend && VITE_USE_MOCK=true VITE_DEFAULT_LANGUAGE=mk VITE_SUPPORTED_LANGUAGES=en,mk npm run build",
+  "outputDirectory": "frontend/dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
