@@ -1,0 +1,5 @@
+{
+  "buildCommand": "VITE_USE_MOCK=true VITE_DEFAULT_LANGUAGE=mk VITE_SUPPORTED_LANGUAGES=en,mk npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+}
