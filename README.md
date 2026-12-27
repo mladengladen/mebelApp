@@ -1,5 +1,31 @@
 # Mebel
 
+Furniture web shop for the Macedonian market: catalogue with filters and variants, cart and checkout, customer accounts, returns and an admin panel. In Macedonian and English.
+
+![Home page](docs/screenshots/home.jpg)
+
+| Catalogue | Product |
+| --- | --- |
+| ![Catalogue](docs/screenshots/catalog.jpg) | ![Product page](docs/screenshots/product.jpg) |
+
+<img src="docs/screenshots/mobile.jpg" alt="Home page on a phone" width="300">
+
+**Built with** React, Vite, TypeScript, Tailwind 4 · ASP.NET Core 10, EF Core, SQL Server · Hangfire
+
+## Try the storefront without a database
+
+```bash
+cd frontend
+npm ci
+VITE_USE_MOCK=true VITE_DEFAULT_LANGUAGE=mk VITE_SUPPORTED_LANGUAGES=en,mk npm run dev
+```
+
+Sample products and illustrations are placeholders. Sign-in and checkout need the API.
+
+---
+
+## Development
+
 B2C furniture web shop (ASP.NET Core 10 + React/Vite). Current line includes **Phase 1–3**: foundation, Auth, and **Catalog** (`PricingService`, categories/articles/filters/details, WebP images, home + catalog UI, JSON-LD).
 
 This project does **not** use Docker. Point the API at your own SQL Server with a connection string.
